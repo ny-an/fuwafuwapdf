@@ -300,6 +300,9 @@ def main(argv=None):
         logging.getLogger('weasyprint').setLevel(logging.ERROR)
     from weasyprint import CSS, HTML
 
+    from .patches import apply as apply_patches
+    apply_patches()
+
     title = opts.get('title') or (docs[0][2] if docs else '')
     stylesheets = []
     page_css = build_page_css(opts, title, warn)
