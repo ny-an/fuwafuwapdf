@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="fp-vane" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a9d8f"/>
+      <stop offset="1" stop-color="#b8f0dc"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="url(#fp-vane)"/>
+  <path d="M22 40L18 35M27 35L22 30M34 27L28 20M40 21L35 14M45 16L42 11M26 42L33 43M31 37L39 37M38 29L47 27M43 23L51 18" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
+  <path d="M9 57Q28 36 52 9" fill="none" stroke="#16324f" stroke-width="2" stroke-linecap="round"/>
+</svg>
