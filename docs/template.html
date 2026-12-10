@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>featherpdf — wkhtmltopdf の代わりになる軽量 PDF 生成</title>
+<style>
+  :root { --ink:#1d2731; --sub:#5b6b7a; --line:#e3e8ee; --accent:#2a9d8f; --bg:#f7f9fb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); line-height:1.75; background:#fff; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+  header { background: linear-gradient(135deg,#16324f,#2a9d8f); color:#fff; padding: 64px 0 56px; }
+  header h1 { margin:0; font-size: 40px; letter-spacing:.02em; }
+  header p.lead { font-size: 19px; margin: 12px 0 28px; opacity:.95; }
+  .badges span { display:inline-block; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35);
+                 border-radius:999px; padding:4px 14px; margin:0 8px 8px 0; font-size:14px; }
+  section { padding: 48px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 26px; margin: 0 0 18px; }
+  h3 { font-size: 18px; margin: 28px 0 8px; }
+  .kpis { display:grid; grid-template-columns: repeat(3,1fr); gap:16px; margin-top:8px; }
+  .kpi { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .kpi b { display:block; font-size:30px; color:var(--accent); line-height:1.2; }
+  .kpi small { color:var(--sub); }
+  .flow { display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; margin: 12px 0; }
+  .step { flex:1 1 180px; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .step b { display:block; color:var(--accent); }
+  .arrow { align-self:center; color:var(--sub); font-size:22px; }
+  .chart { overflow-x:auto; margin: 16px 0 8px; }
+  .chart svg { max-width:100%; height:auto; }
+  table { border-collapse: collapse; width:100%; font-size:14px; margin-top: 12px; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; }
+  thead th { background:#16324f; color:#fff; font-weight:600; }
+  td.n { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.me td { background:#eaf6f4; font-weight:600; }
+  tbody th { background:#fafbfc; font-weight:600; vertical-align: top; }
+  pre { background:#0f1b26; color:#e6edf3; padding:16px 18px; border-radius:10px; overflow-x:auto; font-size:13.5px; line-height:1.6; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  p code, li code, td code { background:#eef2f6; padding:1px 6px; border-radius:4px; font-size:.92em; }
+  .note { color:var(--sub); font-size:14px; }
+  .cols { display:grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .ok, .ng { border-radius:12px; padding: 14px 18px; }
+  .ok { background:#eaf6f4; } .ng { background:#fdf1ef; }
+  .ok h3, .ng h3 { margin-top: 4px; }
+  .sample { display:flex; gap:24px; align-items:flex-start; }
+  .sample img { width: 300px; border:1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  footer { padding: 32px 0 56px; color:var(--sub); font-size:14px; }
+  @media (max-width: 720px) { .kpis, .cols { grid-template-columns: 1fr; } .sample { flex-direction: column; } header h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>featherpdf</h1>
+    <p class="lead">wkhtmltopdf の代わりに使える、ブラウザ不要の軽い HTML → PDF 変換。<br>グラフ入りの帳票を、100MB 前後のメモリで。</p>
+    <div class="badges"><span>WeasyPrint</span><span>ECharts SSR</span><span>wkhtmltopdf 互換の引数</span><span>Laravel snappy にそのまま差し替え</span></div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>なぜ作ったか</h2>
+    <p>Laravel では、帳票の PDF を <code>wkhtmltopdf</code>（snappy 経由）で作ることがよくあります。ただ、wkhtmltopdf は開発が終わっていて、中の WebKit も古いままです。代わりの定番は Chromium を使う Browsershot や Gotenberg ですが、<b>ブラウザを丸ごと動かすので、メモリを数百MB 使います</b>。</p>
+    <p>帳票で JavaScript が要るのは、たいていグラフだけです。そこで、<b>グラフはサーバー側で先に SVG にしておき、PDF 化はブラウザを使わない WeasyPrint に任せる</b>ことにしました。</p>
+    <div class="kpis">
+      <div class="kpi"><small>請求書 1 枚のピークメモリ</small><b>{{KPI_INVOICE}}</b><small>wkhtmltopdf {{KPI_INVOICE_WK}} / Chromium {{KPI_INVOICE_CR}}</small></div>
+      <div class="kpi"><small>グラフ4つ＋明細（4ページ）</small><b>{{KPI_REPORT}}</b><small>wkhtmltopdf {{KPI_REPORT_WK}} / Chromium {{KPI_REPORT_CR}}</small></div>
+      <div class="kpi"><small>Laravel 側の変更</small><b>1 行</b><small><code>config/snappy.php</code> の binary だけ</small></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>しくみ</h2>
+    <div class="flow">
+      <div class="step"><b>① HTML を読む</b>グラフは <code>&lt;script type="application/x-echarts"&gt;</code> に option の JSON で書く</div>
+      <div class="arrow">→</div>
+      <div class="step"><b>② グラフを SVG に</b>Node.js（ECharts SSR）を 1 回だけ起動し、全部のグラフを SVG にして終了</div>
+      <div class="arrow">→</div>
+      <div class="step"><b>③ PDF に</b>ここで初めて WeasyPrint を読み込み、SVG 入りの HTML を PDF にする</div>
+    </div>
+    <p><b>②と③は順番に動く</b>ので、Node.js と WeasyPrint が同時にメモリに乗ることはありません。グラフが無い HTML では Node.js は起動しません。</p>
+    <div class="sample">
+      <img src="sample-report.png" alt="featherpdf で作った月次レポートの1ページ目">
+      <div>
+        <h3>このように出力されます</h3>
+        <p>左は、サンプルの月次レポート（<code>bench/make_report.py</code>）を featherpdf で PDF にした 1 ページ目です。棒・円・折れ線・横棒の 4 つのグラフは、すべてサーバー側で SVG にしたものです。PDF の中でもベクターのままなので、拡大しても粗くなりません。</p>
+        <p>ページ番号（<code>1 / 4</code>）は CSS の <code>@page</code> と <code>counter(pages)</code> で付けています。表の見出しもページごとに繰り返されます。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>性能比較</h2>
+    <p>同じ HTML を 3 つの方法で PDF にして、ピークメモリと処理時間を測りました。Chromium は、Browsershot が内部で使っている puppeteer で直接動かしています。</p>
+    <div class="chart">{{MEM_CHART}}</div>
+    <div class="chart">{{TIME_CHART}}</div>
+    <table>
+      <thead><tr><th>帳票</th><th>ツール</th><th>ページ</th><th>ピークメモリ<br>合計 PSS（MB）</th><th>いちばん大きい<br>プロセス（MB）</th><th>時間（秒）</th></tr></thead>
+      <tbody>
+{{TABLE}}
+      </tbody>
+    </table>
+    <h3>読み取れること</h3>
+    <ul>
+      <li><b>Chromium の数分の 1 のメモリ</b>で済みます。Chromium はプロセスが複数立ち上がるため、合計すると数百 MB になります。</li>
+      <li><b>8 ページくらいまでなら、wkhtmltopdf と比べても少なめ</b>です。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 140MB・0.8 秒、featherpdf は約 210MB・4.2 秒でした。速さは全体に wkhtmltopdf が上です。</li>
+      <li><b>フォント選びが一番効きます。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超えます。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
+      <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
+    </ul>
+    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、WeasyPrint 70、ECharts 6.1、Node.js 24、wkhtmltopdf 0.12.6（Debian のパッケージ）、Chromium（Debian のパッケージ）＋ puppeteer-core 24。1 回空打ちしたあとの 5 回の中央値。メモリは子プロセスも含めた全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf と Chromium には、グラフを JavaScript で描く版の同じ HTML を渡しています。wkhtmltopdf は縮小（smart shrinking）をするため、同じ HTML でもページ数が少なくなります。計測スクリプトは <code>bench/</code> にあり、だれでも同じ条件で再現できます。</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Laravel での使い方</h2>
+    <p><code>config/snappy.php</code> の <code>binary</code> を差し替えるだけです。<code>PDF::loadView()</code> や <code>setOption()</code> などのコードはそのまま動きます。</p>
+<pre><code>'pdf' => [
+    'enabled' => true,
+    'binary'  => '/opt/featherpdf/.venv/bin/featherpdf',
+    'options' => [],
+    'env'     => ['FEATHERPDF_FONT' => '"IPAexGothic", sans-serif'],
+],</code></pre>
+    <h3>グラフの書き方</h3>
+    <p>ECharts の option を JSON で書きます。Blade なら <code>json_encode</code> で書き出せます。</p>
+<pre><code>&lt;script type="application/x-echarts" data-width="600" data-height="300"&gt;
+{!! json_encode([
+    'xAxis'  =&gt; ['type' =&gt; 'category', 'data' =&gt; $months],
+    'yAxis'  =&gt; ['type' =&gt; 'value'],
+    'series' =&gt; [['type' =&gt; 'bar', 'data' =&gt; $sales, 'label' =&gt; ['show' =&gt; true]]],
+], JSON_UNESCAPED_UNICODE) !!}
+&lt;/script&gt;</code></pre>
+    <p class="note">JSON なので、<code>formatter</code> に関数は書けません。<code>"{b}: {c}件"</code> のような文字列テンプレートを使ってください。</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>向き・不向き</h2>
+    <div class="cols">
+      <div class="ok"><h3>向いている</h3><ul>
+        <li>請求書・見積書・納品書・月次レポートなどの帳票</li>
+        <li>JavaScript はグラフだけ</li>
+        <li>サーバーのメモリに余裕がない</li>
+        <li><code>@page</code>・ページ番号・改ページなど、印刷向けの CSS を使いたい</li>
+      </ul></div>
+      <div class="ng"><h3>向いていない</h3><ul>
+        <li>JavaScript で画面を組み立てるページ</li>
+        <li><b>CSS Grid</b> を多用したレイアウト（WeasyPrint の対応は簡単な使い方まで）</li>
+        <li><b>Flexbox</b> の込み入った使い方（部分対応で、ページをまたぐと崩れることがある）</li>
+        <li>縦書き（<code>writing-mode</code> は未対応）</li>
+        <li>数十ページ以上を 100MB 以内で作る（ページ数に比例してメモリが増える）</li>
+      </ul></div>
+    </div>
+    <p class="note">帳票のレイアウトは <code>&lt;table&gt;</code> で組むのが確実です。wkhtmltopdf は画面用 CSS と縮小（smart shrinking）を使うので、px で組んだレイアウトは同じ大きさになりません。mm や pt での指定をおすすめします。</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">featherpdf — WeasyPrint と Apache ECharts を使っています。このページのグラフも featherpdf のグラフ変換で SVG にしたもので、JavaScript は使っていません。</div>
+</footer>
+</body>
+</html>
