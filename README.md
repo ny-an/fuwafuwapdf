@@ -1,0 +1,162 @@
+# pdflite
+
+**wkhtmltopdf の代わりに使える、軽量な HTML → PDF 変換ツール**（試作版）
+
+- グラフは **サーバー側で SVG にしてから** 埋め込む（[ECharts](https://echarts.apache.org/) の SSR）
+- PDF 化は **[WeasyPrint](https://weasyprint.org/)**（ブラウザを使わない。CSS の印刷向け機能が充実）
+- グラフ処理と PDF 化は **順番に** 実行するので、2 つが同時にメモリに乗らない
+- コマンドの引数は **wkhtmltopdf 互換**。Laravel の [snappy](https://github.com/barryvdh/laravel-snappy) は `binary` を差し替えるだけで動く
+
+ヘッドレス Chromium（Browsershot・Gotenberg など）を使わずに、帳票程度の PDF を少ないメモリで作ることが目的です。
+
+## 向いているもの・向いていないもの
+
+| 向いている | 向いていない |
+|---|---|
+| 請求書・見積書・納品書・月次レポートなどの帳票 | JavaScript で画面を組み立てるページ（SPA） |
+| JavaScript はグラフ描画だけ | ECharts 以外のグラフライブラリ（Chart.js など）をそのまま使いたい |
+| サーバーのメモリが限られている | CSS Grid / Flexbox を多用した Web 画面をそのまま PDF にしたい |
+
+## 仕組み
+
+```
+HTML ─┬─ <script type="application/x-echarts"> を探す
+      │      ↓ 見つかったら
+      │   Node.js（ECharts SSR）を 1 回だけ起動 → SVG に変換 → 終了
+      │      ↓
+      └─ SVG を埋め込んだ HTML を WeasyPrint で PDF に（ここで初めて WeasyPrint を読み込む）
+```
+
+グラフが無い HTML では Node.js は起動しません。
+
+## インストール
+
+必要なもの：Python 3.10 以上、Pango（WeasyPrint が使う）、グラフを使う場合は Node.js 18 以上。
+
+```bash
+# Debian / Ubuntu
+sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
+
+git clone https://github.com/<owner>/pdflite.git
+cd pdflite
+python3 -m venv .venv && .venv/bin/pip install .
+# グラフを使う場合（ECharts を入れる）
+(cd "$(.venv/bin/python -c 'import pdflite, os; print(os.path.dirname(pdflite.__file__))')/js" && npm ci --omit=dev)
+
+.venv/bin/pdflite --version
+```
+
+## 使い方
+
+```bash
+pdflite [wkhtmltopdf と同じオプション] input.html output.pdf
+pdflite --page-size A4 --orientation Landscape --margin-top 15 in.html out.pdf
+pdflite --footer-center "[page] / [topage]" --footer-font-size 8 in.html out.pdf
+cat in.html | pdflite - - > out.pdf      # 標準入力・標準出力
+```
+
+### Laravel（barryvdh/laravel-snappy）から使う
+
+`config/snappy.php` の `binary` を差し替えるだけです。
+
+```php
+'pdf' => [
+    'enabled' => true,
+    'binary'  => '/path/to/pdflite/.venv/bin/pdflite',
+    'timeout' => false,
+    'options' => [],
+    'env'     => ['PDFLITE_FONT' => '"IPAexGothic", sans-serif'],
+],
+```
+
+`PDF::loadView('invoice', $data)->setPaper('a4')->setOption('margin-top', 10)->download()` などは、そのまま動きます。
+
+### グラフの書き方
+
+ECharts の option を **JSON で** 書きます。幅と高さは px で指定します。
+
+```html
+<script type="application/x-echarts" data-width="600" data-height="300">
+{
+  "title": { "text": "月別売上" },
+  "xAxis": { "type": "category", "data": ["1月", "2月", "3月"] },
+  "yAxis": { "type": "value" },
+  "series": [{ "type": "bar", "data": [120, 200, 150], "label": { "show": true } }]
+}
+</script>
+```
+
+Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出せます。
+
+- option は JSON なので **関数は書けません**（`formatter: function...` は不可）。`"formatter": "{b}: {c}件"` のような文字列テンプレートを使ってください。
+- 変換後は `<div class="pdflite-chart">` で包まれた `<svg>` になります。`class` と `id` は引き継がれます。
+- アニメーションは自動で切ります。
+- 画面用に `echarts.init()` を JavaScript で呼んでいる既存のコードは、この書き方に直す必要があります。
+
+## フォント（メモリに一番効く）
+
+**PDF に埋め込むフォントファイルの大きさが、ピークメモリを大きく左右します。** WeasyPrint は使うフォントファイルを丸ごと読み込んでから必要な文字だけを取り出すためです。太字を使えば太字のファイルも読み込みます。
+
+| フォント | ファイルの大きさ | 請求書 1 枚のピークメモリ |
+|---|---|---|
+| IPAex ゴシック（`fonts-ipaexfont-gothic`） | 約 4 MB | **約 70 MB** |
+| Noto Sans CJK（`fonts-noto-cjk` の .ttc） | 1 ウェイト約 19 MB | 約 135 MB |
+
+- 日本語だけなら、**日本語専用の小さいフォント**（IPAex ゴシックなど）を使ってください。
+- `PDFLITE_FONT`（または `--pdflite-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。
+- **ページのフッター（`@page` の余白ボックス）は `body` のフォントを継承しません。** 何も指定しないと明朝体になり、別の大きなフォントを読み込んでメモリが増えます。pdflite は `@page` に既定のフォントを付けていますが、自分で `@page { @bottom-center { ... } }` を書くときは `font-family` も書いてください。
+
+## wkhtmltopdf との違い・制約
+
+### CSS（WeasyPrint の対応状況）
+
+詳しくは [WeasyPrint の CSS 対応表](https://doc.courtbouillon.org/weasyprint/stable/api_reference.html#supported-features) を見てください。帳票で気をつける点：
+
+- **CSS Grid は弱い**：簡単な使い方なら動きますが、`repeat(auto-fill / auto-fit)`、`subgrid`、`display: inline-grid`、`grid-auto-flow: column`、グリッド項目の `min-width` / `max-width` などは未対応か未検証です。帳票のレイアウトは **`<table>` で組むのが確実** です。
+- **Flexbox は部分対応**：`flex-*` / `align-*` / `justify-*` / `gap` などのプロパティは使えますが、公式にも「簡単な用途向けで、十分にテストされていない」とあります。ページをまたぐ flex は崩れることがあります。
+- **縦書き（`writing-mode`）は未対応** です。
+- **JavaScript は一切実行しません**（グラフも上の書き方でサーバー側描画）。
+- 逆に、wkhtmltopdf（古い WebKit）より強いところ：`@page`、ページ番号（`counter(page)` / `counter(pages)`）、余白ボックス、`page-break-*` / `break-*`、表のヘッダーの繰り返し、CSS 変数、`calc()` など。
+
+### 見た目の違い
+
+- wkhtmltopdf は既定で画面の CSS（`screen`）を使い、「smart shrinking」で縮小します。pdflite は印刷用の CSS（`print`）で、縮小はしません。**px で組んだレイアウトは大きさが同じにはなりません。** `mm` / `pt` で指定するのがおすすめです。
+- 既定の用紙と余白は wkhtmltopdf に合わせて A4・10mm です。文書の `@page` があればそちらが優先され、コマンドラインのオプションはさらにそれより優先されます（wkhtmltopdf と同じ）。
+
+### オプションの対応
+
+snappy が渡すオプションはすべて受け付けます（知らないオプションでエラーにはなりません）。
+
+| 対応 | オプション |
+|---|---|
+| 使える | `--page-size` `--page-width` `--page-height` `--orientation` `--margin-*` `--header-left/center/right` `--footer-left/center/right`（`[page]` `[topage]` `[date]` `[time]` `[title]`）`--header-font-size/name` `--footer-font-size/name` `--header-line` `--footer-line` `--header-spacing` `--footer-spacing` `--title` `--encoding` `--zoom` `--dpi` `--image-dpi` `--image-quality` `--user-style-sheet` `--quiet` 複数の入力ファイルの連結 |
+| 黙って無視（意味がない） | `--javascript-delay` `--enable-javascript` `--no-stop-slow-scripts` `--enable-local-file-access` `--print-media-type` `--disable-smart-shrinking` など |
+| 警告を出して無視 | `--header-html` `--footer-html`（代わりに CSS の [running elements](https://www.w3.org/TR/css-gcpm-3/#running-elements) か上の `--footer-*` を使う）`--toc` `cover` `--grayscale` `--cookie` `--custom-header` など |
+
+### メモリの目安
+
+WeasyPrint はすべてのページを組んでから PDF を書くので、**ページ数に比例してメモリが増えます**。明細表がぎっしりの A4 帳票で 1 ページあたり約 6.5 MB です（IPAex ゴシック使用時）。100 MB 以内に収まるのは **およそ 6 ページまで** です。
+
+## ベンチマーク
+
+<!-- BENCH -->
+
+`bench/` に計測用の一式があります（Docker で Debian 12 上の pdflite・wkhtmltopdf・Chromium を同じ条件で比べます）。
+
+```bash
+docker build -t pdflite-bench -f bench/Dockerfile .
+docker run --rm -v "$PWD/out:/out" pdflite-bench python3 bench/run.py
+```
+
+## 環境変数
+
+| 変数 | 意味 |
+|---|---|
+| `PDFLITE_FONT` | 既定のフォント（CSS の font-family の書き方）。`--pdflite-font` と同じ |
+| `PDFLITE_CHART_FONT` | グラフだけのフォント。`--pdflite-chart-font` と同じ |
+| `PDFLITE_NODE` | Node.js のパス（既定は `node`） |
+| `PDFLITE_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |
+
+## ライセンス
+
+<!-- LICENSE -->

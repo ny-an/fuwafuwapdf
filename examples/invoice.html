@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>請求書 INV-2026-0123</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 18mm; }
+  body { font-family: "IPAexGothic", "Noto Sans CJK JP", "Hiragino Kaku Gothic ProN", sans-serif; font-size: 10pt; color: #222; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1f4e79; padding-bottom: 6mm; }
+  h1 { font-size: 22pt; letter-spacing: .3em; margin: 0; color: #1f4e79; }
+  .to { font-size: 13pt; border-bottom: 1px solid #222; padding: 0 2em 2px 0; margin-top: 8mm; }
+  .meta td { padding: 1px 6px; }
+  .total { margin: 6mm 0; font-size: 14pt; background: #eef3f8; padding: 3mm 5mm; border-radius: 2mm; }
+  .total strong { font-size: 18pt; }
+  table.items { width: 100%; border-collapse: collapse; }
+  table.items th { background: #1f4e79; color: #fff; padding: 2mm; font-weight: normal; }
+  table.items td { border-bottom: 1px solid #ccd; padding: 2mm; }
+  table.items tr:nth-child(even) td { background: #f7f9fb; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sum { width: 45%; margin-left: auto; margin-top: 4mm; border-collapse: collapse; }
+  .sum td { padding: 1.5mm 2mm; border-bottom: 1px solid #ccd; }
+  .note { margin-top: 10mm; padding: 3mm; border: 1px dashed #999; font-size: 9pt; }
+  .stamp { width: 22mm; height: 22mm; border: 2px solid #c33; color: #c33; border-radius: 50%;
+           display: flex; align-items: center; justify-content: center; transform: rotate(-12deg); }
+</style>
+</head>
+<body>
+<div class="head">
+  <div>
+    <h1>請求書</h1>
+    <div class="to">株式会社サンプル商事 御中</div>
+  </div>
+  <div>
+    <table class="meta">
+      <tr><td>請求番号</td><td>INV-2026-0123</td></tr>
+      <tr><td>発行日</td><td>2026年12月10日</td></tr>
+      <tr><td>お支払期限</td><td>2027年1月31日</td></tr>
+    </table>
+    <p>試作株式会社<br>〒100-0000 東京都千代田区サンプル1-2-3<br>TEL 03-0000-0000</p>
+    <div class="stamp">試作</div>
+  </div>
+</div>
+<div class="total">ご請求金額（税込）　<strong>¥1,234,200</strong></div>
+<table class="items">
+  <thead><tr><th>品目</th><th>数量</th><th>単価</th><th>金額</th></tr></thead>
+  <tbody>
+    <tr><td>帳票システム保守（12月分）</td><td class="num">1</td><td class="num">300,000</td><td class="num">300,000</td></tr>
+    <tr><td>PDF出力機能 改修</td><td class="num">40</td><td class="num">12,000</td><td class="num">480,000</td></tr>
+    <tr><td>サーバー監視</td><td class="num">1</td><td class="num">50,000</td><td class="num">50,000</td></tr>
+    <tr><td>ドメイン更新</td><td class="num">2</td><td class="num">3,000</td><td class="num">6,000</td></tr>
+    <tr><td>打ち合わせ（オンライン）</td><td class="num">6</td><td class="num">20,000</td><td class="num">120,000</td></tr>
+    <tr><td>交通費</td><td class="num">1</td><td class="num">166,000</td><td class="num">166,000</td></tr>
+  </tbody>
+</table>
+<table class="sum">
+  <tr><td>小計</td><td class="num">¥1,122,000</td></tr>
+  <tr><td>消費税（10%）</td><td class="num">¥112,200</td></tr>
+  <tr><td><b>合計</b></td><td class="num"><b>¥1,234,200</b></td></tr>
+</table>
+<div class="note">お振込先：サンプル銀行 本店営業部 普通 0000000 シサクカブシキガイシャ<br>※振込手数料は貴社にてご負担ください。</div>
+</body>
+</html>

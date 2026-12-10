@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdflite"
+version = "0.1.0"
+description = "Lightweight wkhtmltopdf replacement: server-side ECharts SVG + WeasyPrint, drop-in for snappy"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["weasyprint>=66"]
+
+[project.scripts]
+pdflite = "pdflite.cli:main"
+
+[tool.setuptools]
+packages = ["pdflite"]
+
+[tool.setuptools.package-data]
+pdflite = ["js/render.mjs", "js/package.json", "js/package-lock.json"]
