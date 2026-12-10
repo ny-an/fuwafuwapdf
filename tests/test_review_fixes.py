@@ -148,3 +148,16 @@ def test_auto_fill_leaves_room_for_fixed_tracks():
     walk(page._page_box)
     assert len(xs) == 5  # 200px + 4 x 100px = 600px
     assert max(xs) < 600
+
+
+# --- HTML presentational attributes (old wkhtmltopdf templates) -----------
+
+def test_html_attributes_are_applied(tmp_path):
+    import pypdfium2
+    html = tmp_path / 'in.html'
+    html.write_text('<table><tr><td bgcolor="#ff0000" width="200" height="100">x</td></tr></table>')
+    pdf = tmp_path / 'out.pdf'
+    assert cli.main(['-q', str(html), str(pdf)]) == 0
+    image = pypdfium2.PdfDocument(str(pdf))[0].render(scale=96 / 72).to_pil().convert('RGB')
+    # 10 mm margin ~ 38 px; the cell starts just inside it.
+    assert image.getpixel((38 + 100, 38 + 50)) == (255, 0, 0)

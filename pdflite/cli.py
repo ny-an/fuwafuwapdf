@@ -431,7 +431,9 @@ def _main(argv):
         stylesheets.append(CSS(string=page_css))
     if opts.get('user-style-sheet'):
         stylesheets.append(CSS(filename=opts['user-style-sheet']))  # given by the caller
-    render_opts = {'stylesheets': stylesheets}
+    # HTML attributes such as <img width>, <td bgcolor align valign> count, as
+    # in a browser: old wkhtmltopdf templates use them a lot.
+    render_opts = {'stylesheets': stylesheets, 'presentational_hints': True}
     if opts.get('dpi') or opts.get('image-dpi'):
         render_opts['dpi'] = int(opts.get('image-dpi') or opts.get('dpi'))
         render_opts['optimize_images'] = True

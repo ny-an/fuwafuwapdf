@@ -118,11 +118,13 @@ def _main(argv):
     document = HTML(string=html, base_url=base_url, media_type='screen',
                     url_fetcher=fetcher_for(opts, multi))
     if fixed_height:
-        rendered = document.render(stylesheets=[page_css(fixed_height)])
+        rendered = document.render(stylesheets=[page_css(fixed_height)],
+                                   presentational_hints=True)
     else:
         # Lay out once on a very tall page, then shrink the page to the
         # content: no second layout pass.
-        rendered = document.render(stylesheets=[page_css(MEASURE_HEIGHT)])
+        rendered = document.render(stylesheets=[page_css(MEASURE_HEIGHT)],
+                                   presentational_hints=True)
         if len(rendered.pages) > 1:
             raise UsageError(f'the content is taller than {MEASURE_HEIGHT}px; '
                              'give --height to cut it, or split the page')
