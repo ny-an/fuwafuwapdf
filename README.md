@@ -159,7 +159,7 @@ docker run --rm -v "$PWD/out:/out" pdflite-bench sh /app/bench/layout/run.sh
 ### 見た目の違い
 
 - wkhtmltopdf は既定で画面の CSS（`screen`）を使い、「smart shrinking」で縮小します。pdflite は印刷用の CSS（`print`）で、縮小はしません。**px で組んだレイアウトは大きさが同じにはなりません。** `mm` / `pt` で指定するのがおすすめです。
-- グラデーション（CSS の `linear-gradient` や、グラフの面の塗り）は、PDF の中では WeasyPrint の書き方で入ります。Chrome・Edge・Acrobat・macOS のプレビューでは表示されますが、**poppler を使うビューア（Linux の Evince・Okular、`pdftoppm` で作るサムネイル）では表示されないことがあります。**
+- グラデーション（CSS の `linear-gradient` や、グラフの面の塗り）は、PDF の中では WeasyPrint の書き方で入ります。Chrome（pdfium）と macOS のプレビューでは表示されることを確かめていますが、**poppler を使うビューア（Linux の Evince・Okular、`pdftoppm` で作るサムネイル）では表示されないことがあります。**
 - 既定の用紙と余白は wkhtmltopdf に合わせて A4・10mm です。文書の `@page` があればそちらが優先され、コマンドラインのオプションはさらにそれより優先されます（wkhtmltopdf と同じ）。
 
 ### オプションの対応
