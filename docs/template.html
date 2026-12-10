@@ -98,7 +98,7 @@
 <section>
   <div class="wrap">
     <h2>性能比較</h2>
-    <p>同じ HTML を 3 つの方法で PDF にして、ピークメモリと処理時間を測りました。Chromium は、Browsershot が内部で使っている puppeteer で直接動かしています。</p>
+    <p>同じ HTML を 3 つの方法で PDF（と画像）にして、ピークメモリと処理時間を測りました。画像は wkhtmltoimage・Chromium のスクリーンショットと比べています。Chromium は、Browsershot が内部で使っている puppeteer で直接動かしています。</p>
     <div class="chart">{{MEM_CHART}}</div>
     <div class="chart">{{TIME_CHART}}</div>
     <table>
@@ -110,7 +110,7 @@
     <h3>読み取れること</h3>
     <ul>
       <li><b>Chromium の数分の 1 のメモリ</b>で済みます。Chromium はプロセスが複数立ち上がるため、合計すると数百 MB になります。</li>
-      <li><b>8 ページくらいまでなら、wkhtmltopdf と比べても少なめ</b>です。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 140MB・0.8 秒、featherpdf は約 210MB・4.2 秒でした。速さは全体に wkhtmltopdf が上です。</li>
+      <li><b>8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（請求書 1 枚は同程度、グラフ入りのレポートは 3〜4 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 140MB・0.8 秒、featherpdf は約 210MB・4.2 秒でした。速さは全体に wkhtmltopdf が上です。</li>
       <li><b>フォント選びが一番効きます。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超えます。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
       <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
     </ul>
@@ -145,7 +145,8 @@
 <tr><td>Flexbox（左右配置・折り返し）</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td>Flexbox の <code>gap</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td>CSS Grid（<code>1fr 2fr</code>・領域指定）</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf は Grid 自体を知らない</td></tr>
-<tr><td>CSS Grid の <code>repeat(auto-fill)</code></td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note">featherpdf は1列に並んでしまう</td></tr>
+<tr><td>CSS Grid の <code>repeat(auto-fill / auto-fit)</code>・<code>1 / -1</code>・幅指定の項目・<code>margin:auto</code></td><td class="c y">○ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では崩れる。featherpdf の補正で対応</td></tr>
+<tr><td>Flexbox の折り返しがページをまたぐ</td><td class="c y">○ ※</td><td class="c p">△</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では中身のない箱が消える。補正で対応</td></tr>
 <tr><td>CSS 変数・<code>calc()</code></td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td><code>:has()</code>・<code>:nth-child</code>・<code>::before</code></td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は <code>:has()</code> が効かない</td></tr>
 <tr><td>角丸・影・グラデーション・回転</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
@@ -165,6 +166,29 @@
 
 <section>
   <div class="wrap">
+    <h2>Grid・Flexbox を WeasyPrint より正しく</h2>
+    <p>WeasyPrint の Grid と Flexbox は「簡単な用途向け」です。そこで、帳票でよく使う並べ方を <b>{{LAYOUT_TOTAL}} 例</b>（<code>bench/layout/</code>）用意し、Chromium の出力と 1 画素ずつ自動で比べました。ずれたものは、WeasyPrint のレイアウト処理に小さな補正を当てて直しています。</p>
+    <div class="kpis">
+      <div class="kpi"><small>素の WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>例が Chromium と一致</small></div>
+      <div class="kpi"><small>featherpdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例が Chromium と一致</small></div>
+      <div class="kpi"><small>補正の数</small><b>5 か所</b><small>WeasyPrint の版が変わり合わなくなったら、自動で補正を外して元の動きに戻る</small></div>
+    </div>
+    <table class="cmp">
+      <thead><tr><th>直したもの</th><th>素の WeasyPrint での症状</th></tr></thead>
+      <tbody>
+        <tr><td><code>repeat(auto-fill, minmax(120px, 1fr))</code>・<code>auto-fit</code></td><td>全部が 1 列に縦に並ぶ</td></tr>
+        <tr><td><code>grid-column: 1 / -1</code>（負の線番号）</td><td>全幅にならず、変な位置に細く出る</td></tr>
+        <tr><td>幅（<code>width</code>・<code>max-width</code>）を指定したグリッド項目、<code>margin: auto</code> での中央寄せ</td><td>指定を無視してセルいっぱいに伸びる</td></tr>
+        <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる</td></tr>
+        <tr><td>中身のない箱の Flexbox がページをまたぐ</td><td>2 ページ目以降の箱が消える</td></tr>
+      </tbody>
+    </table>
+    <p class="note">一致の判定：Chromium との画素の差が 3% 未満（文字を含む例は、字形の描き方の違いで 1〜2% の差が出るため）。残る差は、ページの切れ目での行間（gap）の扱いと、inline-grid の縦位置のわずかなずれです。</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
     <h2>Laravel での使い方</h2>
     <p><code>config/snappy.php</code> の <code>binary</code> を差し替えるだけです。<code>PDF::loadView()</code> や <code>setOption()</code> などのコードはそのまま動きます。</p>
 <pre><code>'pdf' => [
@@ -172,6 +196,12 @@
     'binary'  => '/opt/featherpdf/.venv/bin/featherpdf',
     'options' => [],
     'env'     => ['FEATHERPDF_FONT' => '"IPAexGothic", sans-serif'],
+],</code></pre>
+    <h3>画像にする（wkhtmltoimage の代わり）</h3>
+    <p><code>featherpdf-image</code> は wkhtmltoimage と同じ引数で、PNG・JPG・BMP を作ります。snappy の画像用設定（<code>'image'</code>）の <code>binary</code> に指定すれば、<code>SnappyImage::loadView()</code> もそのまま使えます。幅は既定で 1024px、高さは中身に合わせて伸びます。</p>
+<pre><code>'image' => [
+    'enabled' => true,
+    'binary'  => '/opt/featherpdf/.venv/bin/featherpdf-image',
 ],</code></pre>
     <h3>グラフの書き方</h3>
     <p>ECharts の option を JSON で書きます。Blade なら <code>json_encode</code> で書き出せます。</p>
@@ -198,8 +228,7 @@
       </ul></div>
       <div class="ng"><h3>向いていない</h3><ul>
         <li>JavaScript で画面を組み立てるページ</li>
-        <li><b>CSS Grid</b> を多用したレイアウト（WeasyPrint の対応は簡単な使い方まで）</li>
-        <li><b>Flexbox</b> の込み入った使い方（部分対応で、ページをまたぐと崩れることがある）</li>
+        <li><code>subgrid</code>、文字の高さで揃える <code>align-items: baseline</code> の細かい位置など、Grid・Flexbox の高度な機能</li>
         <li>縦書き（<code>writing-mode</code> は未対応）</li>
         <li>数十ページ以上を 100MB 以内で作る（ページ数に比例してメモリが増える）</li>
       </ul></div>

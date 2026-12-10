@@ -10,8 +10,12 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["weasyprint>=66"]
 
+[project.optional-dependencies]
+image = ["pypdfium2>=4"]
+
 [project.scripts]
 pdflite = "pdflite.cli:main"
+pdflite-image = "pdflite.image:main"
 
 [tool.setuptools]
 packages = ["pdflite"]

@@ -223,6 +223,9 @@ def apply():
     """Patch WeasyPrint's grid and flex layout. Safe to call more than once."""
     if APPLIED:
         return APPLIED
+    import os
+    if os.environ.get('PDFLITE_NO_PATCHES'):
+        return APPLIED
     from weasyprint.layout import absolute, block, flex, float as float_, grid, inline
 
     ns, done = _patch_module(grid, REPLACEMENTS, {

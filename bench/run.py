@@ -78,6 +78,34 @@ for label, src, js in cases:
         results.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
 
+# ---- Images (wkhtmltoimage / snappy Image), 1024 px wide, full height
+image_tools = {
+    'pdflite': lambda src, js, out: ['pdflite-image', '-q', src, out],
+    'wkhtmltopdf': lambda src, js, out: ['wkhtmltoimage', '-q', '--enable-local-file-access',
+                                         '--javascript-delay', '300', '--width', '1024', js, out],
+    'chromium (puppeteer)': lambda src, js, out: ['node', f'{B}/chromium_image.mjs', js, out],
+}
+for label, src, js in [cases[0], cases[2]]:
+    for tool, mk in image_tools.items():
+        out = f'{OUT}/{os.path.basename(src)[:-5]}-{tool.split()[0]}.png'
+        cmd = mk(src, js, out)
+        samples = []
+        for i in range(RUNS + 1):
+            r = subprocess.run([sys.executable, f'{B}/measure.py', '--', *cmd],
+                               capture_output=True, text=True)
+            m = json.loads(r.stdout)
+            if m['exit'] != 0:
+                print(f'!! {tool} image {label} failed: {m["stderr"]}', file=sys.stderr)
+            if i:
+                samples.append(m)
+        row = {'case': 'PNG: ' + label, 'tool': tool, 'pages': '-',
+               'seconds': statistics.median(s['seconds'] for s in samples),
+               'peak_tree_mb': statistics.median(s['peak_tree_rss_mb'] for s in samples),
+               'peak_single_mb': statistics.median(s['peak_single_rss_mb'] for s in samples),
+               'peak_pss_mb': statistics.median(s['peak_tree_pss_mb'] or 0 for s in samples)}
+        results.append(row)
+        print(json.dumps(row, ensure_ascii=False), flush=True)
+
 with open(f'{OUT}/results.json', 'w') as f:
     json.dump(results, f, ensure_ascii=False, indent=1)
 print('\n| case | tool | pages | time (s) | peak PSS, all processes (MB) | peak RSS, all processes (MB) | largest process RSS (MB) |')

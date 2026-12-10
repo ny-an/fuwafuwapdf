@@ -247,6 +247,21 @@ def title_of(source):
     return htmlmod.unescape(m.group(1).strip()) if m else ''
 
 
+def prepare_inputs(inputs, opts, font):
+    """Read the inputs and turn their charts into SVG.
+
+    Returns [(html, base_url, title)]. Runs before WeasyPrint is imported.
+    """
+    docs = []
+    for src in inputs:
+        source, base_url = read_input(src, opts.get('encoding'))
+        doc_font = font or body_font(source)
+        if has_charts(source):
+            source = render_charts(source, opts.get('pdflite-chart-font') or doc_font)
+        docs.append((inject_defaults(source, doc_font), base_url, title_of(source)))
+    return docs
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     opts, multi, pos = parse_args(argv)
@@ -281,17 +296,11 @@ def main(argv=None):
     t0 = time.perf_counter()
 
     # Phase 1: read inputs and render charts (Node runs, then exits).
-    docs = []
-    for src in inputs:
-        source, base_url = read_input(src, opts.get('encoding'))
-        doc_font = font or body_font(source)
-        if has_charts(source):
-            try:
-                source = render_charts(source, opts.get('pdflite-chart-font') or doc_font)
-            except ChartError as e:
-                print(f'pdflite: error: {e}', file=sys.stderr)
-                return 1
-        docs.append((inject_defaults(source, doc_font), base_url, title_of(source)))
+    try:
+        docs = prepare_inputs(inputs, opts, font)
+    except ChartError as e:
+        print(f'pdflite: error: {e}', file=sys.stderr)
+        return 1
     t1 = time.perf_counter()
 
     # Phase 2: HTML -> PDF. WeasyPrint is imported only now, after Node exited.

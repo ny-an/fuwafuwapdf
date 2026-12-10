@@ -55,6 +55,17 @@ pdflite --footer-center "[page] / [topage]" --footer-font-size 8 in.html out.pdf
 cat in.html | pdflite - - > out.pdf      # 標準入力・標準出力
 ```
 
+### 画像にする（wkhtmltoimage の代わり）
+
+```bash
+pip install ".[image]"          # 画像用に pypdfium2 を入れる
+pdflite-image in.html out.png                       # 幅 1024px、高さは中身に合わせる
+pdflite-image --width 800 --format jpg --quality 80 in.html out.jpg
+pdflite-image --height 600 --crop-w 500 in.html out.png
+```
+
+wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--crop-x/y/w/h` `--zoom` `--transparent`）です。画面用の CSS（`screen`）で組み、`@page` の指定や改ページは無視して 1 枚の長い画像にします。WeasyPrint で 1 ページの PDF に組んでから、PDFium で画像にしています。
+
 ### Laravel（barryvdh/laravel-snappy）から使う
 
 `config/snappy.php` の `binary` を差し替えるだけです。
@@ -69,7 +80,7 @@ cat in.html | pdflite - - > out.pdf      # 標準入力・標準出力
 ],
 ```
 
-`PDF::loadView('invoice', $data)->setPaper('a4')->setOption('margin-top', 10)->download()` などは、そのまま動きます。
+`PDF::loadView('invoice', $data)->setPaper('a4')->setOption('margin-top', 10)->download()` などは、そのまま動きます。画像（`SnappyImage`）は `'image'` の `binary` に `pdflite-image` を指定します。
 
 ### グラフの書き方
 
@@ -112,11 +123,29 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 
 詳しくは [WeasyPrint の CSS 対応表](https://doc.courtbouillon.org/weasyprint/stable/api_reference.html#supported-features) を見てください。帳票で気をつける点：
 
-- **CSS Grid は弱い**：簡単な使い方なら動きますが、`repeat(auto-fill / auto-fit)`、`subgrid`、`display: inline-grid`、`grid-auto-flow: column`、グリッド項目の `min-width` / `max-width` などは未対応か未検証です。帳票のレイアウトは **`<table>` で組むのが確実** です。
-- **Flexbox は部分対応**：`flex-*` / `align-*` / `justify-*` / `gap` などのプロパティは使えますが、公式にも「簡単な用途向けで、十分にテストされていない」とあります。ページをまたぐ flex は崩れることがあります。
+- **CSS Grid・Flexbox**：WeasyPrint の対応は「簡単な用途向け」です。pdflite は、帳票でよく使う並べ方で WeasyPrint が崩れるところに補正を当てています（下の「Grid・Flexbox の補正」）。それでも `subgrid`、`align-items: baseline` の細かい位置、ページの切れ目での `gap` の扱いなどは Chromium と異なります。迷ったら **`<table>` で組むのが確実** です。
 - **縦書き（`writing-mode`）は未対応** です。
 - **JavaScript は一切実行しません**（グラフも上の書き方でサーバー側描画）。
 - 逆に、wkhtmltopdf（古い WebKit）より強いところ：`@page`、ページ番号（`counter(page)` / `counter(pages)`）、余白ボックス、`page-break-*` / `break-*`、表のヘッダーの繰り返し、CSS 変数、`calc()` など。
+
+### Grid・Flexbox の補正
+
+帳票でよく使う並べ方を 43 例（`bench/layout/`）用意し、Chromium の出力と画素単位で比べています。WeasyPrint で崩れたものは、実行時に WeasyPrint のレイアウト処理（`weasyprint.layout.grid` / `flex`）へ小さな補正を当てて直しています（`pdflite/patches.py`）。
+
+| 直したもの | 素の WeasyPrint での症状 |
+|---|---|
+| `repeat(auto-fill, …)`・`repeat(auto-fit, …)` | 全部が 1 列に並ぶ |
+| `grid-column: 1 / -1`（負の線番号） | 全幅にならない |
+| 幅（`width`・`max-width`）を指定したグリッド項目、`margin: auto` | セルいっぱいに伸びる |
+| `display: inline-grid` | 幅が 0 になり後ろと重なる |
+| 中身のない箱の Flexbox がページをまたぐ | 2 ページ目以降の箱が消える |
+
+補正は WeasyPrint のソースの決まった箇所を書き換える方式です。WeasyPrint の版が変わって箇所が見つからないときは、その補正だけを外して警告を出し、WeasyPrint 本来の動きに戻ります。`PDFLITE_NO_PATCHES=1` で全部外せます。
+
+```bash
+# 比較を自分で回す（Docker）
+docker run --rm -v "$PWD/out:/out" pdflite-bench sh /app/bench/layout/run.sh
+```
 
 ### 見た目の違い
 
@@ -156,6 +185,7 @@ docker run --rm -v "$PWD/out:/out" pdflite-bench python3 bench/run.py
 | `PDFLITE_CHART_FONT` | グラフだけのフォント。`--pdflite-chart-font` と同じ |
 | `PDFLITE_NODE` | Node.js のパス（既定は `node`） |
 | `PDFLITE_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |
+| `PDFLITE_NO_PATCHES` | `1` で Grid・Flexbox の補正を使わない |
 
 ## ライセンス
 

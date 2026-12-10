@@ -24,6 +24,8 @@ CASE_JA = {
     'report 100 rows + 4 charts': 'レポート 明細100行＋グラフ4',
     'report 300 rows + 4 charts': 'レポート 明細300行＋グラフ4',
     'report 1000 rows + 4 charts': 'レポート 明細1000行＋グラフ4',
+    'PNG: invoice 1p (IPAex font)': '画像（PNG） 請求書',
+    'PNG: report 100 rows + 4 charts': '画像（PNG） レポート100行',
 }
 cases = list(dict.fromkeys(r['case'] for r in results))
 get = {(r['case'], r['tool']): r for r in results}
@@ -81,6 +83,13 @@ for key, case in (('INVOICE', 'invoice 1p (IPAex font)'), ('REPORT', 'report 100
     page = page.replace('{{KPI_%s}}' % key, mb(case, 'pdflite'))
     page = page.replace('{{KPI_%s_WK}}' % key, mb(case, 'wkhtmltopdf'))
     page = page.replace('{{KPI_%s_CR}}' % key, mb(case, 'chromium (puppeteer)'))
+# Grid / Flexbox comparison with Chromium (bench/layout), before/after patches.
+layout = json.load(open(Path(__file__).resolve().parent.parent / 'bench' / 'layout-scores.json'))
+MATCH = 0.03
+page = page.replace('{{LAYOUT_TOTAL}}', str(len(layout['after'])))
+page = page.replace('{{LAYOUT_BEFORE}}', str(sum(v < MATCH for v in layout['before'].values())))
+page = page.replace('{{LAYOUT_AFTER}}', str(sum(v < MATCH for v in layout['after'].values())))
+
 # Inline the sample image so index.html is a single self-contained file.
 import base64  # noqa: E402
 png = base64.b64encode((Path(__file__).parent / 'sample-report.png').read_bytes()).decode()

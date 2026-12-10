@@ -6,9 +6,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean
 WORKDIR /app
 COPY pyproject.toml README.md ./
-COPY pdflite/__init__.py pdflite/__main__.py pdflite/cli.py pdflite/charts.py pdflite/patches.py ./pdflite/
+COPY pdflite/__init__.py pdflite/__main__.py pdflite/cli.py pdflite/charts.py pdflite/patches.py pdflite/image.py ./pdflite/
 COPY pdflite/js/render.mjs pdflite/js/package.json pdflite/js/package-lock.json ./pdflite/js/
-RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir psutil . \
+RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir psutil ".[image]" \
     && cd /venv/lib/python3*/site-packages/pdflite/js && npm ci --omit=dev --no-audit --no-fund
 COPY examples ./examples
 COPY bench/*.py bench/*.mjs ./bench/
