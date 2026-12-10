@@ -12,13 +12,16 @@ between the processes that share them: the fairest "RAM actually used" number.
 import json
 import subprocess
 import sys
+import tempfile
 import time
 
 import psutil
 
 cmd = sys.argv[sys.argv.index('--') + 1:]
 t0 = time.perf_counter()
-proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+# stderr goes to a file: a pipe nobody reads could fill up and stall the command.
+err_file = tempfile.TemporaryFile()
+proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=err_file)
 root = psutil.Process(proc.pid)
 peak_tree = peak_single = peak_pss = 0
 has_pss = sys.platform.startswith('linux')
@@ -42,7 +45,8 @@ while proc.poll() is None:
     time.sleep(0.01)
 proc.wait()
 dt = time.perf_counter() - t0
-err = proc.stderr.read().decode(errors='replace')
+err_file.seek(0)
+err = err_file.read().decode(errors='replace')
 print(json.dumps({'seconds': round(dt, 3), 'peak_tree_rss_mb': round(peak_tree / 2**20, 1),
                   'peak_single_rss_mb': round(peak_single / 2**20, 1),
                   'peak_tree_pss_mb': round(peak_pss / 2**20, 1) if has_pss else None,

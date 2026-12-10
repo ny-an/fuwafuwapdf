@@ -41,7 +41,7 @@ git clone https://github.com/<owner>/pdflite.git
 cd pdflite
 python3 -m venv .venv && .venv/bin/pip install .
 # グラフを使う場合（ECharts を入れる）
-(cd "$(.venv/bin/python -c 'import pdflite, os; print(os.path.dirname(pdflite.__file__))')/js" && npm ci --omit=dev)
+(cd "$(.venv/bin/python -I -c 'import pdflite, os; print(os.path.dirname(pdflite.__file__))')/js" && npm ci --omit=dev)
 
 .venv/bin/pdflite --version
 ```
@@ -101,7 +101,7 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 
 - option は JSON なので **関数は書けません**（`formatter: function...` は不可）。`"formatter": "{b}: {c}件"` のような文字列テンプレートを使ってください。
 - 変換後は `<div class="pdflite-chart">` で包まれた `<svg>` になります。`class` と `id` は引き継がれます。
-- アニメーションは自動で切ります。
+- アニメーションは自動で切ります（option に `animation: true` があっても切ります）。
 - 画面用に `echarts.init()` を JavaScript で呼んでいる既存のコードは、この書き方に直す必要があります。
 
 ## フォント（メモリに一番効く）
@@ -126,18 +126,18 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 - **CSS Grid・Flexbox**：WeasyPrint の対応は「簡単な用途向け」です。pdflite は、帳票でよく使う並べ方で WeasyPrint が崩れるところに補正を当てています（下の「Grid・Flexbox の補正」）。それでも `subgrid`、`align-items: baseline` の細かい位置、ページの切れ目での `gap` の扱いなどは Chromium と異なります。迷ったら **`<table>` で組むのが確実** です。
 - **縦書き（`writing-mode`）は未対応** です。
 - **JavaScript は一切実行しません**（グラフも上の書き方でサーバー側描画）。
-- 逆に、wkhtmltopdf（古い WebKit）より強いところ：`@page`、ページ番号（`counter(page)` / `counter(pages)`）、余白ボックス、`page-break-*` / `break-*`、表のヘッダーの繰り返し、CSS 変数、`calc()` など。
+- 逆に、wkhtmltopdf（古い WebKit）より強いところ：`@page`、ページ番号（`counter(page)` / `counter(pages)`）、余白ボックス、`page-break-*` / `break-*`、表のヘッダーの繰り返し、`:has()`、Flexbox の `gap` など（CSS 変数と `calc()` は wkhtmltopdf でも使えます）。
 
 ### Grid・Flexbox の補正
 
-帳票でよく使う並べ方を 43 例（`bench/layout/`）用意し、Chromium の出力と画素単位で比べています。WeasyPrint で崩れたものは、実行時に WeasyPrint のレイアウト処理（`weasyprint.layout.grid` / `flex`）へ小さな補正を当てて直しています（`pdflite/patches.py`）。
+帳票でよく使う並べ方を 47 例（`bench/layout/`）用意し、Chromium の出力と画素単位で比べています。WeasyPrint で崩れたものは、実行時に WeasyPrint のレイアウト処理（`weasyprint.layout.grid` / `flex`）へ小さな補正を当てて直しています（`pdflite/patches.py`）。
 
 | 直したもの | 素の WeasyPrint での症状 |
 |---|---|
 | `repeat(auto-fill, …)`・`repeat(auto-fit, …)` | 全部が 1 列に並ぶ |
 | `grid-column: 1 / -1`（負の線番号） | 全幅にならない |
 | 幅（`width`・`max-width`）を指定したグリッド項目、`margin: auto` | セルいっぱいに伸びる |
-| `display: inline-grid` | 幅が 0 になり後ろと重なる |
+| `display: inline-grid` | 幅が 0 になり後ろと重なる（補正後も、縦位置に少し差が残る） |
 | 中身のない箱の Flexbox がページをまたぐ | 2 ページ目以降の箱が消える |
 
 補正は WeasyPrint のソースの決まった箇所を書き換える方式です。WeasyPrint の版が変わって箇所が見つからないときは、その補正だけを外して警告を出し、WeasyPrint 本来の動きに戻ります。`PDFLITE_NO_PATCHES=1` で全部外せます。
@@ -154,13 +154,19 @@ docker run --rm -v "$PWD/out:/out" pdflite-bench sh /app/bench/layout/run.sh
 
 ### オプションの対応
 
-snappy が渡すオプションはすべて受け付けます（知らないオプションでエラーにはなりません）。
+snappy が渡すオプションは受け付けます（知らないオプションは警告を出して無視し、エラーにはしません）。ただし `--header-html` `--footer-html` `--toc` などは**効きません**。これらを使っている帳票は、CSS の `@page` か `--footer-*` に書き換えが要ります。
 
 | 対応 | オプション |
 |---|---|
-| 使える | `--page-size` `--page-width` `--page-height` `--orientation` `--margin-*` `--header-left/center/right` `--footer-left/center/right`（`[page]` `[topage]` `[date]` `[time]` `[title]`）`--header-font-size/name` `--footer-font-size/name` `--header-line` `--footer-line` `--header-spacing` `--footer-spacing` `--title` `--encoding` `--zoom` `--dpi` `--image-dpi` `--image-quality` `--user-style-sheet` `--quiet` 複数の入力ファイルの連結 |
-| 黙って無視（意味がない） | `--javascript-delay` `--enable-javascript` `--no-stop-slow-scripts` `--enable-local-file-access` `--print-media-type` `--disable-smart-shrinking` など |
-| 警告を出して無視 | `--header-html` `--footer-html`（代わりに CSS の [running elements](https://www.w3.org/TR/css-gcpm-3/#running-elements) か上の `--footer-*` を使う）`--toc` `cover` `--grayscale` `--cookie` `--custom-header` など |
+| 使える | `--page-size` `--page-width` `--page-height` `--orientation` `--margin-*` `--header-left/center/right` `--footer-left/center/right`（`[page]` `[topage]` `[date]` `[time]` `[title]`）`--header-font-size/name` `--footer-font-size/name` `--header-line` `--footer-line` `--header-spacing` `--footer-spacing` `--title` `--encoding` `--zoom` `--dpi` `--image-dpi` `--image-quality` `--user-style-sheet` `--quiet` `--enable-local-file-access` `--allow` `cover` 複数の入力ファイルの連結（ページ番号は入力ごとに数えます） |
+| 黙って無視（意味がない） | `--javascript-delay` `--enable-javascript` `--no-stop-slow-scripts` `--print-media-type` `--disable-smart-shrinking` など |
+| 警告を出して無視 | `--header-html` `--footer-html`（代わりに CSS の [running elements](https://www.w3.org/TR/css-gcpm-3/#running-elements) か上の `--footer-*` を使う）`--toc` `--grayscale` `--cookie` `--custom-header` など |
+
+### ローカルファイルの読み込み
+
+wkhtmltopdf 0.12.6 と同じく、**文書からローカルのファイル（画像・CSS・フォント）は既定では読みません**。読ませるときは `--enable-local-file-access`（laravel-snappy の設定によくある指定）か、`--allow <フォルダ>`（そのフォルダの中だけ）を付けます。`data:` URL と http(s) はいつでも読めます。
+
+利用者が書いた HTML のような**信頼できない入力**を変換するときは、これだけでは足りません。http(s) で社内のサーバーにも届きますし、大きな表で CPU とメモリを使い切ることもできます。コンテナなどでネットワークとメモリを絞った環境で動かしてください。
 
 ### メモリの目安
 

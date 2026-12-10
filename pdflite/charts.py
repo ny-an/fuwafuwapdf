@@ -25,8 +25,11 @@ CHART_RE = re.compile(
 ATTR_RE = re.compile(r'([\w-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))')
 
 RENDER_JS = Path(__file__).parent / 'js' / 'render.mjs'
-DEFAULT_FONT = os.environ.get(
-    'PDFLITE_CHART_FONT', '"Noto Sans CJK JP", "Noto Sans JP", sans-serif')
+DEFAULT_FONT = os.environ.get('PDFLITE_CHART_FONT', 'sans-serif')
+MAX_SIZE = 20000          # px, per chart side
+MAX_REQUEST = 32 * 2**20  # bytes of chart JSON per document
+# Environment passed to Node: enough to run it, nothing else.
+NODE_ENV = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'SYSTEMROOT', 'NODE_PATH')
 
 
 class ChartError(RuntimeError):
@@ -44,7 +47,13 @@ def _attrs(text):
 def _px(value, default):
     if value is None:
         return default
-    return int(float(str(value).strip().removesuffix('px')))
+    try:
+        size = int(float(str(value).strip().removesuffix('px')))
+    except ValueError:
+        raise ChartError(f'chart size must be a number of pixels, not "{value}"') from None
+    if not 0 < size <= MAX_SIZE:
+        raise ChartError(f'chart size {size} is outside 1..{MAX_SIZE} px')
+    return size
 
 
 def has_charts(source):
@@ -72,11 +81,14 @@ def render_charts(source, font_family=None, node=None):
             'id': a.get('id'),
         })
 
+    from .cli import clean_font
     request = json.dumps({
-        'fontFamily': font_family or DEFAULT_FONT,
+        'fontFamily': clean_font(font_family) or DEFAULT_FONT,
         'charts': [{k: c[k] for k in ('option', 'width', 'height')} for c in charts],
     })
-    env = dict(os.environ)
+    if len(request) > MAX_REQUEST:
+        raise ChartError(f'chart data is larger than {MAX_REQUEST // 2**20} MB')
+    env = {k: v for k, v in os.environ.items() if k in NODE_ENV}
     if os.environ.get('PDFLITE_NODE_PATH'):
         env['NODE_PATH'] = os.environ['PDFLITE_NODE_PATH']
     node = node or os.environ.get('PDFLITE_NODE', 'node')
@@ -88,9 +100,16 @@ def render_charts(source, font_family=None, node=None):
                               env=env, timeout=120)
     except FileNotFoundError as e:
         raise ChartError(f'Node.js not found ({node}); set PDFLITE_NODE') from e
+    except subprocess.TimeoutExpired as e:
+        raise ChartError('chart rendering took more than 120 s') from e
     if proc.returncode != 0:
         raise ChartError('chart rendering failed:\n' + proc.stderr.decode(errors='replace'))
-    svgs = json.loads(proc.stdout)
+    try:
+        svgs = json.loads(proc.stdout)
+    except json.JSONDecodeError as e:
+        raise ChartError(f'chart renderer returned invalid output ({e})') from e
+    if not isinstance(svgs, list) or len(svgs) != len(charts):
+        raise ChartError('chart renderer returned the wrong number of charts')
 
     parts, pos = [], 0
     for m, c, svg in zip(matches, charts, svgs):

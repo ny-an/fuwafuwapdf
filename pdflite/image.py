@@ -15,22 +15,27 @@ import os
 import sys
 
 from . import __version__
-from .charts import ChartError
-from .cli import SILENT, parse_args, prepare_inputs
+from .cli import SILENT, UsageError, fetcher_for, parse_args, prepare_inputs, run_cli
 
 # Measuring pass: a page this tall holds any realistic screenshot.
 MEASURE_HEIGHT = 30000
 
 FORMATS = {'png': 'PNG', 'jpg': 'JPEG', 'jpeg': 'JPEG', 'bmp': 'BMP'}
 
-# wkhtmltoimage options that only make sense in a browser.
+# wkhtmltoimage options without a value.
+IMAGE_BOOL = {'transparent', 'disable-smart-width', 'enable-smart-width'}
+
+# wkhtmltoimage options handled here or meaningless without a browser.
 IMAGE_SILENT = SILENT | {'disable-smart-width', 'enable-smart-width', 'quality',
                          'width', 'height', 'format', 'crop-h', 'crop-w', 'crop-x',
-                         'crop-y', 'transparent', 'zoom', 'pdflite-font', 'quiet'}
+                         'crop-y', 'transparent', 'zoom', 'pdflite-font', 'quiet',
+                         'allow'}
 
 
 def _content_height(page):
     """Bottom of the document content on a laid-out page, in CSS px."""
+    if not page._page_box.children:
+        return 1
     root = page._page_box.children[0]  # the <html> box
     bottom = 0
     for child in [root, *getattr(root, 'children', ())]:
@@ -46,8 +51,26 @@ def _content_height(page):
 
 
 def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    opts, multi, pos = parse_args(argv)
+    return run_cli('pdflite-image', _main, argv)
+
+
+def _int(opts, name, default=None, minimum=0):
+    value = opts.get(name)
+    if value is None or value is True:
+        return default
+    try:
+        number = int(float(value))
+    except ValueError:
+        raise UsageError(f'--{name} needs a number, not "{value}"') from None
+    if number < minimum:
+        raise UsageError(f'--{name} must be at least {minimum}')
+    return number
+
+
+def _main(argv):
+    opts, multi, pos = parse_args(argv, extra_bool=IMAGE_BOOL)
+    if opts.get('extended-help'):
+        opts['help'] = True
     if opts.get('version'):
         print(f'pdflite-image {__version__} (wkhtmltoimage-compatible CLI)')
         return 0
@@ -66,17 +89,13 @@ def main(argv=None):
         print(f'pdflite-image: error: unsupported format "{fmt}" '
               f'(use {", ".join(sorted(FORMATS))})', file=sys.stderr)
         return 1
-    width = int(opts.get('width') or 1024)
-    fixed_height = int(opts['height']) if opts.get('height') else None
+    width = _int(opts, 'width', 1024, minimum=1)
+    fixed_height = _int(opts, 'height', None, minimum=0) or None
     zoom = float(opts.get('zoom') or 1)
     font = opts.get('pdflite-font') or os.environ.get('PDFLITE_FONT')
 
     # Phase 1: charts (Node runs and exits before WeasyPrint is imported).
-    try:
-        (html, base_url, _), = prepare_inputs([src], opts, font)
-    except ChartError as e:
-        print(f'pdflite-image: error: {e}', file=sys.stderr)
-        return 1
+    (html, base_url, _), = prepare_inputs([src], opts, font)
 
     # Phase 2: layout with WeasyPrint.
     import logging
@@ -96,13 +115,17 @@ def main(argv=None):
                           'page-break-before: auto !important; '
                           'page-break-after: auto !important }')
 
-    document = HTML(string=html, base_url=base_url, media_type='screen')
+    document = HTML(string=html, base_url=base_url, media_type='screen',
+                    url_fetcher=fetcher_for(opts, multi))
     if fixed_height:
         rendered = document.render(stylesheets=[page_css(fixed_height)])
     else:
         # Lay out once on a very tall page, then shrink the page to the
         # content: no second layout pass.
         rendered = document.render(stylesheets=[page_css(MEASURE_HEIGHT)])
+        if len(rendered.pages) > 1:
+            raise UsageError(f'the content is taller than {MEASURE_HEIGHT}px; '
+                             'give --height to cut it, or split the page')
         rendered.pages[0].height = max(1, -(-_content_height(rendered.pages[0]) // 1))
     pdf = rendered.copy(rendered.pages[:1]).write_pdf()
     del rendered, document
@@ -114,14 +137,17 @@ def main(argv=None):
     scale = zoom * 96 / 72  # PDF points -> CSS px
     fill = (0, 0, 0, 0) if opts.get('transparent') and fmt == 'png' else (255, 255, 255, 255)
     image = page.render(scale=scale, fill_color=fill).to_pil()
-    if opts.get('crop-w') or opts.get('crop-h') or opts.get('crop-x') or opts.get('crop-y'):
-        x, y = int(opts.get('crop-x') or 0), int(opts.get('crop-y') or 0)
-        w = int(opts.get('crop-w') or image.width - x)
-        h = int(opts.get('crop-h') or image.height - y)
-        image = image.crop((x, y, x + w, y + h))
+    x, y = _int(opts, 'crop-x', 0), _int(opts, 'crop-y', 0)
+    w, h = _int(opts, 'crop-w', 0), _int(opts, 'crop-h', 0)
+    if x or y or w or h:  # in output pixels; 0 = up to the edge, as in wkhtmltoimage
+        w = w or image.width - x
+        h = h or image.height - y
+        if x >= image.width or y >= image.height or w <= 0 or h <= 0:
+            raise UsageError('the crop area is outside the image')
+        image = image.crop((x, y, min(image.width, x + w), min(image.height, y + h)))
     if FORMATS[fmt] in ('JPEG', 'BMP') and image.mode != 'RGB':
         image = image.convert('RGB')
-    save = {'quality': int(opts.get('quality') or 94)} if FORMATS[fmt] == 'JPEG' else {}
+    save = {'quality': _int(opts, 'quality', 94)} if FORMATS[fmt] == 'JPEG' else {}
     target = sys.stdout.buffer if output == '-' else output
     image.save(target, FORMATS[fmt], **save)
     return 0

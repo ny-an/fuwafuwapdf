@@ -68,7 +68,7 @@
     <div class="kpis">
       <div class="kpi"><small>請求書 1 枚のピークメモリ</small><b>{{KPI_INVOICE}}</b><small>wkhtmltopdf {{KPI_INVOICE_WK}} / Chromium {{KPI_INVOICE_CR}}</small></div>
       <div class="kpi"><small>グラフ4つ＋明細（4ページ）</small><b>{{KPI_REPORT}}</b><small>wkhtmltopdf {{KPI_REPORT_WK}} / Chromium {{KPI_REPORT_CR}}</small></div>
-      <div class="kpi"><small>Laravel 側の変更</small><b>1 行</b><small><code>config/snappy.php</code> の binary だけ</small></div>
+      <div class="kpi"><small>Laravel 側の変更</small><b>1 行</b><small><code>config/snappy.php</code> の binary だけ（<code>--header-html</code> などを使っていなければ）</small></div>
     </div>
   </div>
 </section>
@@ -110,7 +110,8 @@
     <h3>読み取れること</h3>
     <ul>
       <li><b>Chromium の数分の 1 のメモリ</b>で済みます。Chromium はプロセスが複数立ち上がるため、合計すると数百 MB になります。</li>
-      <li><b>8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（請求書 1 枚は同程度、グラフ入りのレポートは 3〜4 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 140MB・0.8 秒、featherpdf は約 210MB・4.2 秒でした。速さは全体に wkhtmltopdf が上です。</li>
+      <li><b>8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（請求書 1 枚は同程度、グラフ入りのレポートは 3〜4 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 150MB・1.0 秒、featherpdf は約 200MB・5.2 秒でした。</li>
+      <li><b>速さは wkhtmltopdf が上</b>です。JavaScript のない請求書 1 枚なら wkhtmltopdf は 0.1 秒弱（待ち時間 0 の設定）、featherpdf は約 0.5 秒です（Python と WeasyPrint の起動に時間がかかる）。計測したマシンは他の処理で混んでいたため、時間は ±20% ほどぶれます。</li>
       <li><b>フォント選びが一番効きます。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超えます。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
       <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
     </ul>
@@ -132,7 +133,7 @@
 <tr><th>ヘッダー・フッター</th><td>CSS の <code>@page</code>（または <code>--footer-*</code>）</td><td><code>--header-html</code> など引数</td><td><code>headerTemplate</code> など</td></tr>
 <tr><th>見た目の確認</th><td>ブラウザの表示とは一致しない。PDF を出して確認</td><td>ブラウザとも一致しない（古い WebKit＋縮小）</td><td>ブラウザの印刷プレビューとほぼ同じ</td></tr>
 <tr><th>開発・保守</th><td>WeasyPrint・ECharts とも活発</td><td>2023年に開発終了（リポジトリはアーカイブ）</td><td>活発</td></tr>
-<tr><th>セキュリティ</th><td>JavaScript を実行しない</td><td>古い WebKit のまま更新が止まっている</td><td>最新の Chromium を追える</td></tr>
+<tr><th>セキュリティ</th><td>JavaScript を実行しない。ローカルファイルは既定で読まない（wkhtmltopdf と同じ）</td><td>古い WebKit のまま更新が止まっている</td><td>最新の Chromium を追える</td></tr>
       </tbody>
     </table>
     <p class="note">インストールの大きさは、計測用の Docker イメージ（Debian 12）で測った目安です。</p>
@@ -169,8 +170,8 @@
     <h2>Grid・Flexbox を WeasyPrint より正しく</h2>
     <p>WeasyPrint の Grid と Flexbox は「簡単な用途向け」です。そこで、帳票でよく使う並べ方を <b>{{LAYOUT_TOTAL}} 例</b>（<code>bench/layout/</code>）用意し、Chromium の出力と 1 画素ずつ自動で比べました。ずれたものは、WeasyPrint のレイアウト処理に小さな補正を当てて直しています。</p>
     <div class="kpis">
-      <div class="kpi"><small>素の WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>例が Chromium と一致</small></div>
-      <div class="kpi"><small>featherpdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例が Chromium と一致</small></div>
+      <div class="kpi"><small>素の WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
+      <div class="kpi"><small>featherpdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
       <div class="kpi"><small>補正の数</small><b>5 か所</b><small>WeasyPrint の版が変わり合わなくなったら、自動で補正を外して元の動きに戻る</small></div>
     </div>
     <table class="cmp">
@@ -179,11 +180,11 @@
         <tr><td><code>repeat(auto-fill, minmax(120px, 1fr))</code>・<code>auto-fit</code></td><td>全部が 1 列に縦に並ぶ</td></tr>
         <tr><td><code>grid-column: 1 / -1</code>（負の線番号）</td><td>全幅にならず、変な位置に細く出る</td></tr>
         <tr><td>幅（<code>width</code>・<code>max-width</code>）を指定したグリッド項目、<code>margin: auto</code> での中央寄せ</td><td>指定を無視してセルいっぱいに伸びる</td></tr>
-        <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる</td></tr>
+        <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる（補正後も縦位置に差が残る）</td></tr>
         <tr><td>中身のない箱の Flexbox がページをまたぐ</td><td>2 ページ目以降の箱が消える</td></tr>
       </tbody>
     </table>
-    <p class="note">一致の判定：Chromium との画素の差が 3% 未満（文字を含む例は、字形の描き方の違いで 1〜2% の差が出るため）。残る差は、ページの切れ目での行間（gap）の扱いと、inline-grid の縦位置のわずかなずれです。</p>
+    <p class="note">判定：Chromium の出力と画素を比べ、違う画素が 3% 未満なら合格（文字を含む例は、字形の描き方の違いで 1〜2% の差が出るため）。余白も含めた割合なので、小さな要素のずれは見逃すことがあります。仕様に完全に従っているという意味ではありません。差が残る 3 例は、ページの切れ目での行間（gap）の扱い、inline-grid、そして列をまたぐ項目がある auto-fit（空の列が詰まらない）です。</p>
   </div>
 </section>
 

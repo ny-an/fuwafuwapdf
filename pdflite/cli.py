@@ -61,11 +61,23 @@ EXTRA_BOOL_OPTS = {'pdflite-timing'}
 USAGE = __doc__
 
 
-def parse_args(argv):
+class UsageError(Exception):
+    """Bad command line or input: reported as one line, exit status 1."""
+
+
+def parse_args(argv, extra_bool=()):
+    """Split argv into (options, repeatable options, positional arguments).
+
+    `extra_bool` names more options without a value (pdflite-image uses it
+    for wkhtmltoimage's own flags).
+    """
     opts, multi, positional = {}, {}, []
     i = 0
     while i < len(argv):
         a = argv[i]
+        if a == '--':  # end of options
+            positional.extend(argv[i + 1:])
+            break
         if a in SHORT:
             name = SHORT[a]
         elif a.startswith('--') and len(a) > 2:
@@ -80,15 +92,23 @@ def parse_args(argv):
             name, val = name.split('=', 1)
             opts[name] = val
             i += 1
-        elif name in BOOL_OPTS or name in EXTRA_BOOL_OPTS:
+        elif name in BOOL_OPTS or name in EXTRA_BOOL_OPTS or name in extra_bool:
             opts[name] = True
             i += 1
         elif name in PAIR_OPTS:
+            if i + 2 >= len(argv):
+                raise UsageError(f'option --{name} needs two values')
             multi.setdefault(name, []).append((argv[i + 1], argv[i + 2]))
             i += 3
+        elif name == 'cover':
+            # `cover <page>`: an input page of its own, placed where it appears.
+            if i + 1 >= len(argv):
+                raise UsageError('cover needs a page')
+            positional.append(argv[i + 1])
+            i += 2
         else:
             if i + 1 >= len(argv):
-                raise SystemExit(f'pdflite: option --{name} needs a value')
+                raise UsageError(f'option --{name} needs a value')
             if name in ('allow', 'run-script', 'bypass-proxy-for'):
                 multi.setdefault(name, []).append(argv[i + 1])
             else:
@@ -107,6 +127,12 @@ def css_string(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\A ') + '"'
 
 
+# wkhtmltopdf's header/footer variables. Other [text] is kept as it is.
+HEADER_VARS = re.compile(r'(\[(?:page|frompage|topage|webpage|section|subsection|'
+                         r'subsubsection|date|isodate|time|title|doctitle|'
+                         r'sitepage|sitepages)\])')
+
+
 def header_content(text, title):
     """Turn wkhtml header/footer text ('[page] / [topage]') into CSS content."""
     now = datetime.datetime.now()
@@ -114,7 +140,7 @@ def header_content(text, title):
              'time': now.strftime('%X'), 'title': title or '',
              'doctitle': title or ''}
     parts = []
-    for tok in re.split(r'(\[\w+\])', text):
+    for tok in re.split(HEADER_VARS, text):
         if not tok:
             continue
         key = tok[1:-1] if tok.startswith('[') and tok.endswith(']') else None
@@ -139,12 +165,19 @@ def build_page_css(opts, title, warn):
     """@page CSS from the command-line options."""
     rules = []
     size = None
+    orientation = (opts.get('orientation') or '').lower()
     if opts.get('page-width') and opts.get('page-height'):
-        size = f"{length(opts['page-width'])} {length(opts['page-height'])}"
-    elif opts.get('page-size'):
-        size = opts['page-size']
-    if opts.get('orientation'):
-        size = f"{size or 'A4'} {opts['orientation'].lower()}"
+        # CSS `size` takes two lengths *or* a keyword: apply the orientation
+        # by putting the longer side where it belongs.
+        w, h = length(opts['page-width']), length(opts['page-height'])
+        size = f'{w} {h}'
+        if orientation in ('landscape', 'portrait'):
+            size = _orient(w, h, orientation)
+    else:
+        if opts.get('page-size'):
+            size = opts['page-size']
+        if orientation:
+            size = f"{size or 'A4'} {orientation}"
     if size:
         rules.append(f'size: {size}')
     for side in ('top', 'right', 'bottom', 'left'):
@@ -180,6 +213,21 @@ def build_page_css(opts, title, warn):
     return '@page { ' + imp(rules) + ' ' + ' '.join(boxes) + ' }'
 
 
+def _orient(w, h, orientation):
+    """'W H' for two CSS lengths, swapped to match the orientation."""
+    def mm(value):
+        m = re.fullmatch(r'([\d.]+)(mm|cm|in|pt|px|pc)', value)
+        if not m:
+            return None
+        factor = {'mm': 1, 'cm': 10, 'in': 25.4, 'pt': 25.4 / 72, 'px': 25.4 / 96,
+                  'pc': 25.4 / 6}[m.group(2)]
+        return float(m.group(1)) * factor
+    a, b = mm(w), mm(h)
+    if a is not None and b is not None and (a > b) != (orientation == 'landscape'):
+        w, h = h, w
+    return f'{w} {h}'
+
+
 def imp(decls):
     # WeasyPrint treats extra stylesheets as *user* origin, which loses to the
     # document's CSS; `!important` makes the command-line options win, as in
@@ -193,8 +241,17 @@ def imp(decls):
 # without a font-family they fall back to *serif*, which on a typical Linux
 # server pulls in a second large CJK font (+tens of MB). Default to the
 # --pdflite-font list, or sans-serif.
+def clean_font(font):
+    """A font-family list safe to put into a <style> or an SVG attribute."""
+    if not font:
+        return None
+    font = re.sub(r'!\s*important', '', font)
+    font = re.sub(r'[^\w\s,\'"\-.]', '', font).strip().strip(',')
+    return font or None
+
+
 def default_css(font):
-    font = font or 'sans-serif'
+    font = clean_font(font) or 'sans-serif'
     return (f'<style>@page{{size:A4;margin:10mm;font-family:{font}}}'
             f'html{{font-family:{font}}}'
             '.pdflite-chart svg{display:block}</style>')
@@ -214,20 +271,47 @@ def inject_defaults(source, font=None):
 def read_input(src, encoding):
     """Return (html text, base_url)."""
     if src == '-':
-        return sys.stdin.buffer.read().decode(encoding or 'utf-8'), None
-    if re.match(r'https?://', src):
+        return decode(sys.stdin.buffer.read(), encoding), None
+    if re.match(r'https?://', src, re.I):
         from urllib.request import urlopen  # noqa: S310 (user-given input URL)
-        with urlopen(src) as r:  # noqa: S310
-            charset = encoding or r.headers.get_content_charset() or 'utf-8'
-            return r.read().decode(charset), src
-    path = src[7:] if src.startswith('file://') else src
+        with urlopen(src, timeout=URL_TIMEOUT) as r:  # noqa: S310
+            data = r.read(MAX_INPUT + 1)
+            if len(data) > MAX_INPUT:
+                raise UsageError(f'{src}: larger than {MAX_INPUT // 2**20} MB')
+            return decode(data, encoding or r.headers.get_content_charset()), src
+    path = src
+    if src.lower().startswith('file:'):
+        from urllib.parse import urlparse
+        from urllib.request import url2pathname
+        path = url2pathname(urlparse(src).path)
     with open(path, 'rb') as f:
         data = f.read()
-    return data.decode(encoding or sniff_charset(data)), path
+    return decode(data, encoding), path
+
+
+URL_TIMEOUT = 30          # seconds, for an input given as a URL
+MAX_INPUT = 64 * 2**20    # bytes, for an input given as a URL
+
+
+def decode(data, encoding=None):
+    """Bytes -> text: explicit encoding, else BOM, else <meta charset>, else UTF-8."""
+    if not encoding:
+        if data.startswith(b'\xef\xbb\xbf'):
+            encoding = 'utf-8-sig'
+        elif data[:2] in (b'\xff\xfe', b'\xfe\xff'):
+            encoding = 'utf-16'
+        else:
+            encoding = sniff_charset(data)
+    try:
+        return data.decode(encoding)
+    except (LookupError, UnicodeDecodeError) as e:
+        raise UsageError(f'cannot decode the input as {encoding} ({e}); '
+                         'use --encoding') from e
 
 
 def sniff_charset(data):
-    m = re.search(rb'<meta[^>]+charset\s*=\s*["\']?([\w-]+)', data[:2048], re.I)
+    head = re.sub(rb'<!--.*?-->', b'', data[:4096], flags=re.S)
+    m = re.search(rb'<meta[^>]+charset\s*=\s*["\']?([\w-]+)', head, re.I)
     return m.group(1).decode() if m else 'utf-8'
 
 
@@ -239,7 +323,7 @@ def body_font(source):
     """
     m = re.search(r'(?:^|[\s},>])(?:html|body)\s*\{[^}]*?font-family\s*:\s*([^;}]+)',
                   source, re.I)
-    return m.group(1).strip() if m else None
+    return clean_font(m.group(1)) if m else None
 
 
 def title_of(source):
@@ -263,8 +347,40 @@ def prepare_inputs(inputs, opts, font):
 
 
 def main(argv=None):
+    return run_cli('pdflite', _main, argv)
+
+
+def run_cli(prog, func, argv=None):
+    """Run `func(argv)`; report failures as one `prog: error:` line, exit 1.
+
+    snappy shows the command's stderr in its exception, so a short message
+    is more useful there than a Python traceback (PDFLITE_DEBUG=1 keeps it).
+    """
     argv = sys.argv[1:] if argv is None else argv
+    try:
+        return func(argv)
+    except (UsageError, ChartError) as e:
+        print(f'{prog}: error: {e}', file=sys.stderr)
+    except OSError as e:
+        print(f'{prog}: error: {e.filename or ""}: {e.strerror or e}'.replace(': : ', ': '),
+              file=sys.stderr)
+    except Exception as e:  # noqa: BLE001
+        if os.environ.get('PDFLITE_DEBUG'):
+            raise
+        print(f'{prog}: error: {type(e).__name__}: {e}', file=sys.stderr)
+    return 1
+
+
+def fetcher_for(opts, multi):
+    from .fetch import make_fetcher
+    return make_fetcher(enable_local=bool(opts.get('enable-local-file-access')),
+                        allow=multi.get('allow', ()))
+
+
+def _main(argv):
     opts, multi, pos = parse_args(argv)
+    if opts.get('extended-help'):
+        opts['help'] = True
     if opts.get('version'):
         print(f'pdflite {__version__} (wkhtmltopdf-compatible CLI, WeasyPrint backend)')
         return 0
@@ -285,7 +401,7 @@ def main(argv=None):
                     'post-file', 'replace', 'run-script', 'username', 'password',
                     'proxy', 'header-html', 'footer-html', 'minimum-font-size',
                     'page-offset', 'copies', 'no-images', 'disable-forms',
-                    'enable-forms', 'cache-dir', 'cookie-jar', 'allow'):
+                    'enable-forms', 'cache-dir', 'cookie-jar'):
             if name not in ('header-html', 'footer-html'):  # warned in build_page_css
                 warn(f'--{name} is not supported (ignored)')
 
@@ -296,11 +412,7 @@ def main(argv=None):
     t0 = time.perf_counter()
 
     # Phase 1: read inputs and render charts (Node runs, then exits).
-    try:
-        docs = prepare_inputs(inputs, opts, font)
-    except ChartError as e:
-        print(f'pdflite: error: {e}', file=sys.stderr)
-        return 1
+    docs = prepare_inputs(inputs, opts, font)
     t1 = time.perf_counter()
 
     # Phase 2: HTML -> PDF. WeasyPrint is imported only now, after Node exited.
@@ -318,7 +430,7 @@ def main(argv=None):
     if page_css:
         stylesheets.append(CSS(string=page_css))
     if opts.get('user-style-sheet'):
-        stylesheets.append(CSS(filename=opts['user-style-sheet']))
+        stylesheets.append(CSS(filename=opts['user-style-sheet']))  # given by the caller
     render_opts = {'stylesheets': stylesheets}
     if opts.get('dpi') or opts.get('image-dpi'):
         render_opts['dpi'] = int(opts.get('image-dpi') or opts.get('dpi'))
@@ -327,16 +439,28 @@ def main(argv=None):
         render_opts['jpeg_quality'] = int(opts['image-quality'])
         render_opts['optimize_images'] = True
 
-    rendered = [HTML(string=s, base_url=b).render(**render_opts) for s, b, _ in docs]
+    fetcher = fetcher_for(opts, multi)
+    rendered = [HTML(string=s, base_url=b, url_fetcher=fetcher).render(**render_opts)
+                for s, b, _ in docs]
     document = rendered[0]
     if len(rendered) > 1:
         document = document.copy([p for d in rendered for p in d.pages])
     if opts.get('title'):
         document.metadata.title = opts['title']
     zoom = float(opts.get('zoom', 1))
-    target = sys.stdout.buffer if output == '-' else output
-    document.write_pdf(target, zoom=zoom, **{k: v for k, v in render_opts.items()
-                                              if k != 'stylesheets'})
+    if output == '-':
+        target = sys.stdout.buffer
+    else:
+        # Write next to the output, then rename: no half-written PDF on failure.
+        target = output + '.pdflite-tmp'
+    try:
+        document.write_pdf(target, zoom=zoom, **{k: v for k, v in render_opts.items()
+                                                  if k != 'stylesheets'})
+        if output != '-':
+            os.replace(target, output)
+    finally:
+        if output != '-' and os.path.exists(target):
+            os.remove(target)
     t2 = time.perf_counter()
     if timing:
         print(f'pdflite: charts {t1 - t0:.3f}s, pdf {t2 - t1:.3f}s, '

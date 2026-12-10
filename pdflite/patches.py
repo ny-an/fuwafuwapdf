@@ -9,11 +9,16 @@ bench/layout/compare.py:
 2. Negative line numbers such as `grid-column: 1 / -1` (full-width rows).
 3. Grid items with an explicit `width` or `max-width`, or with `margin: auto`
    (WeasyPrint stretched them over the whole cell anyway).
+4. `display: inline-grid` with an auto width (WeasyPrint gave it no width).
+5. Flex items without content that do not fit on the page (they were lost).
 
-The patches edit the source of weasyprint.layout.grid with exact-text
-replacements. If a replacement no longer matches (another WeasyPrint version),
-that patch is skipped with a warning and WeasyPrint's own behaviour is kept,
-so a WeasyPrint upgrade can never break rendering, only lose a fix.
+The patches edit the source of weasyprint.layout.grid / flex with exact-text
+replacements and were written against WeasyPrint 70 (the version pinned in
+pyproject.toml). If a replacement no longer matches, that patch is skipped
+with a warning. If anything else goes wrong while patching, no patch at all
+is applied and WeasyPrint's own behaviour is kept. Matching text does not
+prove that the surrounding code still behaves the same, so test before
+moving to another WeasyPrint version. PDFLITE_NO_PATCHES=1 disables them.
 """
 
 import inspect
@@ -22,46 +27,65 @@ import math
 
 LOGGER = logging.getLogger('pdflite')
 APPLIED = []
+_TRIED = False
 
 
-def _auto_repeat_count(repeat_number, repeat_track_list, avail, gap, box):
+def _auto_repeat_count(repeat_number, repeat_track_list, avail, gap, box, tracks=()):
     """Number of repetitions for repeat(auto-fill|auto-fit, tracks).
 
     https://drafts.csswg.org/css-grid/#auto-repeat
-    Each track counts with its definite size: a length, or the definite one
-    of minmax(min, max) (the max if it is definite, else the min).
+    Each track counts with its definite size: its max sizing function if it
+    is definite, else its min one (a length or a percentage). The other,
+    non-repeated tracks of the template take their room first.
     """
     from weasyprint.css.properties import Dimension
 
     def definite(size):
-        if isinstance(size, Dimension) and size.unit.lower() == 'px':
-            return size.value
+        if isinstance(size, Dimension):
+            if size.unit.lower() == 'px':
+                return size.value
+            if size.unit == '%' and avail is not None:
+                return size.value * avail / 100
         return None
 
-    sizes = []
-    for j, track in enumerate(repeat_track_list):
-        if not j % 2:
-            continue  # line names
-        size = None
+    def track_size(track):
         if isinstance(track, tuple) and track and track[0] == 'minmax()':
             size = definite(track[2])
-            if size is None:
-                size = definite(track[1])
-        elif isinstance(track, tuple) and track and track[0] == 'fit-content()':
-            size = definite(track[1])
-        else:
-            size = definite(track)
-        sizes.append(size or 0)
+            return definite(track[1]) if size is None else size
+        if isinstance(track, tuple) and track and track[0] == 'fit-content()':
+            return definite(track[1])
+        return definite(track)
+
+    sizes = [track_size(t) or 0 for j, t in enumerate(repeat_track_list) if j % 2]
     one = sum(sizes) + gap * len(sizes)
     if avail is None or one <= 0:
         return 1
+    # Room taken by the tracks outside repeat(auto-..., ...).
+    others = [t for j, t in enumerate(tracks)
+              if j % 2 and not (isinstance(t, tuple) and t and t[0] == 'repeat()')]
+    avail -= sum(track_size(t) or 0 for t in others) + gap * len(others)
     count = max(1, math.floor((avail + gap) / one))
     if repeat_number == 'auto-fit':
         # Empty repeated tracks collapse. Approximation that is exact for the
-        # usual "cards" layout: as many tracks as there are items.
-        items = sum(1 for child in box.children if child.is_in_normal_flow())
-        count = max(1, min(count, items))
+        # usual "cards" layout (auto-placed items, one track each): as many
+        # tracks as there are items. Otherwise behave like auto-fill.
+        items = [child for child in box.children if child.is_in_normal_flow()]
+        simple = not others and len(sizes) == 1 and all(
+            child.style['grid_column_start'] == 'auto' and
+            child.style['grid_column_end'] == 'auto' for child in items)
+        if simple:
+            count = max(1, min(count, len(items)))
     return count
+
+
+def _padding_border(box):
+    used = 0
+    for side in ('left', 'right'):
+        value = getattr(box, f'padding_{side}', 0)
+        if isinstance(value, (int, float)):
+            used += value
+        used += getattr(box, f'border_{side}_width', 0) or 0
+    return used
 
 
 def _available_width(box, containing_block):
@@ -70,6 +94,8 @@ def _available_width(box, containing_block):
 
     width = box.style['width']
     if isinstance(width, Dimension) and width.unit == 'px':
+        if box.style['box_sizing'] == 'border-box':
+            return width.value - _padding_border(box)
         return width.value
     if box.width != 'auto' and isinstance(box.width, (int, float)):
         return box.width
@@ -99,7 +125,7 @@ REPLACEMENTS = [
                     repeat_number = 1''',
      '''                if not isinstance(repeat_number, int):
                     repeat_number = _pdflite_auto_repeat_count(
-                        repeat_number, repeat_track_list, _avail, _gap, _box)'''),
+                        repeat_number, repeat_track_list, _avail, _gap, _box, tracks)'''),
     ('auto-fill / auto-fit',
      "    columns = _get_template_tracks(box.style['grid_template_columns'])",
      "    columns = _get_template_tracks(\n"
@@ -111,7 +137,8 @@ REPLACEMENTS = [
             coord = number - 1''',
      '''        if ident is None:
             # Negative numbers count from the end of the explicit grid.
-            coord = number - 1 if number > 0 else len(lines) + number'''),
+            # (Lines before the explicit grid are not supported: clamp.)
+            coord = number - 1 if number > 0 else max(0, len(lines) + number)'''),
     # --- 3. sized items and auto margins ---------------------------------
     ('sized grid items / auto margins',
      '''        # TODO: Apply auto margin.
@@ -152,13 +179,13 @@ REPLACEMENTS = [
         else:''',
      '''        # Vertical auto margins share the free space of the grid area
         # (horizontal ones are already resolved by the block layout).
-        _free_y = child_border_height - new_child.border_height()
+        _free_y = max(0, child_border_height - new_child.border_height())
         if _auto_margins['top'] and _auto_margins['bottom']:
             new_child.translate(0, _free_y / 2)
         elif _auto_margins['top']:
             new_child.translate(0, _free_y)
         if align_self & {'normal', 'stretch'}:
-            if _height_auto:
+            if _height_auto and child.style['max_height'] == Dimension(inf, 'px'):
                 new_child.height = max(child_content_height, new_child.height)
         else:'''),
     # --- 4. inline-grid with auto width ----------------------------------
@@ -205,6 +232,7 @@ FLEX_REPLACEMENTS = [
 
 
 def _patch_module(module, replacements, extra=None):
+    """Patched copy of `module`'s namespace. Does not touch the module."""
     source = inspect.getsource(module)
     failed = {name for name, old, _ in replacements if source.count(old) != 1}
     if failed:
@@ -220,29 +248,37 @@ def _patch_module(module, replacements, extra=None):
 
 
 def apply():
-    """Patch WeasyPrint's grid and flex layout. Safe to call more than once."""
-    if APPLIED:
+    """Patch WeasyPrint's grid and flex layout. Safe to call more than once.
+
+    Both modules are patched or neither: if reading, compiling or running
+    the patched source fails, WeasyPrint is left untouched.
+    """
+    global _TRIED
+    if _TRIED:
         return APPLIED
+    _TRIED = True
     import os
     if os.environ.get('PDFLITE_NO_PATCHES'):
         return APPLIED
     from weasyprint.layout import absolute, block, flex, float as float_, grid, inline
 
-    ns, done = _patch_module(grid, REPLACEMENTS, {
-        '_pdflite_auto_repeat_count': _auto_repeat_count,
-        '_pdflite_available_width': _available_width})
-    APPLIED.extend(done)
+    try:
+        grid_ns, grid_done = _patch_module(grid, REPLACEMENTS, {
+            '_pdflite_auto_repeat_count': _auto_repeat_count,
+            '_pdflite_available_width': _available_width})
+        flex_ns, flex_done = _patch_module(flex, FLEX_REPLACEMENTS)
+    except Exception as e:  # noqa: BLE001 (any failure: keep WeasyPrint as is)
+        LOGGER.warning('WeasyPrint patches not applied: %s', e)
+        return APPLIED
+
     for attr in ('_get_line', '_get_template_tracks', 'grid_layout'):
-        setattr(grid, attr, ns[attr])
+        setattr(grid, attr, grid_ns[attr])
+    flex.flex_layout = flex_ns['flex_layout']
     # Modules that imported the functions by name keep the old ones.
     for module in (block, inline, absolute, float_):
         if hasattr(module, 'grid_layout'):
-            module.grid_layout = ns['grid_layout']
-
-    ns, done = _patch_module(flex, FLEX_REPLACEMENTS)
-    APPLIED.extend(done)
-    flex.flex_layout = ns['flex_layout']
-    for module in (block, inline, absolute, float_):
+            module.grid_layout = grid_ns['grid_layout']
         if hasattr(module, 'flex_layout'):
-            module.flex_layout = ns['flex_layout']
+            module.flex_layout = flex_ns['flex_layout']
+    APPLIED.extend(grid_done + flex_done)
     return APPLIED

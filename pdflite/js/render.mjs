@@ -16,7 +16,8 @@ for (const c of req.charts) {
   const chart = echarts.init(null, null, {
     renderer: 'svg', ssr: true, width: c.width || 600, height: c.height || 400,
   });
-  const option = { animation: false, textStyle: { fontFamily: font }, ...c.option };
+  // Animation is always off: a half-drawn first frame would be rendered.
+  const option = { textStyle: { fontFamily: font }, ...c.option, animation: false };
   if (option.textStyle && !option.textStyle.fontFamily) option.textStyle.fontFamily = font;
   chart.setOption(option);
   out.push(fixPaintOrder(chart.renderToSVGString()));
