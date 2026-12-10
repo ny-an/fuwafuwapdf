@@ -1,13 +1,12 @@
 # pdflite
 
-**wkhtmltopdf の代わりに使える、軽量な HTML → PDF 変換ツール**（試作版）
+**wkhtmltopdf の代わりに、Laravel の snappy にそのまま差し込める HTML → PDF・画像変換ツール**（試作版）
 
-- グラフは **サーバー側で SVG にしてから** 埋め込む（[ECharts](https://echarts.apache.org/) の SSR）
-- PDF 化は **[WeasyPrint](https://weasyprint.org/)**（ブラウザを使わない。CSS の印刷向け機能が充実）
-- グラフ処理と PDF 化は **順番に** 実行するので、2 つが同時にメモリに乗らない
-- コマンドの引数は **wkhtmltopdf 互換**。Laravel の [snappy](https://github.com/barryvdh/laravel-snappy) は `binary` を差し替えるだけで動く
+1. **snappy の `binary` を差し替えるだけ**：引数は wkhtmltopdf と同じ形です。`PDF::loadView()` や `setOption('footer-center', '[page] / [topage]')` はそのまま通ります。対応していないオプション（`--header-html` など）は警告を出して無視します（[オプションの対応](#オプションの対応)）。
+2. **今どきの CSS が効く**：wkhtmltopdf で効かない CSS Grid、Flexbox の `gap`、`:has()`、表の見出しの繰り返し、CSS のページ番号（`counter(pages)`）が使えます。Grid・Flexbox は、WeasyPrint が崩れるところを補正し、47 例中 44 例で Chromium と画像の差が 3% 未満です（[Grid・Flexbox の補正](#gridflexbox-の補正)）。
+3. **画像も出せる**：`pdflite-image` は wkhtmltoimage と同じ引数で PNG・JPG・BMP を作ります。snappy の `SnappyImage` も `binary` の差し替えで使えます（[画像にする](#画像にするwkhtmltoimage-の代わり)）。
 
-ヘッドレス Chromium（Browsershot・Gotenberg など）を使わずに、帳票程度の PDF を少ないメモリで作ることが目的です。
+しくみは、グラフを **サーバー側で SVG にしてから** 埋め込み（[ECharts](https://echarts.apache.org/) の SSR）、PDF 化はブラウザを使わない **[WeasyPrint](https://weasyprint.org/)** に任せる、というものです。文書の JavaScript は実行しません。ヘッドレス Chromium（Browsershot・Gotenberg など）より少ないメモリで動きます。
 
 ## 向いているもの・向いていないもの
 
