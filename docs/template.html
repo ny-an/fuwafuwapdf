@@ -43,6 +43,10 @@
   .ok h3, .ng h3 { margin-top: 4px; }
   .sample { display:flex; gap:24px; align-items:flex-start; }
   .sample img { width: 300px; border:1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  table.cmp td, table.cmp th { vertical-align: top; }
+  table.cmp td.y { color:#1b7f5f; font-weight:700; } table.cmp td.p { color:#b7791f; font-weight:700; } table.cmp td.x { color:#c53030; font-weight:700; }
+  table.cmp td.c { text-align:center; white-space:nowrap; }
+  table.cmp tbody tr:nth-child(even) td { background:#fafbfc; }
   footer { padding: 32px 0 56px; color:var(--sub); font-size:14px; }
   @media (max-width: 720px) { .kpis, .cols { grid-template-columns: 1fr; } .sample { flex-direction: column; } header h1 { font-size: 32px; } }
 </style>
@@ -111,6 +115,51 @@
       <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
     </ul>
     <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、WeasyPrint 70、ECharts 6.1、Node.js 24、wkhtmltopdf 0.12.6（Debian のパッケージ）、Chromium（Debian のパッケージ）＋ puppeteer-core 24。1 回空打ちしたあとの 5 回の中央値。メモリは子プロセスも含めた全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf と Chromium には、グラフを JavaScript で描く版の同じ HTML を渡しています。wkhtmltopdf は縮小（smart shrinking）をするため、同じ HTML でもページ数が少なくなります。計測スクリプトは <code>bench/</code> にあり、だれでも同じ条件で再現できます。</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>使い勝手の比較</h2>
+    <table class="cmp">
+      <thead><tr><th></th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium（Browsershot）</th></tr></thead>
+      <tbody>
+<tr><th>Laravel への組み込み</th><td>snappy の <code>binary</code> を差し替えるだけ</td><td>snappy（定番）</td><td>Browsershot（PHP から Node と Chromium を呼ぶ）</td></tr>
+<tr><th>サーバーに入れるもの</th><td>Python＋Pango。グラフを使うなら Node.js も</td><td>wkhtmltopdf（Qt WebKit）</td><td>Node.js＋puppeteer＋Chromium</td></tr>
+<tr><th>インストールの大きさ（目安）</th><td>Python 依存 約100MB＋グラフ用に Node 約120MB・ECharts 約70MB</td><td>約90MB</td><td>Chromium 約360MB＋Node 約120MB</td></tr>
+<tr><th>メモリ</th><td>少ない（ただしページ数に比例）</td><td>少ない</td><td>多い（数百MB）</td></tr>
+<tr><th>速さ</th><td>中くらい（長い帳票は遅め）</td><td>速い</td><td>中くらい（起動が重い）</td></tr>
+<tr><th>ヘッダー・フッター</th><td>CSS の <code>@page</code>（または <code>--footer-*</code>）</td><td><code>--header-html</code> など引数</td><td><code>headerTemplate</code> など</td></tr>
+<tr><th>見た目の確認</th><td>ブラウザの表示とは一致しない。PDF を出して確認</td><td>ブラウザとも一致しない（古い WebKit＋縮小）</td><td>ブラウザの印刷プレビューとほぼ同じ</td></tr>
+<tr><th>開発・保守</th><td>WeasyPrint・ECharts とも活発</td><td>2023年に開発終了（リポジトリはアーカイブ）</td><td>活発</td></tr>
+<tr><th>セキュリティ</th><td>JavaScript を実行しない</td><td>古い WebKit のまま更新が止まっている</td><td>最新の Chromium を追える</td></tr>
+      </tbody>
+    </table>
+    <p class="note">インストールの大きさは、計測用の Docker イメージ（Debian 12）で測った目安です。</p>
+
+    <h2 style="margin-top:40px">CSS・JavaScript の対応状況</h2>
+    <p>帳票でよく使う機能を 17 個のテストページ（<code>bench/features/</code>）にして、3 つの方法で実際に PDF にして確かめました。</p>
+    <table class="cmp">
+      <thead><tr><th>機能</th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>補足</th></tr></thead>
+      <tbody>
+<tr><td>Flexbox（左右配置・折り返し）</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>Flexbox の <code>gap</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>CSS Grid（<code>1fr 2fr</code>・領域指定）</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf は Grid 自体を知らない</td></tr>
+<tr><td>CSS Grid の <code>repeat(auto-fill)</code></td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note">featherpdf は1列に並んでしまう</td></tr>
+<tr><td>CSS 変数・<code>calc()</code></td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td><code>:has()</code>・<code>:nth-child</code>・<code>::before</code></td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は <code>:has()</code> が効かない</td></tr>
+<tr><td>角丸・影・グラデーション・回転</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>ページ番号（<code>counter(pages)</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は CSS では不可。<code>--footer-center "[page]/[topage]"</code> で代用</td></tr>
+<tr><td>用紙・余白（<code>@page</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf はコマンドの引数で指定</td></tr>
+<tr><td>表の見出しをページごとに繰り返す</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Debian 版 wkhtmltopdf（Qt 非パッチ版）では繰り返されない</td></tr>
+<tr><td>ブロックを途中で切らない（<code>break-inside</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は縮小するので結果が読みにくい</td></tr>
+<tr><td>縦書き（<code>writing-mode</code>）</td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>インライン SVG</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">featherpdf は実行しない（設計上）</td></tr>
+<tr><td>グラフ（ECharts）</td><td class="c y">○ ※</td><td class="c y">○</td><td class="c y">○</td><td class="note">※ JavaScript ではなく JSON で書いてサーバー側で SVG にする</td></tr>
+      </tbody>
+    </table>
+    <p class="note">○＝期待どおり、△＝条件つき・代わりの手段あり、×＝効かない。wkhtmltopdf は Debian 12 のパッケージ（0.12.6、Qt 非パッチ版）です。公式サイトの「patched Qt」版では、表の見出しの繰り返しやヘッダー・フッターの扱いが一部異なります。</p>
   </div>
 </section>
 

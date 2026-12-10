@@ -12,6 +12,7 @@ RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir psutil . \
     && cd /venv/lib/python3*/site-packages/pdflite/js && npm ci --omit=dev --no-audit --no-fund
 COPY examples ./examples
 COPY bench/*.py bench/*.mjs ./bench/
+COPY bench/features ./bench/features
 RUN cd bench && npm init -y >/dev/null && npm install --no-audit --no-fund puppeteer-core@24 echarts@6 \
     && cp node_modules/echarts/dist/echarts.min.js /app/bench/
 ENV PATH=/venv/bin:$PATH PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
