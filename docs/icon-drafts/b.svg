@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs><clipPath id="fpL"><path d="M0 0H64L9 57V64H0Z"/></clipPath><clipPath id="fpR"><path d="M64 0V64H9Z"/></clipPath></defs>
+<g transform="translate(-2 3) scale(1.12) translate(-3 -6)">
+<path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#1fd1a5" clip-path="url(#fpL)"/>
+<path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#0b3d5c" clip-path="url(#fpR)"/>
+<path d="M53 8L9 57" stroke="#0b3d5c" stroke-width="3" stroke-linecap="round"/>
+</g>
+</svg>
