@@ -139,6 +139,16 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 | `display: inline-grid` | 幅が 0 になり後ろと重なる（補正後も、縦位置に少し差が残る） |
 | 中身のない箱の Flexbox がページをまたぐ | 2 ページ目以降の箱が消える |
 
+古い帳票テンプレートで目立つ崩れも、既定の CSS と補正で直しています。
+
+| 直したもの | 素の WeasyPrint での症状 |
+|---|---|
+| 太字のファイルがないフォント（IPAex など）の太字 | 太字にならない（ブラウザと同じように字の輪郭を太らせて描きます。SVG の中の文字は対象外） |
+| ラジオボタン・チェックボックス | 1 つずつ改行される |
+| `<input type="hidden">` | 値（CSRF トークンなど）がそのまま印刷される |
+| ルビ（`<ruby>`・`<rt>`） | ふりがなが横に並ぶ（1 つの `<ruby>` に複数の組があるときは組ごとに分けて組みます。`<rtc>` は未対応） |
+| `<img width>`・`<td bgcolor align valign>` などの HTML の属性 | 効かない |
+
 補正は WeasyPrint のソースの決まった箇所を書き換える方式です。WeasyPrint の版が変わって箇所が見つからないときは、その補正だけを外して警告を出し、WeasyPrint 本来の動きに戻ります。`PDFLITE_NO_PATCHES=1` で全部外せます。
 
 ```bash
@@ -149,6 +159,7 @@ docker run --rm -v "$PWD/out:/out" pdflite-bench sh /app/bench/layout/run.sh
 ### 見た目の違い
 
 - wkhtmltopdf は既定で画面の CSS（`screen`）を使い、「smart shrinking」で縮小します。pdflite は印刷用の CSS（`print`）で、縮小はしません。**px で組んだレイアウトは大きさが同じにはなりません。** `mm` / `pt` で指定するのがおすすめです。
+- グラデーション（CSS の `linear-gradient` や、グラフの面の塗り）は、PDF の中では WeasyPrint の書き方で入ります。Chrome・Edge・Acrobat・macOS のプレビューでは表示されますが、**poppler を使うビューア（Linux の Evince・Okular、`pdftoppm` で作るサムネイル）では表示されないことがあります。**
 - 既定の用紙と余白は wkhtmltopdf に合わせて A4・10mm です。文書の `@page` があればそちらが優先され、コマンドラインのオプションはさらにそれより優先されます（wkhtmltopdf と同じ）。
 
 ### オプションの対応

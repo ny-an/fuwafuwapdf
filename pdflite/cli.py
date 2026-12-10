@@ -254,7 +254,33 @@ def default_css(font):
     font = clean_font(font) or 'sans-serif'
     return (f'<style>@page{{size:A4;margin:10mm;font-family:{font}}}'
             f'html{{font-family:{font}}}'
-            '.pdflite-chart svg{display:block}</style>')
+            '.pdflite-chart svg{display:block}'
+            # WeasyPrint 70 shows hidden inputs (a CSRF token would be printed)
+            # and puts each radio button / checkbox on its own line.
+            'input{display:inline-block}input[type=hidden i]{display:none}'
+            # Ruby text above its base (WeasyPrint puts it on the same line).
+            'ruby{display:inline-table;vertical-align:bottom;line-height:1.1;text-align:center}'
+            'rt{display:table-header-group;font-size:50%;line-height:1}</style>')
+
+
+RUBY_RE = re.compile(r'<ruby\b([^>]*)>(.*?)</ruby>', re.I | re.S)
+RUBY_PAIR_RE = re.compile(r'(.*?)((?:<rp\b[^>]*>.*?</rp>\s*)?<rt\b[^>]*>.*?</rt>(?:\s*<rp\b[^>]*>.*?</rp>)?)',
+                          re.I | re.S)
+
+
+def split_ruby(source):
+    """<ruby>漢<rt>かん</rt>字<rt>じ</rt></ruby> -> one <ruby> per pair.
+
+    The ruby layout above handles one base and one annotation per element.
+    """
+    def split(m):
+        attrs, inner = m.groups()
+        pairs = RUBY_PAIR_RE.findall(inner)
+        if len(pairs) < 2 or ''.join(a + b for a, b in pairs) != inner.rstrip() \
+                or re.search(r'<r[bt]c\b', inner, re.I):
+            return m.group(0)
+        return ''.join(f'<ruby{attrs}>{base}{rt}</ruby>' for base, rt in pairs)
+    return RUBY_RE.sub(split, source) if '<ruby' in source.lower() else source
 
 
 def inject_defaults(source, font=None):
@@ -342,6 +368,7 @@ def prepare_inputs(inputs, opts, font):
         doc_font = font or body_font(source)
         if has_charts(source):
             source = render_charts(source, opts.get('pdflite-chart-font') or doc_font)
+        source = split_ruby(source)
         docs.append((inject_defaults(source, doc_font), base_url, title_of(source)))
     return docs
 

@@ -11,6 +11,9 @@ bench/layout/compare.py:
    (WeasyPrint stretched them over the whole cell anyway).
 4. `display: inline-grid` with an auto width (WeasyPrint gave it no width).
 5. Flex items without content that do not fit on the page (they were lost).
+6. Bold text in a font with no bold file (IPAex, many Japanese fonts): the
+   regular glyphs are also stroked, as browsers do (WeasyPrint drew them thin).
+   HTML text only; text inside SVG is left as is.
 
 The patches edit the source of weasyprint.layout.grid / flex with exact-text
 replacements and were written against WeasyPrint 70 (the version pinned in
@@ -281,4 +284,74 @@ def apply():
         if hasattr(module, 'flex_layout'):
             module.flex_layout = flex_ns['flex_layout']
     APPLIED.extend(grid_done + flex_done)
+    try:
+        _install_fake_bold()
+        APPLIED.append('fake-bold')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Synthetic bold not applied: %s', e)
     return APPLIED
+
+
+def _real_weight(font):
+    """Weight of the font file itself (OS/2 usWeightClass), cached per font."""
+    weight = getattr(font, '_pdflite_real_weight', None)
+    if weight is None:
+        from io import BytesIO
+        from fontTools.ttLib import TTFont
+        weight = 400
+        try:
+            ttfont = TTFont(BytesIO(font.file_content), fontNumber=font.index, lazy=True)
+            if 'fvar' in ttfont and any(a.axisTag == 'wght' for a in ttfont['fvar'].axes):
+                weight = 1000  # variable weight: the real thing is available
+            elif 'OS/2' in ttfont:
+                weight = ttfont['OS/2'].usWeightClass
+        except Exception:  # noqa: BLE001 (unreadable: do not synthesize)
+            weight = 1000
+        font._pdflite_real_weight = weight
+    return weight
+
+
+def _install_fake_bold():
+    from weasyprint import draw
+    from weasyprint.draw import text
+    from weasyprint.pdf.stream import Stream
+
+    draw_text = text.draw_text
+    add_font = Stream.add_font
+    set_font_size = Stream.set_font_size
+
+    def patched_add_font(self, pango_font):
+        font, size = add_font(self, pango_font)
+        self._pdflite_font = font
+        return font, size
+
+    def patched_set_font_size(self, font, size):
+        bold = getattr(self, '_pdflite_bold', None)
+        current = getattr(self, '_pdflite_font', None)
+        if bold is not None and current is not None and current.hash == font:
+            if _real_weight(current) < 600:
+                color, width = bold
+                self.set_color(color, stroke=True)
+                self.set_line_width(width)
+                self.set_text_rendering(2)  # fill, then stroke
+            else:
+                self.set_text_rendering(0)
+        set_font_size(self, font, size)
+
+    def patched_draw_text(stream, textbox, *args, **kwargs):
+        style = textbox.style
+        if style['font_weight'] < 600 or style['visibility'] != 'visible':
+            return draw_text(stream, textbox, *args, **kwargs)
+        # q ... Q so that the stroke settings do not leak into what follows.
+        with stream.stacked():
+            stream.set_line_join(1)
+            stream._pdflite_bold = (style['color'], style['font_size'] / 28)
+            try:
+                return draw_text(stream, textbox, *args, **kwargs)
+            finally:
+                stream._pdflite_bold = None
+
+    Stream.add_font = patched_add_font
+    Stream.set_font_size = patched_set_font_size
+    text.draw_text = patched_draw_text
+    draw.draw_text = patched_draw_text

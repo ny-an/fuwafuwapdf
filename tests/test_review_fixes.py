@@ -161,3 +161,57 @@ def test_html_attributes_are_applied(tmp_path):
     image = pypdfium2.PdfDocument(str(pdf))[0].render(scale=96 / 72).to_pil().convert('RGB')
     # 10 mm margin ~ 38 px; the cell starts just inside it.
     assert image.getpixel((38 + 100, 38 + 50)) == (255, 0, 0)
+
+
+# --- Rendering fixes found with real-world templates ----------------------
+
+def _pdf_text(path):
+    import pypdfium2
+    pdf = pypdfium2.PdfDocument(str(path))
+    return ''.join(page.get_textpage().get_text_range() for page in pdf)
+
+
+def test_hidden_inputs_are_not_printed(tmp_path):
+    html = tmp_path / 'in.html'
+    html.write_text('<form><input type="hidden" name="_token" value="SECRET123">'
+                    '<input type="radio" checked> A <input type="checkbox"> B</form>')
+    pdf = tmp_path / 'out.pdf'
+    assert cli.main(['-q', str(html), str(pdf)]) == 0
+    assert 'SECRET123' not in _pdf_text(pdf)
+
+
+def test_ruby_with_several_pairs_is_split():
+    assert cli.split_ruby('<ruby>漢<rt>かん</rt>字<rt>じ</rt></ruby>') == \
+        '<ruby>漢<rt>かん</rt></ruby><ruby>字<rt>じ</rt></ruby>'
+    one = '<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>'
+    assert cli.split_ruby(one) == one
+
+
+def test_bold_is_synthesized_for_a_font_without_bold(tmp_path):
+    import shutil
+    if not shutil.which('fc-match'):
+        pytest.skip('fc-match not available')
+    font = subprocess.run(['fc-match', '-f', '%{file}', 'sans-serif:weight=regular'],
+                          capture_output=True, text=True).stdout
+    if not font.endswith(('.ttf', '.otf')):
+        pytest.skip('no plain TrueType/OpenType font')
+    html = tmp_path / 'in.html'
+    html.write_text(f'<style>@font-face{{font-family:OnlyRegular;src:url("file://{font}")}}'
+                    'p{font-family:OnlyRegular}</style><p>thin <b>bold</b> thin</p>')
+    pdf = tmp_path / 'out.pdf'
+    assert cli.main(['-q', '--enable-local-file-access', str(html), str(pdf)]) == 0
+    import pypdfium2
+    image = pypdfium2.PdfDocument(str(pdf))[0].render(scale=3).to_pil().convert('L')
+    dark = [x for x in range(image.width) if min(image.getpixel((x, y)) for y in range(0, 150)) < 128]
+    assert 'bold' in _pdf_text(pdf)
+    # The stroke must stay inside q ... Q: count dark columns per word.
+    words, start = [], dark[0]
+    for a, b in zip(dark, dark[1:]):
+        if b - a > 12:
+            words.append((start, a))
+            start = b
+    words.append((start, dark[-1]))
+    ink = [sum(1 for x in range(s, e + 1) for y in range(150) if image.getpixel((x, y)) < 128)
+           / len(range(s, e + 1)) for s, e in words]
+    thin1, bold, thin2 = ink[0], ink[1], ink[-1]
+    assert bold > thin1 * 1.2 and abs(thin2 - thin1) < thin1 * 0.15
