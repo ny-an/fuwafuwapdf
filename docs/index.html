@@ -72,7 +72,7 @@
     <p class="lead">wkhtmltopdf の代わりに、Laravel の snappy にそのまま差し込める HTML → PDF・画像変換。<br>今どきの CSS が効き、グラフ入りの帳票も作れます。</p>
     <p class="lead2">ブラウザは使いません。文書の JavaScript は実行せず、グラフは ECharts の設定を JSON で書いてサーバー側で SVG にします。</p>
     <div class="badges"><span>試作版 v0.1</span><span>wkhtmltopdf・wkhtmltoimage 互換の引数</span><span>WeasyPrint ＋ ECharts SSR</span></div>
-    <p class="links"><a href="#laravel">snappy での使い方</a><a href="#css">CSS の対応状況</a><a href="#image">画像出力</a><a href="#fit">自分に合うか</a><a href="https://github.com/OWNER/featherpdf">GitHub</a></p>
+    <p class="links"><a href="#laravel">snappy での使い方</a><a href="#css">CSS の対応状況</a><a href="#image">画像出力</a><a href="#fit">自分に合うか</a><a href="compare.html">Chromium との見比べ</a><a href="https://github.com/OWNER/featherpdf">GitHub</a></p>
   </div>
 </header>
 
@@ -175,7 +175,7 @@ python3 -m venv .venv && .venv/bin/pip install ".[image]"
 <section>
   <div class="wrap">
     <h2 id="css">CSS・JavaScript の対応状況</h2>
-    <p>帳票でよく使う機能を 17 個のテストページ（<code>bench/features/</code>）にして、3 つの方法で実際に PDF にして確かめました。Grid・Flexbox の細かい並べ方は、下の「Grid・Flexbox の補正」の比較（<code>bench/layout/</code>、featherpdf と Chromium のみ）によります。</p>
+    <p>帳票でよく使う機能を 17 個のテストページ（<code>bench/features/</code>）にして、3 つの方法で実際に PDF にして確かめました。Grid・Flexbox の細かい並べ方は、下の「Grid・Flexbox の補正」の比較（<code>bench/layout/</code>、featherpdf と Chromium のみ）によります。実際の出力の画像は <a href="compare.html">Chromium との見比べページ</a> に並べています。</p>
     <table class="cmp">
       <thead><tr><th>機能</th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>補足</th></tr></thead>
       <tbody>
@@ -524,7 +524,7 @@ fill:rgba(0,0,0,0);
     <div class="kpis">
       <div class="kpi"><small>素の WeasyPrint</small><b>34 / 47</b><small>例で Chromium との差が 3% 未満</small></div>
       <div class="kpi"><small>featherpdf（補正あり）</small><b>44 / 47</b><small>例で Chromium との差が 3% 未満</small></div>
-      <div class="kpi"><small>補正の数</small><b>5 か所</b><small>WeasyPrint 70 系が対象。書き換える箇所が見つからない補正は、警告を出して当てない。版を上げるときは確かめ直しが必要</small></div>
+      <div class="kpi"><small>補正の数</small><b>6 か所</b><small>WeasyPrint 70 系が対象。書き換える箇所が見つからない補正は、警告を出して当てない。版を上げるときは確かめ直しが必要</small></div>
     </div>
     <table class="cmp">
       <thead><tr><th>直したもの</th><th>素の WeasyPrint での症状</th></tr></thead>
@@ -534,9 +534,10 @@ fill:rgba(0,0,0,0);
         <tr><td>大きさ（<code>width</code>・<code>max-width</code>・<code>max-height</code>）を指定したグリッド項目、<code>margin: auto</code> での中央寄せ</td><td>指定を無視してセルいっぱいに伸びる</td></tr>
         <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる（補正後も縦位置に差が残る）</td></tr>
         <tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td>2 ページ目以降の空の要素が消える</td></tr>
+        <tr><td>幅をちょうど割り切ったカードの並び（<code>flex-wrap</code> と <code>width: calc((100% - 8mm) / 3)</code> など）</td><td>端数の誤差で 3 枚目が次の行に落ちる</td></tr>
       </tbody>
     </table>
-    <p class="note">判定：両方を 96dpi で画像にし、色の差がしきい値を超えた画素が、余白も含めた全体の 3% 未満なら合格（文字を含む例は、字形の描き方の違いで 1〜2% の差が出るため）。全体に対する割合なので、小さな要素のずれは見逃すことがあります。仕様に完全に従っているという意味ではありません。差が残る 3 例は、ページの切れ目での行間（gap）の扱い、inline-grid、そして列をまたぐ項目がある auto-fit（空の列が詰まらない）です。</p>
+    <p class="note">判定：両方を 96dpi で画像にし、色の差がしきい値を超えた画素が、余白も含めた全体の 3% 未満なら合格（文字を含む例は、字形の描き方の違いで 1〜2% の差が出るため）。全体に対する割合なので、小さな要素のずれは見逃すことがあります。仕様に完全に従っているという意味ではありません。差が残る 3 例は、ページの切れ目での行間（gap）の扱い、inline-grid、そして列をまたぐ項目がある auto-fit（空の列が詰まらない）です。<b>全例の画像と、実務に近い帳票 14 種類・グラフ 16 種類の画像は <a href="compare.html">見比べページ</a> にあります。</b></p>
   </div>
 </section>
 
