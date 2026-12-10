@@ -65,7 +65,8 @@ def table():
             r = get[(c, t)]
             first = f'<th rowspan="3">{html.escape(CASE_JA.get(c, c))}</th>' if i == 0 else ''
             cls = ' class="me"' if t == 'pdflite' else ''
-            rows.append(f'<tr{cls}>{first}<td>{LABEL[t]}</td><td class="n">{r["pages"]}</td>'
+            name = 'wkhtmltoimage' if t == 'wkhtmltopdf' and c.startswith('PNG') else LABEL[t]
+            rows.append(f'<tr{cls}>{first}<td>{name}</td><td class="n">{r["pages"]}</td>'
                         f'<td class="n">{r["peak_pss_mb"]:.0f}</td><td class="n">{r["peak_single_mb"]:.0f}</td>'
                         f'<td class="n">{r["seconds"]:.2f}</td></tr>')
     return '\n'.join(rows)
@@ -89,6 +90,10 @@ MATCH = 0.03
 page = page.replace('{{LAYOUT_TOTAL}}', str(len(layout['after'])))
 page = page.replace('{{LAYOUT_BEFORE}}', str(sum(v < MATCH for v in layout['before'].values())))
 page = page.replace('{{LAYOUT_AFTER}}', str(sum(v < MATCH for v in layout['after'].values())))
+
+# Repository link: filled in once the repository is public.
+import os  # noqa: E402
+page = page.replace('{{REPO_URL}}', os.environ.get('REPO_URL', 'https://github.com/OWNER/featherpdf'))
 
 # Inline the sample image so index.html is a single self-contained file.
 import base64  # noqa: E402
