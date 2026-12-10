@@ -21,7 +21,7 @@ for html in sorted(cases.glob('*.html')):
     if only and name not in only:
         continue
     imgs = {}
-    for tool, cmd in (('pdflite', ['pdflite', '-q', str(html)]),
+    for tool, cmd in (('pdflite', ['pdflite', '-q', '--enable-local-file-access', str(html)]),
                       ('chromium', ['node', '/app/bench/chromium_pdf.mjs', str(html.resolve())])):
         pdf = out / f'{name}-{tool}.pdf'
         subprocess.run(cmd + [str(pdf)], check=True, capture_output=True)

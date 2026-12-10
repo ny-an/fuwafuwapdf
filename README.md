@@ -138,6 +138,9 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 | 幅（`width`・`max-width`）を指定したグリッド項目、`margin: auto` | セルいっぱいに伸びる |
 | `display: inline-grid` | 幅が 0 になり後ろと重なる（補正後も、縦位置に少し差が残る） |
 | 中身のない箱の Flexbox がページをまたぐ | 2 ページ目以降の箱が消える |
+| 幅をちょうど割り切ったカードの並び（`flex-wrap` と `width: calc((100% - 8mm) / 3)` など） | 端数の誤差で 3 枚目が次の行に落ちる |
+
+実務に近い帳票 14 種類（入れ子の表・float・絶対配置・フォーム部品・長い表など）とグラフ 16 種類も `bench/realworld/` に置き、Chromium と見比べられるようにしています（`docker run --rm -v "$PWD/out:/out" pdflite-bench sh /app/bench/realworld/run.sh`）。文字の多い帳票はフォントの字幅の差で画素がずれるので、こちらは数字より画像で見比べる用途です。
 
 古い帳票テンプレートで目立つ崩れも、既定の CSS と補正で直しています。
 

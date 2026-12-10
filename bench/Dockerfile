@@ -14,6 +14,7 @@ COPY examples ./examples
 COPY bench/*.py bench/*.mjs ./bench/
 COPY bench/features ./bench/features
 COPY bench/layout ./bench/layout
+COPY bench/realworld ./bench/realworld
 RUN cd bench && npm init -y >/dev/null && npm install --no-audit --no-fund puppeteer-core@24 echarts@6 \
     && cp node_modules/echarts/dist/echarts.min.js /app/bench/
 ENV PATH=/venv/bin:$PATH PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium

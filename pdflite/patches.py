@@ -14,6 +14,8 @@ bench/layout/compare.py:
 6. Bold text in a font with no bold file (IPAex, many Japanese fonts): the
    regular glyphs are also stroked, as browsers do (WeasyPrint drew them thin).
    HTML text only; text inside SVG is left as is.
+7. Flex items that fill a line exactly (three cards of calc((100% - gaps) / 3))
+   no longer wrap because of a rounding error.
 
 The patches edit the source of weasyprint.layout.grid / flex with exact-text
 replacements and were written against WeasyPrint 70 (the version pinned in
@@ -217,6 +219,12 @@ REPLACEMENTS = [
 
 
 FLEX_REPLACEMENTS = [
+    # --- 7. rounding when flex items fill the line exactly ----------------
+    # width: calc((100% - 2 * gap) / 3) adds up to the line width give or take
+    # a rounding error, and WeasyPrint then wrapped the third item.
+    ('flex line rounding',
+     "if box.style['flex_wrap'] != 'nowrap' and line_size > main_size:",
+     "if box.style['flex_wrap'] != 'nowrap' and line_size > main_size + 0.01:"),
     # --- 5. flex items without content that do not fit on the page -------
     # An empty item with a fixed height never "breaks", so WeasyPrint laid
     # every remaining item out below the page bottom, where it was lost.

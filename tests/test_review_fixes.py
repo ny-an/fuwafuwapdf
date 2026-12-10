@@ -215,3 +215,16 @@ def test_bold_is_synthesized_for_a_font_without_bold(tmp_path):
            / len(range(s, e + 1)) for s, e in words]
     thin1, bold, thin2 = ink[0], ink[1], ink[-1]
     assert bold > thin1 * 1.2 and abs(thin2 - thin1) < thin1 * 0.15
+
+
+def test_three_cards_that_fill_the_line_stay_on_one_row():
+    import weasyprint
+    from pdflite.patches import apply
+    apply()
+    cards = '<div class="c"></div>' * 3
+    doc = weasyprint.HTML(string=(
+        '<style>@page{size:A4;margin:12mm} body{margin:0} .f{display:flex;flex-wrap:wrap;gap:4mm}'
+        '.c{width:calc((100% - 8mm)/3);height:10mm;border:1px solid;box-sizing:border-box}</style>'
+        f'<div class="f">{cards}</div>')).render()
+    flex = doc.pages[0]._page_box.children[0].children[0].children[0]
+    assert len({round(c.position_y) for c in flex.children}) == 1
