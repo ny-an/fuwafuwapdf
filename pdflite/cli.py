@@ -9,8 +9,9 @@ warning (JavaScript-related ones silently, since no JavaScript ever runs).
 """
 
 import datetime
-import os
 import html as htmlmod
+import math
+import os
 import re
 import sys
 import time
@@ -37,6 +38,7 @@ disable-toc-links lowquality toc
 '''.split())
 # Options taking two values (`--name key value`).
 PAIR_OPTS = {'cookie', 'custom-header', 'replace', 'post', 'post-file'}
+REPEAT_OPTS = {'allow', 'run-script', 'bypass-proxy-for'}
 SHORT = {'-q': 'quiet', '-O': 'orientation', '-s': 'page-size', '-T': 'margin-top',
          '-B': 'margin-bottom', '-L': 'margin-left', '-R': 'margin-right',
          '-g': 'grayscale', '-l': 'lowquality', '-d': 'dpi', '-n': 'disable-javascript',
@@ -90,31 +92,51 @@ def parse_args(argv, extra_bool=()):
             continue
         if '=' in name:
             name, val = name.split('=', 1)
-            opts[name] = val
             i += 1
         elif name in BOOL_OPTS or name in EXTRA_BOOL_OPTS or name in extra_bool:
-            opts[name] = True
+            val = True
             i += 1
         elif name in PAIR_OPTS:
             if i + 2 >= len(argv):
                 raise UsageError(f'option --{name} needs two values')
             multi.setdefault(name, []).append((argv[i + 1], argv[i + 2]))
             i += 3
+            continue
         elif name == 'cover':
             # `cover <page>`: an input page of its own, placed where it appears.
             if i + 1 >= len(argv):
                 raise UsageError('cover needs a page')
             positional.append(argv[i + 1])
             i += 2
+            continue
         else:
             if i + 1 >= len(argv):
                 raise UsageError(f'option --{name} needs a value')
-            if name in ('allow', 'run-script', 'bypass-proxy-for'):
-                multi.setdefault(name, []).append(argv[i + 1])
-            else:
-                opts[name] = argv[i + 1]
+            val = argv[i + 1]
             i += 2
+        if name == 'allow' and not val:
+            raise UsageError('--allow needs a path')
+        if name in ('enable-local-file-access', 'disable-local-file-access'):
+            # Flags take no value. In particular, "false" is a truthy string.
+            if val is not True:
+                raise UsageError(f'--{name} takes no value')
+            opts.pop('enable-local-file-access', None)
+            opts.pop('disable-local-file-access', None)
+        if name in REPEAT_OPTS:
+            multi.setdefault(name, []).append(val)
+        else:
+            opts[name] = val
     return opts, multi, positional
+
+
+def zoom_factor(opts):
+    try:
+        zoom = float(opts.get('zoom', 1))
+    except ValueError:
+        raise UsageError('--zoom needs a positive number') from None
+    if not math.isfinite(zoom) or zoom <= 0:
+        raise UsageError('--zoom needs a positive number')
+    return zoom
 
 
 def length(value, default_unit='mm'):
@@ -143,7 +165,7 @@ def header_content(text, title):
     for tok in re.split(HEADER_VARS, text):
         if not tok:
             continue
-        key = tok[1:-1] if tok.startswith('[') and tok.endswith(']') else None
+        key = tok[1:-1] if HEADER_VARS.fullmatch(tok) else None
         if key == 'page':
             parts.append('counter(page)')
         elif key in ('topage', 'sitepages'):
@@ -304,7 +326,7 @@ def read_input(src, encoding):
             data = r.read(MAX_INPUT + 1)
             if len(data) > MAX_INPUT:
                 raise UsageError(f'{src}: larger than {MAX_INPUT // 2**20} MB')
-            return decode(data, encoding or r.headers.get_content_charset()), src
+            return decode(data, encoding or r.headers.get_content_charset()), r.geturl()
     path = src
     if src.lower().startswith('file:'):
         from urllib.parse import urlparse
@@ -433,6 +455,7 @@ def _main(argv):
                 warn(f'--{name} is not supported (ignored)')
 
     *inputs, output = pos
+    zoom = zoom_factor(opts)
     # Font list used for page margin boxes, unstyled text and charts.
     font = opts.get('pdflite-font') or os.environ.get('PDFLITE_FONT')
     timing = opts.get('pdflite-timing')
@@ -452,12 +475,14 @@ def _main(argv):
     apply_patches()
 
     title = opts.get('title') or (docs[0][2] if docs else '')
+    fetcher = fetcher_for(opts, multi)
     stylesheets = []
     page_css = build_page_css(opts, title, warn)
     if page_css:
-        stylesheets.append(CSS(string=page_css))
+        stylesheets.append(CSS(string=page_css, url_fetcher=fetcher))
     if opts.get('user-style-sheet'):
-        stylesheets.append(CSS(filename=opts['user-style-sheet']))  # given by the caller
+        # The caller selects this file. Its @imports follow the document's rules.
+        stylesheets.append(CSS(filename=opts['user-style-sheet'], url_fetcher=fetcher))
     # HTML attributes such as <img width>, <td bgcolor align valign> count, as
     # in a browser: old wkhtmltopdf templates use them a lot.
     render_opts = {'stylesheets': stylesheets, 'presentational_hints': True}
@@ -468,7 +493,6 @@ def _main(argv):
         render_opts['jpeg_quality'] = int(opts['image-quality'])
         render_opts['optimize_images'] = True
 
-    fetcher = fetcher_for(opts, multi)
     rendered = [HTML(string=s, base_url=b, url_fetcher=fetcher).render(**render_opts)
                 for s, b, _ in docs]
     document = rendered[0]
@@ -476,7 +500,6 @@ def _main(argv):
         document = document.copy([p for d in rendered for p in d.pages])
     if opts.get('title'):
         document.metadata.title = opts['title']
-    zoom = float(opts.get('zoom', 1))
     if output == '-':
         target = sys.stdout.buffer
     else:

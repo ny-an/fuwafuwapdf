@@ -55,8 +55,8 @@ def _auto_repeat_count(repeat_number, repeat_track_list, avail, gap, box, tracks
 
     def track_size(track):
         if isinstance(track, tuple) and track and track[0] == 'minmax()':
-            size = definite(track[2])
-            return definite(track[1]) if size is None else size
+            # A definite maximum cannot shrink the track below its minimum.
+            return max(definite(track[1]) or 0, definite(track[2]) or 0)
         if isinstance(track, tuple) and track and track[0] == 'fit-content()':
             return definite(track[1])
         return definite(track)
@@ -66,9 +66,17 @@ def _auto_repeat_count(repeat_number, repeat_track_list, avail, gap, box, tracks
     if avail is None or one <= 0:
         return 1
     # Room taken by the tracks outside repeat(auto-..., ...).
-    others = [t for j, t in enumerate(tracks)
-              if j % 2 and not (isinstance(t, tuple) and t and t[0] == 'repeat()')]
-    avail -= sum(track_size(t) or 0 for t in others) + gap * len(others)
+    others = 0
+    for track in tracks[1::2]:
+        if isinstance(track, tuple) and track[0] == 'repeat()':
+            _, count, group = track
+            if not isinstance(count, int):
+                continue  # the auto-repeat itself
+            fixed = group[1::2]
+        else:
+            count, fixed = 1, (track,)
+        others += count * len(fixed)
+        avail -= count * sum((track_size(t) or 0) + gap for t in fixed)
     count = max(1, math.floor((avail + gap) / one))
     if repeat_number == 'auto-fit':
         # Empty repeated tracks collapse. Approximation that is exact for the

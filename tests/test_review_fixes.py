@@ -228,3 +228,86 @@ def test_three_cards_that_fill_the_line_stay_on_one_row():
         f'<div class="f">{cards}</div>')).render()
     flex = doc.pages[0]._page_box.children[0].children[0].children[0]
     assert len({round(c.position_y) for c in flex.children}) == 1
+
+
+def test_literal_header_without_page_number():
+    assert cli.header_content('[社外秘]', '') == '"[社外秘]"'
+
+
+def test_relative_resources_use_final_url(monkeypatch):
+    from email.message import Message
+    from io import BytesIO
+
+    response = BytesIO(b'<img src="logo.png">')
+    response.headers = Message()
+    response.geturl = lambda: 'https://example.org/reports/invoice.html'
+    monkeypatch.setattr('urllib.request.urlopen', lambda url, timeout: response)
+    _, base = cli.read_input('https://example.org/latest', None)
+    assert base == response.geturl()
+
+
+def test_user_stylesheet_import_respects_local_access(tmp_path):
+    html = tmp_path / 'in.html'
+    html.write_text('<p>body</p>')
+    sheet = tmp_path / 'main.css'
+    sheet.write_text('@import "extra.css"; p::after { content: "main" }')
+    (tmp_path / 'extra.css').write_text('p::before { content: "imported" }')
+    pdf = tmp_path / 'out.pdf'
+    args = ['--user-style-sheet', str(sheet), str(html), str(pdf)]
+    assert cli.main(['--enable-local-file-access', '--disable-local-file-access', *args]) == 0
+    text = _pdf_text(pdf)
+    assert 'main' in text and 'imported' not in text
+    assert cli.main([f'--allow={tmp_path}', '--allow', str(tmp_path / 'other'), *args]) == 0
+    assert 'imported' in _pdf_text(pdf)
+
+
+def test_local_access_flags_are_unambiguous():
+    for option in ('--allow=', '--enable-local-file-access=false'):
+        with pytest.raises(cli.UsageError):
+            cli.parse_args([option])
+    opts, _, _ = cli.parse_args(['--disable-local-file-access', '--enable-local-file-access'])
+    assert opts == {'enable-local-file-access': True}
+
+
+def test_only_chart_type_triggers_renderer():
+    from pdflite.charts import has_charts, render_charts
+    ordinary = '<script data-type="application/x-echarts">ignore()</script>'
+    assert not has_charts(ordinary)
+    assert render_charts(ordinary) == ordinary
+    assert has_charts('<script id="plot" TYPE="application/x-echarts">{}</script>')
+
+
+@pytest.mark.parametrize('value', ['0', '-1', 'nan', 'inf', 'bad'])
+def test_bad_zoom_fails_before_reading_input(value, capsys):
+    from pdflite import image
+    for main in (cli.main, image.main):
+        assert main(['--zoom', value, 'missing.html', '-']) == 1
+        assert '--zoom' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('zoom, w, h', [('1', 42, 31), ('1.3', 0, 200), ('1.7', 53, 29)])
+def test_image_render_crop_matches_full_pixels(tmp_path, zoom, w, h):
+    from PIL import Image
+    from pdflite import image
+    html = tmp_path / 'in.html'
+    html.write_text('<div style="width:41px;height:32px;background:red"></div>')
+    full, cropped = tmp_path / 'full.png', tmp_path / 'cropped.png'
+    args = ['--width', '101', '--height', '80', '--transparent', '--zoom', zoom]
+    assert image.main([*args, str(html), str(full)]) == 0
+    crop = ['--crop-x', '23', '--crop-y', '15', '--crop-w', str(w), '--crop-h', str(h)]
+    assert image.main([*args, *crop, str(html), str(cropped)]) == 0
+    with Image.open(full) as source, Image.open(cropped) as result:
+        expected = source.crop((23, 15, min(23 + w, source.width) if w else source.width,
+                                min(15 + h, source.height)))
+        assert result.size == expected.size
+        assert result.tobytes() == expected.tobytes()
+
+
+def test_outside_crop_rejected_before_render(tmp_path, monkeypatch, capsys):
+    import pypdfium2
+    from pdflite import image
+    html = tmp_path / 'in.html'
+    html.write_text('<p>test</p>')
+    monkeypatch.setattr(pypdfium2.PdfPage, 'render', lambda *a, **kw: pytest.fail('rendered'))
+    assert image.main(['--width', '100', '--crop-x', '100', str(html), '-']) == 1
+    assert 'outside the image' in capsys.readouterr().err

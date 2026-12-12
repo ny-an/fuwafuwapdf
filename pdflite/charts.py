@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 
 CHART_RE = re.compile(
-    r'<script\b(?P<attrs>[^>]*\btype\s*=\s*["\']application/x-echarts["\'][^>]*)>'
+    r'<script(?P<attrs>\s(?:[^>]*\s)?type\s*=\s*["\']application/x-echarts["\'][^>]*)>'
     r'(?P<body>.*?)</script\s*>',
     re.IGNORECASE | re.DOTALL,
 )

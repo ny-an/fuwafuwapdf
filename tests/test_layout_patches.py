@@ -50,3 +50,15 @@ def test_empty_flex_items_continue_on_next_page():
     html = PAGE % ('display:flex;flex-wrap:wrap;gap:10px',
                    '<i style="display:block;width:190px;height:60px"></i>' * 24)
     assert len(boxes(html)) == 24
+
+
+@pytest.mark.parametrize('columns, count', [
+    ('repeat(2, 100px) repeat(auto-fill, 100px)', 5),
+    ('repeat(auto-fill, minmax(140px, 100px))', 4),
+])
+def test_auto_fill_respects_fixed_repeats_and_minimums(columns, count):
+    html = PAGE % (f'display:grid;gap:10px;grid-template-columns:{columns}',
+                   '<i style="display:block;height:10px"></i>' * 8)
+    items = boxes(html)
+    assert len({x for x, y, w in items}) == count
+    assert max(x + w for x, y, w in items) <= 600

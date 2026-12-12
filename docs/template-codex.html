@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>featherpdf | Laravel の帳票を PDF と画像に</title>
+<meta name="description" content="Laravel の snappy から使える HTML 変換ツール。ブラウザを起動せず、CSS Grid やグラフを使った帳票を PDF・PNG・JPG・BMP に出力します。">
+<style>
+  :root { --ink:#222339; --sub:#55596e; --accent:#c83250; --line:#e7e5e9; --soft:#faf8f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); font:16px/1.85 "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; overflow-wrap:anywhere; }
+  a { color:var(--accent); text-underline-offset:.23em; }
+  a:hover { text-decoration-thickness:2px; }
+  :focus-visible { outline:3px solid #3762c2; outline-offset:4px; }
+  [id] { scroll-margin-top:24px; }
+  .wrap { width:min(100% - 80px,1080px); margin:auto; }
+  nav, .brand, .links, .actions { display:flex; align-items:center; }
+  nav { min-height:80px; justify-content:space-between; gap:16px; }
+  nav a, .actions a, .feature { color:inherit; text-decoration:none; }
+  .brand { gap:10px; font:bold 27px/1 Arial,sans-serif; letter-spacing:-1px; }
+  .brand img { width:38px; }
+  .brand small { font:600 12px/1.8 sans-serif; letter-spacing:0; color:var(--sub); border:1px solid var(--line); padding:0 7px; border-radius:6px; }
+  .links { font-size:14px; font-weight:600; gap:30px; }
+  .links a:hover, .feature:hover h2 { color:var(--accent); }
+  .links a:last-child { padding:7px 16px; border:1px solid #d6d4dd; border-radius:8px; }
+  a[href*="/OWNER/"] { display:none; }
+  .hero { background:linear-gradient(110deg,#fffbf5 25%,#fff1e9 75%,#ffe7e3); overflow:hidden; }
+  .hero .wrap { display:grid; grid-template-columns:55% 45%; align-items:center; padding:56px 0; }
+  .eyebrow { display:flex; align-items:center; gap:10px; margin:0; color:var(--accent); font:700 14px/1.6 ui-monospace,monospace; }
+  .eyebrow::before { content:""; width:28px; height:2px; background:currentColor; }
+  h1 { font-size:clamp(38px,4.65vw,62px); line-height:1.34; letter-spacing:-.045em; margin:18px 0 22px; }
+  h1 span { color:var(--accent); }
+  .lead { font-size:17px; max-width:29em; margin:0; }
+  .actions { margin:30px 0 0; flex-wrap:wrap; gap:14px; font-size:15px; font-weight:700; }
+  .actions a { display:inline-flex; align-items:center; gap:18px; padding:12px 20px; border:1px solid #d8cfd0; border-radius:9px; background:white; }
+  .actions a:first-child { background:var(--ink); color:white; border-color:var(--ink); }
+  .actions a:hover { box-shadow:0 4px 14px #60263020; border-color:var(--accent); }
+  .actions svg, .feature svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .preview { position:relative; margin:auto; width:69%; isolation:isolate; }
+  .preview::before { content:""; position:absolute; inset:3% -25%; background:radial-gradient(#dc785a70 1px,transparent 1.3px) center / 16px 16px; mask-image:radial-gradient(ellipse,#000 45%,transparent 73%); z-index:-2; }
+  .preview::after { content:""; position:absolute; inset:3% 5% 0 -4%; transform:rotate(-7deg); background:#fffaf6; border:1px solid #efded5; box-shadow:0 12px 26px #61220814; border-radius:5px; z-index:-1; }
+  .preview img { display:block; width:100%; height:auto; border-radius:5px; box-shadow:0 18px 48px #71351926,0 2px 5px #71351912; transform:rotate(4deg); }
+  figcaption { position:absolute; bottom:5%; left:-14%; display:flex; gap:12px; align-items:center; padding:12px 18px; background:white; box-shadow:0 6px 24px #71351924; border-radius:10px; font-size:13px; line-height:1.5; }
+  figcaption svg { width:34px; }
+  figcaption span { color:var(--sub); font-size:12px; display:block; }
+  .features { display:grid; grid-template-columns:repeat(3,1fr); padding:48px 0; }
+  .feature { padding:0 32px; border-left:1px solid var(--line); }
+  .feature:first-child { padding-left:0; border:0; }
+  .feature:last-child { padding-right:0; }
+  .feature svg { width:32px; height:32px; color:var(--accent); }
+  .feature h2 { font-size:20px; margin:10px 0; }
+  .feature p { font-size:15px; margin:0; color:var(--sub); }
+  .feature strong { display:inline-block; color:var(--accent); margin-top:14px; font-size:14px; }
+  .feature:hover strong { text-decoration:underline; }
+  section { padding:60px 0; border-top:1px solid var(--line); }
+  section .wrap { max-width:940px; }
+  h2, h3 { line-height:1.5; }
+  h2 { font-size:clamp(24px,3vw,32px); margin:0 0 18px; letter-spacing:-.03em; }
+  h3 { font-size:20px; margin:30px 0 8px; }
+  .note, small { font-size:14px; color:var(--sub); }
+  .metrics { background:var(--soft); }
+  .cols, .kpis { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .kpis { grid-template-columns:repeat(3,1fr); }
+  .metrics .cols { margin:24px 0; }
+  .metric, .kpi { border-top:2px solid var(--accent); padding:18px 0 0; }
+  .metric b, .kpi b { display:block; font:bold 36px/1.4 Arial,sans-serif; letter-spacing:-.04em; color:var(--accent); }
+  .cols h3 { margin-top:0; }
+  ul { padding-left:1.35em; }
+  li + li { margin-top:8px; }
+  li::marker { color:var(--accent); }
+  pre { background:var(--ink); color:#fff8f3; padding:20px 24px; border-radius:10px; overflow:auto; line-height:1.7; }
+  code { font: .9em/1.65 ui-monospace,Menlo,Consolas,monospace; }
+  :not(pre) > code { background:#f2f1f5; padding:2px 5px; border-radius:4px; }
+  details { margin:20px 0; border-block:1px solid var(--line); padding:14px 0; }
+  summary { cursor:pointer; color:var(--accent); font-weight:700; }
+  .scroll, .chart { overflow-x:auto; margin:20px 0; }
+  .chart svg { display:block; margin:auto; }
+  table { border-collapse:collapse; width:100%; min-width:780px; font-size:14px; line-height:1.65; }
+  th, td { border-bottom:1px solid var(--line); text-align:left; vertical-align:top; padding:12px; }
+  th { background:var(--soft); }
+  thead th { background:var(--ink); color:white; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.me td { background:#eaf6f4; font-weight:600; }
+  td.c { text-align:center; white-space:nowrap; font-weight:700; }
+  .y { color:#18735e; } .p { color:#8b5807; } .x { color:var(--accent); }
+  footer { padding:32px 0; background:var(--ink); color:white; font-size:14px; }
+  footer a { color:white; }
+  @media(max-width:960px) {
+    .wrap { width:calc(100% - 48px); }
+    .links { gap:18px; }
+    .feature { padding:0 18px; }
+    .actions a { gap:10px; padding:10px 14px; }
+    .lead { font-size:16px; }
+  }
+  @media(max-width:780px) {
+    nav { min-height:66px; }
+    .brand { font-size:22px; gap:7px; }
+    .brand img { width:32px; height:32px; }
+    .links a:not(:last-child) { display:none; }
+    .links a:last-child { font-size:13px; padding:5px 9px; }
+    .hero .wrap, .features, .kpis, .cols { grid-template-columns:1fr; gap:26px; }
+    .hero .wrap { padding:40px 0; gap:38px; }
+    h1 { font-size:clamp(30px,8.6vw,48px); }
+    .eyebrow { font-size:12px; gap:6px; }
+    .eyebrow::before { width:16px; }
+    .actions { font-size:14px; gap:10px; margin-top:22px; }
+    .actions a { padding:10px 12px; gap:6px; }
+    .actions svg { width:16px; }
+    .preview { width:min(67%,280px); }
+    figcaption { bottom:1%; font-size:12px; padding:7px 12px; gap:7px; }
+    figcaption svg { width:26px; }
+    .feature { padding:0; border:0; }
+    .feature svg { float:left; margin-right:12px; }
+    .feature h2 { margin:0 0 10px; }
+    section, .features { padding:36px 0; }
+    pre { padding:16px; }
+  }
+  @media(max-width:390px) {
+    .wrap { width:calc(100% - 32px); }
+    .actions a { font-size:13px; padding:10px; }
+    .brand small { display:none; }
+    .feature h2 { font-size:18px; }
+    figcaption { bottom:-3%; }
+  }
+</style>
+</head>
+<body id="top">
+<header>
+  <nav class="wrap" aria-label="ページ内メニュー">
+    <a class="brand" href="#top"><img src="icon.svg" alt="" width="38" height="38">featherpdf <small>試作版 v0.1</small></a>
+    <div class="links">
+      <a href="#laravel">導入手順</a><a href="#css">CSS 対応表</a><a href="#image">画像出力</a>
+      <a href="#perf">性能比較</a><a href="{{REPO_URL}}">GitHub ↗</a><a href="#fit">移行前の確認</a>
+    </div>
+  </nav>
+</header>
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">wkhtmltopdf / wkhtmltoimage 互換 CLI</p>
+        <h1>Laravel の帳票を、<br><span>PDF と画像</span>に。</h1>
+        <p class="lead">snappy の binary を差し替えて、いつもの Blade から請求書や月次レポートを出力できます。ブラウザの起動は不要です。</p>
+        <div class="actions">
+          <a href="#laravel">導入手順を見る <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
+          <a href="compare.html">出力を見比べる <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        </div>
+      </div>
+      <figure class="preview">
+        <img src="sample-report.png" width="910" height="1287" alt="featherpdf で出力した月次売上レポート。棒グラフ、円グラフ、折れ線グラフ、横棒グラフを掲載">
+        <figcaption>
+          <svg viewBox="0 0 36 42" aria-hidden="true"><path d="M6 1h16l11 11v26a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3" fill="#ffe2df"/><path d="M22 1v11h11" fill="#fa9183"/><rect y="17" width="32" height="17" rx="3" fill="#c83250"/><text x="4" y="29" fill="white" font-family="Arial,sans-serif" font-weight="bold" font-size="11">PDF</text></svg>
+          <div><b>月次売上レポート</b><span>出力サンプル　1 / 4</span></div>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="wrap features">
+    <a class="feature" href="#laravel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>
+      <h2>snappy の設定は 1 か所</h2>
+      <p>対応するオプションだけなら、PDF::loadView() もページ番号の指定もそのまま使えます。</p>
+      <strong>binary の設定例 →</strong>
+    </a>
+    <a class="feature" href="#css">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/></svg>
+      <h2>Grid も Flexbox の gap も</h2>
+      <p>Chromium と比べた {{LAYOUT_TOTAL}} 例のうち、{{LAYOUT_AFTER}} 例で画像の差が 3% 未満。表の見出しもページごとに繰り返せます。</p>
+      <strong>CSS の対応表 →</strong>
+    </a>
+    <a class="feature" href="#image">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.7"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>
+      <h2>PNG・JPG・BMP にも出力</h2>
+      <p>SnappyImage から同じテンプレートを画像に。幅を指定し、高さは内容に合わせて自動で調整できます。</p>
+      <strong>画像の作り方 →</strong>
+    </a>
+  </div>
+
+<section class="metrics">
+  <div class="wrap">
+    <h2>帳票ごとのピークメモリ</h2>
+    <p>IPAex ゴシックで PDF を作ったときの実測値です。子プロセスを含めた合計 PSS を比べました。</p>
+    <div class="cols">
+      <div class="metric">請求書 1 枚<b>{{KPI_INVOICE}}</b><small>wkhtmltopdf {{KPI_INVOICE_WK}} ／ Chromium {{KPI_INVOICE_CR}}</small></div>
+      <div class="metric">グラフ 4 つと明細 100 行<b>{{KPI_REPORT}}</b><small>wkhtmltopdf {{KPI_REPORT_WK}} ／ Chromium {{KPI_REPORT_CR}}</small></div>
+    </div>
+    <p>ページ数やフォントによっては 100MB を超えます。長い帳票では wkhtmltopdf のほうが少ないメモリで速く処理できた例もあります。</p>
+    <a href="#perf">フォント別の測定結果と処理時間を見る ↓</a>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 id="fit">移行前に確認すること</h2>
+    <div class="cols">
+      <div><h3>そのまま使いやすい帳票</h3>
+        <ul>
+          <li>Blade で HTML を組み立てる請求書、見積書、納品書</li>
+          <li>表の見出し、改ページ、ページ番号を CSS で指定した帳票</li>
+          <li>グラフを ECharts の JSON で渡せる月次レポート</li>
+        </ul>
+      </div>
+      <div><h3>書き換えや別の方法が必要な場合</h3>
+        <ul>
+          <li>JavaScript で画面を組み立てるページや、Chart.js のコードをそのまま使う帳票</li>
+          <li><code>--header-html</code>・<code>--footer-html</code>・<code>--toc</code>・<code>--cookie</code> に依存する処理</li>
+          <li>縦書きや <code>subgrid</code> を使うレイアウト</li>
+        </ul>
+      </div>
+    </div>
+    <p>PDF には印刷用 CSS が適用され、wkhtmltopdf のような自動縮小はありません。px で組んだ帳票は、用紙の端や改ページ位置を <a href="compare.html#tpl">実際の出力</a> で確認してください。寸法の指定には mm や pt が向いています。</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 id="laravel">Laravel の snappy で使う</h2>
+    <p>試作版のコマンド名は <code>pdflite</code> と <code>pdflite-image</code> です。以下ではソースを <code>/opt/featherpdf</code> に置いた例を示します。<a href="{{REPO_URL}}">GitHub でソースを見る ↗</a></p>
+    <h3>インストール</h3>
+    <p>Python 3.10 以上と Pango が必要です。Debian / Ubuntu で画像出力も使う場合は、次のようにインストールします。</p>
+<pre><code>sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
+cd /opt/featherpdf
+python3 -m venv .venv &amp;&amp; .venv/bin/pip install ".[image]"
+.venv/bin/pdflite --version</code></pre>
+    <p>PDF だけなら <code>".[image]"</code> の代わりに <code>.</code> を指定します。グラフを使う場合は Node.js 18 以上を用意し、README の手順で ECharts を追加します。</p>
+    <h3>config/snappy.php の設定</h3>
+    <p>既存の <code>pdf</code> 設定のうち <code>binary</code> を変更します。<code>env</code> は日本語フォントを指定する場合の例です。既存のオプションや環境変数は残してください。</p>
+<pre><code>'pdf' => [
+    'enabled' => true,
+    'binary'  => '/opt/featherpdf/.venv/bin/pdflite',
+    'options' => [],
+    'env'     => ['PDFLITE_FONT' => '"IPAexGothic", sans-serif'],
+],</code></pre>
+
+<pre><code>return PDF::loadView('invoice', $data)
+    -&gt;setOption('footer-center', '[page] / [topage]')
+    -&gt;download();</code></pre>
+    <p>HTML のヘッダーやフッターは <code>@page</code> または文字指定に置き換えます。ローカルの画像や CSS は既定で読み込まないため、必要なフォルダを <code>'allow' =&gt; [public_path('assets')]</code> で指定します。</p>
+    <details>
+      <summary>グラフを使う場合の Blade 記述例</summary>
+      <p>文書中の JavaScript は実行しません。<code>echarts.init()</code> の代わりに、グラフの設定を JSON で渡します。Node.js が文書内のグラフをまとめて SVG に変換して終了し、その後 WeasyPrint が PDF を作ります。グラフのない文書では Node.js は起動しません。</p>
+<pre><code>&lt;script type="application/x-echarts" data-width="600" data-height="300"&gt;
+{!! json_encode([
+    'xAxis'  =&gt; ['type' =&gt; 'category', 'data' =&gt; $months],
+    'yAxis'  =&gt; ['type' =&gt; 'value'],
+    'series' =&gt; [['type' =&gt; 'bar', 'data' =&gt; $sales, 'label' =&gt; ['show' =&gt; true]]],
+], JSON_UNESCAPED_UNICODE) !!}
+&lt;/script&gt;</code></pre>
+      <p class="note">JSON なので、<code>formatter</code> に関数は書けません。<code>"{b}: {c}件"</code> のような文字列テンプレートを使ってください。</p>
+      <p>冒頭の月次レポートもこの方法で作りました。PDF 内のグラフは拡大しても滑らかです。<a href="compare.html#charts">グラフの出力例を見る ↗</a></p>
+    </details>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 id="image">画像出力（wkhtmltoimage の代わり）</h2>
+    <p><code>pdflite-image</code> は wkhtmltoimage と同じ引数で、PNG・JPG・BMP を作ります（追加の依存 <code>.[image]</code> が必要）。snappy の画像用設定（<code>'image'</code>）の <code>binary</code> に指定すれば、<code>SnappyImage::loadView()</code> も使えます。幅は既定で 1024px、高さは中身に合わせて 30000px まで伸びます。</p>
+<pre><code>'image' => [
+    'enabled' => true,
+    'binary'  => '/opt/featherpdf/.venv/bin/pdflite-image',
+    'env'     => ['PDFLITE_FONT' => '"IPAexGothic", sans-serif'],
+],</code></pre>
+    <p>仮想環境を有効にした場合のコマンド例です。</p>
+<pre><code>pdflite-image --width 800 --format jpg --quality 80 invoice.html invoice.jpg
+pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
+    <p>画面用の CSS（<code>screen</code>）で組み、<code>@page</code> の指定や改ページは無視して 1 枚の長い画像にします（ブラウザのスクリーンショットと同じ考え方）。メモリと時間は下の性能比較にあります。</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 id="css">CSS と JavaScript の対応表</h2>
+    <p>帳票向けのテストページ 17 件を PDF にして比較しました。Grid と Flexbox の詳細は <a href="#layout">レイアウト補正の検証結果</a> と <a href="compare.html#layout">Chromium との見比べページ</a> で確認できます。</p>
+    <p class="note">○＝期待どおり、△＝条件つき・代わりの手段あり、×＝効かない、－＝未検証。wkhtmltopdf は Debian 12 のパッケージ（0.12.6、Qt 非パッチ版）です。公式サイトの「patched Qt」版では、表の見出しの繰り返しやヘッダー・フッターの扱いが一部異なります。</p>
+    <div class="scroll" tabindex="0">
+    <table class="cmp">
+      <thead><tr><th>機能</th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>補足</th></tr></thead>
+      <tbody>
+<tr><td>Flexbox（左右配置・折り返し）</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>Flexbox の <code>gap</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>CSS Grid（<code>1fr 2fr</code>・領域指定）</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf は Grid 自体を知らない</td></tr>
+<tr><td>CSS Grid の <code>repeat(auto-fill)</code>・負の線番号（<code>grid-column: 1 / -1</code>）・大きさを指定した項目・<code>margin:auto</code></td><td class="c y">○ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では崩れる。featherpdf の補正で対応</td></tr>
+<tr><td>CSS Grid の <code>repeat(auto-fit)</code></td><td class="c p">△ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 項目が 1 列ずつなら補正で対応。列をまたぐ項目があると空の列が詰まらない</td></tr>
+<tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td class="c y">○ ※</td><td class="c x">－</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では 2 ページ目以降の箱が消える。補正で対応。wkhtmltopdf は未検証</td></tr>
+<tr><td>CSS 変数・<code>calc()</code></td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td><code>:has()</code>・<code>:nth-child</code>・<code>::before</code></td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は <code>:has()</code> が効かない</td></tr>
+<tr><td>角丸・影・グラデーション・回転</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>ページ番号（<code>counter(pages)</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は CSS では不可。<code>--footer-center "[page]/[topage]"</code> で代用</td></tr>
+<tr><td>用紙・余白（<code>@page</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf はコマンドの引数で指定</td></tr>
+<tr><td>表の見出しをページごとに繰り返す</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Debian 版 wkhtmltopdf（Qt 非パッチ版）では繰り返されない</td></tr>
+<tr><td>ブロックを途中で切らない（<code>break-inside</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf はテストでは自動縮小で 1 ページに収まり、改ページの確認にならなかった</td></tr>
+<tr><td>縦書き（<code>writing-mode</code>）</td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>インライン SVG</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">featherpdf は実行しない（設計上）</td></tr>
+<tr><td>グラフ（ECharts）</td><td class="c p">△ ※</td><td class="c y">○</td><td class="c y">○</td><td class="note">※ JavaScript ではなく JSON で書いてサーバー側で SVG にする。<code>formatter</code> などに関数は書けない。Chart.js など ECharts 以外は使えない</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 id="layout">Grid・Flexbox の補正</h2>
+    <p>WeasyPrint の Grid と Flexbox は「簡単な用途向け」です。そこで、帳票でよく使う並べ方を <b>{{LAYOUT_TOTAL}} 例</b>（<code>bench/layout/</code>）用意し、Chromium の出力と画像で自動比較しました。ずれたものは、WeasyPrint のレイアウト処理に小さな補正を当てて直しています。</p>
+    <div class="kpis">
+      <div class="kpi"><small>素の WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
+      <div class="kpi"><small>featherpdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
+      <div class="kpi"><small>補正の数</small><b>6 か所</b><small>WeasyPrint 70 系が対象。書き換える箇所が見つからない補正は、警告を出して当てない。版を上げるときは確かめ直しが必要</small></div>
+    </div>
+    <div class="scroll" tabindex="0">
+    <table class="cmp">
+      <thead><tr><th>直したもの</th><th>素の WeasyPrint での症状</th></tr></thead>
+      <tbody>
+        <tr><td><code>repeat(auto-fill, minmax(120px, 1fr))</code>・<code>auto-fit</code></td><td>全部が 1 列に縦に並ぶ</td></tr>
+        <tr><td><code>grid-column: 1 / -1</code>（負の線番号）</td><td>全幅にならず、変な位置に細く出る</td></tr>
+        <tr><td>大きさ（<code>width</code>・<code>max-width</code>・<code>max-height</code>）を指定したグリッド項目、<code>margin: auto</code> での中央寄せ</td><td>指定を無視してセルいっぱいに伸びる</td></tr>
+        <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる（補正後も縦位置に差が残る）</td></tr>
+        <tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td>2 ページ目以降の空の要素が消える</td></tr>
+        <tr><td>幅をちょうど割り切ったカードの並び（<code>flex-wrap</code> と <code>width: calc((100% - 8mm) / 3)</code> など）</td><td>端数の誤差で 3 枚目が次の行に落ちる</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">判定：両方を 96dpi で画像にし、色の差がしきい値を超えた画素が、余白も含めた全体の 3% 未満なら合格（文字を含む例は、字形の描き方の違いで 1〜2% の差が出るため）。全体に対する割合なので、小さな要素のずれは見逃すことがあります。仕様に完全に従っているという意味ではありません。差が残る 3 例は、ページの切れ目での行間（gap）の扱い、inline-grid、そして列をまたぐ項目がある auto-fit（空の列が詰まらない）です。<b>全例の画像と、実務に近い帳票 14 種類・グラフ 16 種類の画像は <a href="compare.html">見比べページ</a> にあります。</b></p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 id="perf">性能比較</h2>
+    <p>同じ内容の帳票を 3 つの方法で PDF（と画像）にして、ピークメモリと処理時間を測りました。グラフの部分だけは、それぞれの方法に合った書き方です（featherpdf は JSON、ほかの 2 つは JavaScript）。画像は wkhtmltoimage・Chromium のスクリーンショットと比べています。</p>
+
+    <p class="note">グラフと表は横にスクロールできます。メモリの赤い破線は目標の 100MB です。</p>
+    <div class="chart" tabindex="0" role="img" aria-label="ピークメモリの比較。数値は下の表に掲載">{{MEM_CHART}}</div>
+    <div class="chart" tabindex="0" role="img" aria-label="処理時間の比較。数値は下の表に掲載">{{TIME_CHART}}</div>
+    <details>
+      <summary>ページ数・メモリ・処理時間を表で見る</summary>
+      <div class="scroll" tabindex="0">
+      <table>
+      <thead><tr><th>帳票</th><th>ツール</th><th>ページ</th><th>ピークメモリ<br>合計 PSS（MB）</th><th>いちばん大きい<br>プロセスの RSS（MB）</th><th>時間（秒）</th></tr></thead>
+      <tbody>
+{{TABLE}}
+      </tbody>
+      </table>
+      </div>
+    </details>
+    <h3>読み取れること</h3>
+    <ul>
+      <li><b>Chromium の数分の 1 のメモリ</b>で済みます。Chromium はプロセスが複数立ち上がるため、合計すると数百 MB になります。</li>
+      <li><b>IPAex フォントで 8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（IPAex フォントの場合。請求書 1 枚で約 1 割、グラフ入りのレポートは 4 ページで約 4 割、8 ページで約 2 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 150MB・1.0 秒、featherpdf は約 200MB・5.2 秒でした。</li>
+      <li><b>速さは wkhtmltopdf が上</b>です。JavaScript のない請求書 1 枚なら wkhtmltopdf は 0.1 秒弱（待ち時間 0 の設定）、featherpdf は約 0.5 秒です（Python と WeasyPrint の起動に時間がかかる）。時間は参考値で、マシンの混み具合で変わります。</li>
+      <li><b>フォント選びが一番効きます。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超え、wkhtmltopdf（約 80MB）より多くなります。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
+      <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
+    </ul>
+    <details>
+      <summary>計測条件と指標の読み方</summary>
+      <p>どれも <b>1 件ごとにプロセスを起動して終了する</b>使い方で測っています。Chromium は Browsershot と同じく puppeteer で毎回起動し、ページの読み込みを待ちます。Gotenberg のようにブラウザを常駐させて使い回す構成は測っていません（起動の時間がかからない分、速くなります）。</p>
+      <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、WeasyPrint 70、ECharts 6.1、Node.js 24、wkhtmltopdf 0.12.6（Debian のパッケージ）、Chromium（Debian のパッケージ）＋ puppeteer-core 24。初回の 1 回を除いた 5 回の中央値。メモリは子プロセスも含めた全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 です。「いちばん大きいプロセスの RSS」は共有メモリを含めて数えるので、1 プロセスで動くツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage のことです。wkhtmltopdf は縮小（smart shrinking）をするため、同じ HTML でもページ数が少なくなります。計測の手順とスクリプトは <code>bench/</code> で公開しています。</p>
+    </details>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>使い勝手の比較</h2>
+    <div class="scroll" tabindex="0">
+    <table class="cmp">
+      <thead><tr><th></th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium（Browsershot）</th></tr></thead>
+      <tbody>
+<tr><th>Laravel への組み込み</th><td>snappy の <code>binary</code> を差し替える（対応オプションの範囲で）</td><td>snappy（定番）</td><td>Browsershot（PHP から Node と Chromium を呼ぶ）</td></tr>
+<tr><th>サーバーに入れるもの</th><td>Python＋Pango。グラフを使うなら Node.js も</td><td>wkhtmltopdf（Qt WebKit）</td><td>Node.js＋puppeteer＋Chromium</td></tr>
+<tr><th>インストールの大きさ（目安）</th><td>Python 依存 約100MB＋グラフ用に Node 約120MB・ECharts 約70MB</td><td>約90MB</td><td>Chromium 約360MB＋Node 約120MB</td></tr>
+<tr><th>メモリ</th><td>少ない（ただしページ数に比例）</td><td>少ない</td><td>多い（数百MB）</td></tr>
+<tr><th>速さ</th><td>中くらい（長い帳票は遅め）</td><td>速い</td><td>中くらい（起動が重い）</td></tr>
+<tr><th>ヘッダー・フッター</th><td>CSS の <code>@page</code>、または <code>--header-*</code>・<code>--footer-*</code> の文字指定（<code>*-html</code> は非対応）</td><td><code>--header-html</code> など引数</td><td><code>headerTemplate</code> など</td></tr>
+<tr><th>見た目の確認</th><td>ブラウザの表示とは一致しない。PDF を出して確認</td><td>最新ブラウザの表示とは一致しない（古い WebKit＋自動縮小）</td><td>ブラウザの印刷プレビューとほぼ同じ</td></tr>
+<tr><th>開発・保守</th><td>WeasyPrint・ECharts とも活発</td><td>2023年に開発終了（リポジトリはアーカイブ）</td><td>活発</td></tr>
+<tr><th>セキュリティ</th><td>JavaScript を実行しない。ローカルファイルは既定で読まない（wkhtmltopdf と同じ）</td><td>古い WebKit のまま更新が止まっている</td><td>最新の Chromium を追える</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">インストールの大きさは、計測用の Docker イメージ（Debian 12）で測った目安です。信頼できない HTML（利用者が書いたものなど）を変換するときは、どの方法でも、ネットワーク・CPU・メモリを絞った隔離環境で動かしてください。featherpdf も http(s) のアクセスは止めません。</p>
+
+  </div>
+</section>
+
+</main>
+<footer>
+  <div class="wrap">featherpdf　/　WeasyPrint ＋ Apache ECharts　　<a href="#top">ページ上部へ ↑</a></div>
+</footer>
+</body>
+</html>

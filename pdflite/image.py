@@ -11,11 +11,12 @@ The HTML is laid out by WeasyPrint as a single PDF page and that page is
 rasterised with PDFium (pypdfium2).
 """
 
+import math
 import os
 import sys
 
 from . import __version__
-from .cli import SILENT, UsageError, fetcher_for, parse_args, prepare_inputs, run_cli
+from .cli import SILENT, UsageError, fetcher_for, parse_args, prepare_inputs, run_cli, zoom_factor
 
 # Measuring pass: a page this tall holds any realistic screenshot.
 MEASURE_HEIGHT = 30000
@@ -60,11 +61,26 @@ def _int(opts, name, default=None, minimum=0):
         return default
     try:
         number = int(float(value))
-    except ValueError:
+    except (ValueError, OverflowError):
         raise UsageError(f'--{name} needs a number, not "{value}"') from None
     if number < minimum:
         raise UsageError(f'--{name} must be at least {minimum}')
     return number
+
+
+def _render_crop(page, scale, opts):
+    """Convert an output-pixel rectangle to PDFium's four crop margins."""
+    x, y = _int(opts, 'crop-x', 0), _int(opts, 'crop-y', 0)
+    w, h = _int(opts, 'crop-w', 0), _int(opts, 'crop-h', 0)
+    width = math.ceil(page.get_width() * scale)
+    height = math.ceil(page.get_height() * scale)
+    if x >= width or y >= height:
+        raise UsageError('the crop area is outside the image')
+    right = max(0, width - x - w) if w else 0
+    bottom = max(0, height - y - h) if h else 0
+    # PDFium's wrapper rounds each margin up after scaling. Aim inside
+    # that pixel so fractional zoom cannot add a pixel by rounding error.
+    return tuple((n - 0.5) / scale if n else 0 for n in (x, bottom, right, y))
 
 
 def _main(argv):
@@ -91,7 +107,7 @@ def _main(argv):
         return 1
     width = _int(opts, 'width', 1024, minimum=1)
     fixed_height = _int(opts, 'height', None, minimum=0) or None
-    zoom = float(opts.get('zoom') or 1)
+    zoom = zoom_factor(opts)
     font = opts.get('pdflite-font') or os.environ.get('PDFLITE_FONT')
 
     # Phase 1: charts (Node runs and exits before WeasyPrint is imported).
@@ -138,15 +154,8 @@ def _main(argv):
     page = pypdfium2.PdfDocument(pdf)[0]
     scale = zoom * 96 / 72  # PDF points -> CSS px
     fill = (0, 0, 0, 0) if opts.get('transparent') and fmt == 'png' else (255, 255, 255, 255)
-    image = page.render(scale=scale, fill_color=fill).to_pil()
-    x, y = _int(opts, 'crop-x', 0), _int(opts, 'crop-y', 0)
-    w, h = _int(opts, 'crop-w', 0), _int(opts, 'crop-h', 0)
-    if x or y or w or h:  # in output pixels; 0 = up to the edge, as in wkhtmltoimage
-        w = w or image.width - x
-        h = h or image.height - y
-        if x >= image.width or y >= image.height or w <= 0 or h <= 0:
-            raise UsageError('the crop area is outside the image')
-        image = image.crop((x, y, min(image.width, x + w), min(image.height, y + h)))
+    crop = _render_crop(page, scale, opts)
+    image = page.render(scale=scale, fill_color=fill, crop=crop).to_pil()
     if FORMATS[fmt] in ('JPEG', 'BMP') and image.mode != 'RGB':
         image = image.convert('RGB')
     save = {'quality': _int(opts, 'quality', 94)} if FORMATS[fmt] == 'JPEG' else {}
