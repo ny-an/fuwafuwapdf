@@ -19,7 +19,7 @@
   section { padding: 48px 0; border-bottom: 1px solid var(--line); }
   h2 { font-size: 26px; margin: 0 0 18px; }
   h3 { font-size: 18px; margin: 28px 0 8px; }
-  .kpis { display:grid; grid-template-columns: repeat(3,1fr); gap:16px; margin-top:8px; }
+  .kpis { display:grid; grid-template-columns: repeat(2,1fr); gap:16px; margin-top:8px; }
   .kpi { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px; }
   .kpi b { display:block; font-size:30px; color:var(--accent); line-height:1.2; }
   .kpi small { color:var(--sub); }
@@ -71,83 +71,74 @@
 <header>
   <div class="wrap">
     <h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>featherpdf</h1>
-    <p class="lead">wkhtmltopdf の代わりに snappy から呼び出せる、HTML → PDF・画像の変換コマンド。<br>CSS Grid や Flexbox で組んだ帳票と、ECharts のグラフに対応しています。</p>
-    <p class="lead2">ブラウザは使いません。文書の JavaScript は実行せず、グラフは ECharts の設定を JSON で書いてサーバー側で SVG にします。</p>
-    <div class="badges"><span>試作版 v0.1</span><span>wkhtmltopdf・wkhtmltoimage 互換の引数</span><span>WeasyPrint ＋ ECharts SSR</span></div>
+    <p class="lead">Laravel の snappy から wkhtmltopdf の代わりに呼び出して、HTML を PDF や画像に変換するコマンドです。</p>
+    <p class="lead2">ブラウザを使わないので、メモリは Chromium の数分の 1 で済みます。試作版（v0.1）です。</p>
     <p class="links"><a href="#laravel">snappy での使い方</a><a href="#css">CSS の対応状況</a><a href="#image">画像出力</a><a href="#fit">向き・不向き</a><a href="compare.html">Chromium との見比べ</a><a href="{{REPO_URL}}">GitHub</a></p>
   </div>
 </header>
-
 <section class="strengths">
   <div class="wrap">
     <div class="cards3">
       <a class="card3" href="#laravel">
-        <small>1</small><h3>snappy の binary を差し替えて使う</h3>
-        <p>引数は wkhtmltopdf と同じ形です。<code>PDF::loadView()</code> も <code>setOption('footer-center', '[page] / [topage]')</code> も、そのまま通ります。</p>
-        <p class="fine">対応していないオプション（<code>--header-html</code> など）は警告を出して無視します。</p>
+        <h3>snappy の binary を差し替えて使う</h3>
+        <p>引数は wkhtmltopdf と同じ形です。<code>PDF::loadView()</code> や <code>setOption('footer-center', '[page] / [topage]')</code> を書き換えずに使えます。</p>
       </a>
       <a class="card3" href="#css">
-        <small>2</small><h3>Grid・Flexbox・:has() が使える</h3>
-        <p>wkhtmltopdf で効かない Grid、Flexbox の <code>gap</code>、<code>:has()</code>、表の見出しの繰り返し、CSS のページ番号が使えます。Grid・Flexbox は Chromium と {{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}} 例で一致。</p>
-        <p class="fine">一致は「画像の差が 3% 未満」の意味。縦書きは未対応です。</p>
+        <h3>Grid・Flexbox・:has() が使える</h3>
+        <p>wkhtmltopdf では効かない Grid、Flexbox の <code>gap</code>、<code>:has()</code>、表の見出しの繰り返し、CSS でのページ番号が使えます。</p>
       </a>
       <a class="card3" href="#image">
-        <small>3</small><h3>PNG・JPG・BMP にも変換できる</h3>
-        <p>wkhtmltoimage と同じ引数で PNG・JPG・BMP を作ります。<code>SnappyImage::loadView()</code> も binary の差し替えで使えます。</p>
-        <p class="fine">高さは中身に合わせて 30000px まで。</p>
+        <h3>PNG・JPG・BMP にも変換できる</h3>
+        <p>wkhtmltoimage の代わりにもなり、<code>SnappyImage::loadView()</code> から呼び出せます。</p>
       </a>
     </div>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2>なぜ作ったか</h2>
-    <p>Laravel では、帳票の PDF を <code>wkhtmltopdf</code>（snappy 経由）で作ることがよくあります。ただ、wkhtmltopdf は開発が終わっていて、中の WebKit も古いままです。代わりの定番は Chromium を使う Browsershot や Gotenberg ですが、<b>ブラウザを丸ごと動かすので、メモリを数百MB 使います</b>。</p>
-    <p>帳票で JavaScript が要るのは、たいていグラフだけです。そこで、<b>グラフはサーバー側で先に SVG にしておき、PDF 化はブラウザを使わない WeasyPrint に任せる</b>ことにしました。</p>
+    <p>Laravel では、帳票の PDF を snappy 経由の <code>wkhtmltopdf</code> で作ることがよくあります。ただ、wkhtmltopdf は 2023 年に開発が終わり、中の WebKit も古いままです。代わりによく使われる Browsershot や Gotenberg は Chromium を動かすので、メモリを数百 MB 使います。</p>
+    <p>帳票で JavaScript が要るのは、たいていグラフだけです。そこで、グラフはサーバー側で先に SVG にしておき、PDF にする処理はブラウザを使わない WeasyPrint に任せました。</p>
     <div class="kpis">
-      <div class="kpi"><small>請求書 1 枚のピークメモリ（IPAex フォント）</small><b>{{KPI_INVOICE}}</b><small>wkhtmltopdf {{KPI_INVOICE_WK}} / Chromium {{KPI_INVOICE_CR}}</small></div>
-      <div class="kpi"><small>グラフ 4 つ＋明細 100 行（IPAex フォント）</small><b>{{KPI_REPORT}}</b><small>wkhtmltopdf {{KPI_REPORT_WK}} / Chromium {{KPI_REPORT_CR}}</small></div>
-      <div class="kpi"><small>Laravel 側の設定</small><b>設定 1 か所</b><small>snappy の <code>binary</code> を差し替える。対応しているオプションだけなら、コードはそのまま。グラフの書き換えと見た目の確認は必要</small></div>
+      <div class="kpi"><small>請求書 1 枚のピークメモリ</small><b>{{KPI_INVOICE}}</b><small>wkhtmltopdf {{KPI_INVOICE_WK}} / Chromium {{KPI_INVOICE_CR}}</small></div>
+      <div class="kpi"><small>グラフ 4 つと明細 100 行のレポート</small><b>{{KPI_REPORT}}</b><small>wkhtmltopdf {{KPI_REPORT_WK}} / Chromium {{KPI_REPORT_CR}}</small></div>
     </div>
+    <p class="note">どちらも IPAex フォントで測った値です。条件は下の<a href="#perf">性能比較</a>にあります。</p>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2 id="fit">向き・不向き</h2>
     <div class="cols">
       <div class="ok"><h3>向いている</h3><ul>
         <li>請求書・見積書・納品書・月次レポートなどの帳票</li>
-        <li>JavaScript はグラフだけ</li>
-        <li>サーバーのメモリに余裕がない</li>
-        <li><code>@page</code>・ページ番号・改ページなど、印刷向けの CSS を使いたい</li>
+        <li>JavaScript を使うのがグラフだけのページ</li>
+        <li>メモリの少ないサーバー</li>
+        <li><code>@page</code> やページ番号、改ページなど、印刷向けの CSS を使いたいとき</li>
       </ul></div>
       <div class="ng"><h3>向いていない</h3><ul>
         <li>JavaScript で画面を組み立てるページ</li>
-        <li>Chart.js など ECharts 以外のグラフを、JavaScript のまま使いたい</li>
-        <li><code>--header-html</code>・<code>--footer-html</code>・<code>--toc</code> を書き換えずに使いたい</li>
-        <li><code>subgrid</code>、文字の高さで揃える <code>align-items: baseline</code> の細かい位置など、Grid・Flexbox の高度な機能</li>
-        <li>縦書き（<code>writing-mode</code> は未対応）</li>
-        <li>数十ページ以上を 100MB 以内で作る（ページ数に比例してメモリが増える）</li>
+        <li>Chart.js など、ECharts 以外のグラフ</li>
+        <li><code>--header-html</code>・<code>--footer-html</code>・<code>--toc</code> に頼っているテンプレート</li>
+        <li><code>subgrid</code> や <code>align-items: baseline</code> の細かい位置合わせ</li>
+        <li>縦書き（<code>writing-mode</code>）</li>
+        <li>6 ページを超える帳票を 100MB 以内で作ること</li>
       </ul></div>
     </div>
-    <p class="note"><b>px で組んだ既存のテンプレートは、見た目が変わります。</b>wkhtmltopdf は画面用 CSS と自動縮小（smart shrinking）を使い、featherpdf は印刷用 CSS で縮小しないためです。mm や pt での指定をおすすめします。帳票のレイアウトは <code>&lt;table&gt;</code> で組むと崩れにくくなります。</p>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2 id="laravel">snappy での使い方（Laravel）</h2>
     <h3>インストール</h3>
-    <p>必要なもの：Python 3.10 以上と Pango。グラフを使うなら Node.js 18 以上、画像を作るなら追加の依存（<code>.[image]</code>）。詳しくは <a href="{{REPO_URL}}">README</a> を見てください。</p>
+    <p>Python 3.10 以上と Pango が要ります。グラフを使うときは Node.js 18 以上も入れます。詳しくは <a href="{{REPO_URL}}">README</a> にあります。</p>
 <pre><code>sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
 git clone {{REPO_URL}} /opt/featherpdf
 cd /opt/featherpdf
 python3 -m venv .venv && .venv/bin/pip install ".[image]"
 # グラフを使う場合は、README の手順で ECharts を入れる</code></pre>
     <h3>snappy の設定</h3>
-    <p><code>config/snappy.php</code> の <code>binary</code> を差し替えます。対応しているオプションだけを使っていれば、<code>PDF::loadView()</code> や <code>setOption()</code> のコードはそのまま動きます。フォントの指定（<code>env</code>）は、メモリを抑えるためのおすすめです。</p>
+    <p><code>config/snappy.php</code> の <code>binary</code> を書き換えます。<code>env</code> でフォントを指定しておくと、メモリが少なく済みます。</p>
 <pre><code>'pdf' => [
     'enabled' => true,
     'binary'  => '/opt/featherpdf/.venv/bin/featherpdf',
@@ -156,10 +147,10 @@ python3 -m venv .venv && .venv/bin/pip install ".[image]"
 ],</code></pre>
     <h3>移行するときに確かめること</h3>
     <ul>
-      <li><b>効かないオプション</b>：<code>--header-html</code>・<code>--footer-html</code>・<code>--toc</code>・<code>--cookie</code> などは警告を出して無視します。ヘッダー・フッターは CSS の <code>@page</code> か <code>--header-*</code>・<code>--footer-*</code> の文字指定に書き換えます。</li>
-      <li><b>グラフ</b>：<code>echarts.init()</code> を JavaScript で呼んでいるところは、下の JSON の書き方に直します。</li>
-      <li><b>ローカルの画像・CSS</b>：wkhtmltopdf と同じく既定では読みません。<code>'enable-local-file-access' =&gt; true</code> か <code>'allow' =&gt; [フォルダ]</code> を付けます。</li>
-      <li><b>見た目</b>：wkhtmltopdf は画面用 CSS と自動縮小を使うので、px で組んだレイアウトは大きさや改ページが変わります。出力を見比べ、mm や pt での指定に寄せてください。</li>
+      <li><code>--header-html</code>・<code>--footer-html</code>・<code>--toc</code>・<code>--cookie</code> などのオプションは、警告を出して無視します。ヘッダーとフッターは、CSS の <code>@page</code> か、<code>--header-center</code> などの文字の指定に書き換えてください。</li>
+      <li><code>echarts.init()</code> でグラフを描いているところは、下の書き方に直します。</li>
+      <li>ローカルの画像や CSS は、wkhtmltopdf と同じく既定では読みません。<code>'enable-local-file-access' =&gt; true</code> か <code>'allow' =&gt; [フォルダ]</code> を付けます。</li>
+      <li>px で組んだテンプレートは、大きさや改ページの位置が変わります。wkhtmltopdf は画面用の CSS で組んでから縮小しますが、featherpdf は印刷用の CSS で組み、縮小しないためです。出力を見比べて、mm や pt での指定に直してください。表の形の帳票は <code>&lt;table&gt;</code> で組むと崩れにくくなります。</li>
     </ul>
     <h3>グラフの書き方</h3>
     <p>ECharts の option を JSON で書きます。Blade なら <code>json_encode</code> で書き出せます。</p>
@@ -170,83 +161,78 @@ python3 -m venv .venv && .venv/bin/pip install ".[image]"
     'series' =&gt; [['type' =&gt; 'bar', 'data' =&gt; $sales, 'label' =&gt; ['show' =&gt; true]]],
 ], JSON_UNESCAPED_UNICODE) !!}
 &lt;/script&gt;</code></pre>
-    <p class="note">JSON なので、<code>formatter</code> に関数は書けません。<code>"{b}: {c}件"</code> のような文字列テンプレートを使ってください。</p>
+    <p class="note">JSON なので、<code>formatter</code> に関数は書けません。<code>"{b}: {c}件"</code> のような文字列で指定します。</p>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2 id="css">CSS・JavaScript の対応状況</h2>
-    <p>帳票でよく使う機能を 17 個のテストページ（<code>bench/features/</code>）にして、3 つの方法で実際に PDF にして確かめました。Grid・Flexbox の細かい並べ方は、下の「Grid・Flexbox の補正」の比較（<code>bench/layout/</code>、featherpdf と Chromium のみ）によります。実際の出力の画像は <a href="compare.html">Chromium との見比べページ</a> に並べています。</p>
+    <p>帳票でよく使う機能を 17 のテストページ（<code>bench/features/</code>）にし、3 つの方法で PDF にして確かめた結果です。出力の画像は <a href="compare.html">見比べページ</a> にあります。</p>
     <table class="cmp">
       <thead><tr><th>機能</th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>補足</th></tr></thead>
       <tbody>
 <tr><td>Flexbox（左右配置・折り返し）</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td>Flexbox の <code>gap</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>CSS Grid（<code>1fr 2fr</code>・領域指定）</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf は Grid 自体を知らない</td></tr>
-<tr><td>CSS Grid の <code>repeat(auto-fill)</code>・負の線番号（<code>grid-column: 1 / -1</code>）・大きさを指定した項目・<code>margin:auto</code></td><td class="c y">○ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では崩れる。featherpdf の補正で対応</td></tr>
-<tr><td>CSS Grid の <code>repeat(auto-fit)</code></td><td class="c p">△ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 項目が 1 列ずつなら補正で対応。列をまたぐ項目があると空の列が詰まらない</td></tr>
-<tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td class="c y">○ ※</td><td class="c x">－</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では 2 ページ目以降の箱が消える。補正で対応。wkhtmltopdf は未検証</td></tr>
+<tr><td>CSS Grid（<code>1fr 2fr</code>・領域指定）</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf は Grid を解釈しない</td></tr>
+<tr><td>CSS Grid の <code>repeat(auto-fill)</code>・負の線番号（<code>grid-column: 1 / -1</code>）・大きさを指定した項目・<code>margin:auto</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">素の WeasyPrint では崩れる。featherpdf の補正で直している</td></tr>
+<tr><td>CSS Grid の <code>repeat(auto-fit)</code></td><td class="c p">△</td><td class="c x">×</td><td class="c y">○</td><td class="note">列をまたぐ項目があると、空の列が詰まらない</td></tr>
+<tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td class="c y">○</td><td class="c x">－</td><td class="c y">○</td><td class="note">素の WeasyPrint では 2 ページ目以降の箱が消える。補正で直している</td></tr>
 <tr><td>CSS 変数・<code>calc()</code></td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td><code>:has()</code>・<code>:nth-child</code>・<code>::before</code></td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は <code>:has()</code> が効かない</td></tr>
 <tr><td>角丸・影・グラデーション・回転</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>ページ番号（<code>counter(pages)</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は CSS では不可。<code>--footer-center "[page]/[topage]"</code> で代用</td></tr>
+<tr><td>ページ番号（<code>counter(pages)</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf は <code>--footer-center "[page]/[topage]"</code> で代用</td></tr>
 <tr><td>用紙・余白（<code>@page</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf はコマンドの引数で指定</td></tr>
-<tr><td>表の見出しをページごとに繰り返す</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Debian 版 wkhtmltopdf（Qt 非パッチ版）では繰り返されない</td></tr>
-<tr><td>ブロックを途中で切らない（<code>break-inside</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf はテストでは自動縮小で 1 ページに収まり、改ページの確認にならなかった</td></tr>
+<tr><td>表の見出しをページごとに繰り返す</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Debian 版 wkhtmltopdf では繰り返されない</td></tr>
+<tr><td>ブロックを途中で切らない（<code>break-inside</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf はテストのページが縮小で 1 ページに収まり、確かめられなかった</td></tr>
 <tr><td>縦書き（<code>writing-mode</code>）</td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td>インライン SVG</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">featherpdf は実行しない（設計上）</td></tr>
-<tr><td>グラフ（ECharts）</td><td class="c p">△ ※</td><td class="c y">○</td><td class="c y">○</td><td class="note">※ JavaScript ではなく JSON で書いてサーバー側で SVG にする。<code>formatter</code> などに関数は書けない。Chart.js など ECharts 以外は使えない</td></tr>
+<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">featherpdf は実行しない</td></tr>
+<tr><td>グラフ（ECharts）</td><td class="c p">△</td><td class="c y">○</td><td class="c y">○</td><td class="note">JSON で書き、サーバー側で SVG にする。関数は書けない</td></tr>
       </tbody>
     </table>
-    <p class="note">○＝期待どおり、△＝条件つき・代わりの手段あり、×＝効かない、－＝未検証。wkhtmltopdf は Debian 12 のパッケージ（0.12.6、Qt 非パッチ版）です。公式サイトの「patched Qt」版では、表の見出しの繰り返しやヘッダー・フッターの扱いが一部異なります。</p>
+    <p class="note">○ は期待どおり、△ は条件つき、× は効かない、－ は未検証。wkhtmltopdf は Debian 12 のパッケージ（0.12.6、Qt にパッチを当てていない版）で、公式サイトの patched Qt 版とは表の見出しやヘッダー・フッターの扱いが一部違います。</p>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2 id="image">画像出力（wkhtmltoimage の代わり）</h2>
-    <p><code>featherpdf-image</code> は wkhtmltoimage と同じ引数で、PNG・JPG・BMP を作ります（追加の依存 <code>.[image]</code> が必要）。snappy の画像用設定（<code>'image'</code>）の <code>binary</code> に指定すれば、<code>SnappyImage::loadView()</code> も使えます。幅は既定で 1024px、高さは中身に合わせて 30000px まで伸びます。</p>
+    <p><code>featherpdf-image</code> は wkhtmltoimage と同じ引数で PNG・JPG・BMP を作ります。snappy の <code>'image'</code> の <code>binary</code> に指定します。インストールのときに <code>.[image]</code> を付けておいてください。</p>
 <pre><code>'image' => [
     'enabled' => true,
     'binary'  => '/opt/featherpdf/.venv/bin/featherpdf-image',
     'env'     => ['FEATHERPDF_FONT' => '"IPAexGothic", sans-serif'],
 ],</code></pre>
-    <p>コマンドで使うときも wkhtmltoimage と同じです。</p>
 <pre><code>featherpdf-image --width 800 --format jpg --quality 80 invoice.html invoice.jpg
 featherpdf-image --height 600 --crop-w 500 report.html report.png</code></pre>
-    <p>画面用の CSS（<code>screen</code>）で組み、<code>@page</code> の指定や改ページは無視して 1 枚の長い画像にします（ブラウザのスクリーンショットと同じ考え方）。メモリと時間は下の性能比較にあります。</p>
+    <p>画像は画面用の CSS で組み、改ページせずに 1 枚にします。幅は既定で 1024px、高さは中身に合わせて 30000px まで伸びます。</p>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2>しくみ</h2>
     <div class="flow">
-      <div class="step"><b>① HTML を読む</b>グラフは <code>&lt;script type="application/x-echarts"&gt;</code> の中に ECharts の設定（option）を JSON で書く</div>
+      <div class="step"><b>1. HTML を読む</b>グラフは <code>&lt;script type="application/x-echarts"&gt;</code> の中に、ECharts の設定を JSON で書いておく</div>
       <div class="arrow">→</div>
-      <div class="step"><b>② グラフを SVG に</b>Node.js（ECharts SSR）を 1 回だけ起動し、全部のグラフを SVG にして終了</div>
+      <div class="step"><b>2. グラフを SVG にする</b>Node.js を 1 回だけ起動し、すべてのグラフを SVG にして終了する</div>
       <div class="arrow">→</div>
-      <div class="step"><b>③ PDF に</b>ここで初めて WeasyPrint を読み込み、SVG 入りの HTML を PDF にする</div>
+      <div class="step"><b>3. PDF にする</b>このときに WeasyPrint を読み込み、SVG 入りの HTML を PDF にする</div>
     </div>
-    <p><b>②と③は順番に動く</b>ので、Node.js と WeasyPrint が同時にメモリに乗ることはありません。グラフが無い HTML では Node.js は起動しません。</p>
+    <p>2 と 3 は順番に動くので、Node.js と WeasyPrint が同時にメモリを使うことはありません。グラフのない HTML では Node.js を起動しません。</p>
     <div class="sample">
       <img src="sample-report.png" alt="featherpdf で作った月次レポートの1ページ目">
       <div>
-        <h3>このように出力されます</h3>
-        <p>左は、サンプルの月次レポート（<code>bench/make_report.py</code>）を featherpdf で PDF にした 1 ページ目です。棒・円・折れ線・横棒の 4 つのグラフは、すべてサーバー側で SVG にしたものです。PDF の中でもベクターのままなので、拡大しても粗くなりません。</p>
-        <p>ページ番号（<code>1 / 4</code>）は CSS の <code>@page</code> と <code>counter(pages)</code> で付けています。2 ページ目からの明細表では、表の見出しがページごとに繰り返されます。</p>
+        <h3>出力の例</h3>
+        <p>サンプルの月次レポート（<code>bench/make_report.py</code>）の 1 ページ目です。4 つのグラフはサーバー側で SVG にしたもので、PDF の中でもベクターのままです。</p>
+        <p>ページ番号は CSS の <code>@page</code> と <code>counter(pages)</code> で付けています。2 ページ目からの明細表では、見出しがページごとに繰り返されます。</p>
       </div>
     </div>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2 id="perf">性能比較</h2>
-    <p>同じ内容の帳票を 3 つの方法で PDF（と画像）にして、ピークメモリと処理時間を測りました。グラフの部分だけは、それぞれの方法に合った書き方です（featherpdf は JSON、ほかの 2 つは JavaScript）。画像は wkhtmltoimage・Chromium のスクリーンショットと比べています。</p>
-    <p>どれも <b>1 件ごとにプロセスを起動して終了する</b>使い方で測っています。Chromium は Browsershot と同じく puppeteer で毎回起動し、ページの読み込みを待ちます。Gotenberg のようにブラウザを常駐させて使い回す構成は測っていません（起動の時間がかからない分、速くなります）。</p>
+    <p>同じ帳票を 3 つの方法で PDF と画像にし、ピークメモリと処理時間を測りました。グラフは方法ごとに書き方を変えています（featherpdf は JSON、ほかは JavaScript）。</p>
+    <p>どの方法も、1 件ごとにプロセスを起動して終わらせる使い方で測っています。Chromium は Browsershot と同じく puppeteer で毎回起動します。Gotenberg のようにブラウザを常駐させる構成は測っておらず、その場合は起動の分だけ速くなります。</p>
     <div class="chart">{{MEM_CHART}}</div>
     <div class="chart">{{TIME_CHART}}</div>
     <table>
@@ -257,64 +243,61 @@ featherpdf-image --height 600 --crop-w 500 report.html report.png</code></pre>
     </table>
     <h3>結果のまとめ</h3>
     <ul>
-      <li><b>Chromium の数分の 1 のメモリ</b>で済みます。Chromium はプロセスが複数立ち上がるため、合計すると数百 MB になります。</li>
-      <li><b>IPAex フォントで 8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（IPAex フォントの場合。請求書 1 枚で約 1 割、グラフ入りのレポートは 4 ページで約 4 割、8 ページで約 2 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 150MB・1.0 秒、featherpdf は約 200MB・5.2 秒でした。</li>
-      <li><b>速さは wkhtmltopdf が上</b>です。JavaScript のない請求書 1 枚なら wkhtmltopdf は 0.1 秒弱（待ち時間 0 の設定）、featherpdf は約 0.5 秒です（Python と WeasyPrint の起動に時間がかかる）。時間は参考値で、マシンの混み具合で変わります。</li>
-      <li><b>メモリへの影響がいちばん大きいのはフォントです。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超え、wkhtmltopdf（約 80MB）より多くなります。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
-      <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
+      <li>メモリは Chromium の数分の 1 です。Chromium は複数のプロセスを立ち上げるので、合計が数百 MB になります。</li>
+      <li>IPAex フォントで 8 ページくらいまでなら、wkhtmltopdf と同じか少し少なめです。請求書 1 枚で約 1 割、グラフ入りのレポートは 4 ページで約 4 割、8 ページで約 2 割少なくなりました。</li>
+      <li>長い帳票では wkhtmltopdf のほうが軽く、速くなります。明細 1000 行（24 ページ）では、wkhtmltopdf が約 150MB・1.0 秒、featherpdf が約 200MB・5.2 秒でした。</li>
+      <li>短い帳票でも wkhtmltopdf のほうが速いです。JavaScript のない請求書 1 枚で、wkhtmltopdf は 0.1 秒弱、featherpdf は Python と WeasyPrint の起動があるため約 0.5 秒かかります。</li>
+      <li>メモリにいちばん効くのはフォントです。中日韓の全文字が入った Noto Sans CJK（1 ウェイト約 19MB）では、請求書 1 枚で 130MB を超え、wkhtmltopdf（約 80MB）より多くなります。日本語用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
+      <li>WeasyPrint は全ページを組んでから書き出すため、明細の詰まった A4 で 1 ページごとに約 6.5MB 増えます。100MB に収まるのは 6 ページくらいまでです。</li>
     </ul>
-    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、WeasyPrint 70、ECharts 6.1、Node.js 24、wkhtmltopdf 0.12.6（Debian のパッケージ）、Chromium（Debian のパッケージ）＋ puppeteer-core 24。初回の 1 回を除いた 5 回の中央値。メモリは子プロセスも含めた全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 です。「いちばん大きいプロセスの RSS」は共有メモリを含めて数えるので、1 プロセスで動くツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage のことです。wkhtmltopdf は縮小（smart shrinking）をするため、同じ HTML でもページ数が少なくなります。計測の手順とスクリプトは <code>bench/</code> で公開しています。</p>
+    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、WeasyPrint 70、ECharts 6.1、Node.js 24、wkhtmltopdf 0.12.6（Debian のパッケージ）、Chromium（Debian のパッケージ）と puppeteer-core 24。初回を除いた 5 回の中央値です。メモリは、子プロセスを含む全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 にしました。「いちばん大きいプロセスの RSS」は共有メモリも数えるので、1 プロセスのツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage を指します。wkhtmltopdf は縮小するため、同じ HTML でもページ数が少なくなります。計測のスクリプトは <code>bench/</code> にあります。時間はマシンの混み具合で変わるので、目安として見てください。</p>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2>使い勝手の比較</h2>
     <table class="cmp">
       <thead><tr><th></th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium（Browsershot）</th></tr></thead>
       <tbody>
-<tr><th>Laravel への組み込み</th><td>snappy の <code>binary</code> を差し替える（対応オプションの範囲で）</td><td>snappy（定番）</td><td>Browsershot（PHP から Node と Chromium を呼ぶ）</td></tr>
-<tr><th>サーバーに入れるもの</th><td>Python＋Pango。グラフを使うなら Node.js も</td><td>wkhtmltopdf（Qt WebKit）</td><td>Node.js＋puppeteer＋Chromium</td></tr>
-<tr><th>インストールの大きさ（目安）</th><td>Python 依存 約100MB＋グラフ用に Node 約120MB・ECharts 約70MB</td><td>約90MB</td><td>Chromium 約360MB＋Node 約120MB</td></tr>
-<tr><th>メモリ</th><td>少ない（ただしページ数に比例）</td><td>少ない</td><td>多い（数百MB）</td></tr>
-<tr><th>速さ</th><td>中くらい（長い帳票は遅め）</td><td>速い</td><td>中くらい（起動が重い）</td></tr>
-<tr><th>ヘッダー・フッター</th><td>CSS の <code>@page</code>、または <code>--header-*</code>・<code>--footer-*</code> の文字指定（<code>*-html</code> は非対応）</td><td><code>--header-html</code> など引数</td><td><code>headerTemplate</code> など</td></tr>
-<tr><th>見た目の確認</th><td>ブラウザの表示とは一致しない。PDF を出して確認</td><td>最新ブラウザの表示とは一致しない（古い WebKit＋自動縮小）</td><td>ブラウザの印刷プレビューとほぼ同じ</td></tr>
-<tr><th>開発・保守</th><td>WeasyPrint・ECharts とも活発</td><td>2023年に開発終了（リポジトリはアーカイブ）</td><td>活発</td></tr>
-<tr><th>セキュリティ</th><td>JavaScript を実行しない。ローカルファイルは既定で読まない（wkhtmltopdf と同じ）</td><td>古い WebKit のまま更新が止まっている</td><td>最新の Chromium を追える</td></tr>
+<tr><th>Laravel からの呼び出し</th><td>snappy</td><td>snappy</td><td>Browsershot（PHP から Node と Chromium を呼ぶ）</td></tr>
+<tr><th>サーバーに入れるもの</th><td>Python と Pango。グラフを使うなら Node.js も</td><td>wkhtmltopdf（Qt WebKit）</td><td>Node.js、puppeteer、Chromium</td></tr>
+<tr><th>インストールの大きさ</th><td>Python の依存が約 100MB。グラフ用に Node が約 120MB、ECharts が約 70MB</td><td>約 90MB</td><td>Chromium が約 360MB、Node が約 120MB</td></tr>
+<tr><th>メモリ</th><td>少ない。ページ数に比例して増える</td><td>少ない</td><td>多い（数百 MB）</td></tr>
+<tr><th>速さ</th><td>中くらい。長い帳票は遅い</td><td>速い</td><td>中くらい。起動に時間がかかる</td></tr>
+<tr><th>ヘッダー・フッター</th><td>CSS の <code>@page</code> か、<code>--header-*</code>・<code>--footer-*</code> の文字の指定</td><td><code>--header-html</code> など</td><td><code>headerTemplate</code> など</td></tr>
+<tr><th>見た目の確認</th><td>ブラウザの表示とは違うので、PDF を出して確かめる</td><td>今のブラウザの表示とは違う（古い WebKit と縮小のため）</td><td>ブラウザの印刷プレビューとほぼ同じ</td></tr>
+<tr><th>開発状況</th><td>WeasyPrint・ECharts とも開発が続いている</td><td>2023 年に開発終了（リポジトリはアーカイブ済み）</td><td>開発が続いている</td></tr>
+<tr><th>セキュリティ</th><td>ローカルファイルは既定で読まない（wkhtmltopdf と同じ）</td><td>古い WebKit のまま更新がない</td><td>最新の Chromium に更新できる</td></tr>
       </tbody>
     </table>
-    <p class="note">インストールの大きさは、計測用の Docker イメージ（Debian 12）で測った目安です。信頼できない HTML（利用者が書いたものなど）を変換するときは、どの方法でも、ネットワーク・CPU・メモリを絞った隔離環境で動かしてください。featherpdf も http(s) のアクセスは止めません。</p>
-
+    <p class="note">インストールの大きさは、計測用の Docker イメージ（Debian 12）で測った目安です。利用者が書いた HTML など、信頼できない HTML を変換するときは、どの方法でもネットワーク・CPU・メモリを絞った隔離環境で動かしてください。featherpdf も http(s) のアクセスは止めません。</p>
   </div>
 </section>
-
 <section>
   <div class="wrap">
     <h2>技術補足：Grid・Flexbox の補正</h2>
-    <p>WeasyPrint の Grid と Flexbox は「簡単な用途向け」です。そこで、帳票でよく使う並べ方を <b>{{LAYOUT_TOTAL}} 例</b>（<code>bench/layout/</code>）用意し、Chromium の出力と画像で自動比較しました。ずれたものは、WeasyPrint のレイアウト処理に小さな補正を当てて直しています。</p>
+    <p>WeasyPrint の Grid と Flexbox は、まだ機能が限られています。そこで帳票でよく使う並べ方を {{LAYOUT_TOTAL}} 例（<code>bench/layout/</code>）用意し、Chromium の出力と画像で比べました。ずれたものは、WeasyPrint のレイアウト処理 6 か所に補正を当てて直しています。</p>
     <div class="kpis">
-      <div class="kpi"><small>素の WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
-      <div class="kpi"><small>featherpdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
-      <div class="kpi"><small>補正の数</small><b>6 か所</b><small>WeasyPrint 70 系が対象。書き換える箇所が見つからない補正は、警告を出して当てない。版を上げるときは確かめ直しが必要</small></div>
+      <div class="kpi"><small>素の WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium と一致</small></div>
+      <div class="kpi"><small>featherpdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium と一致</small></div>
     </div>
     <table class="cmp">
       <thead><tr><th>直したもの</th><th>素の WeasyPrint での症状</th></tr></thead>
       <tbody>
         <tr><td><code>repeat(auto-fill, minmax(120px, 1fr))</code>・<code>auto-fit</code></td><td>全部が 1 列に縦に並ぶ</td></tr>
         <tr><td><code>grid-column: 1 / -1</code>（負の線番号）</td><td>全幅にならず、細い列として別の位置に置かれる</td></tr>
-        <tr><td>大きさ（<code>width</code>・<code>max-width</code>・<code>max-height</code>）を指定したグリッド項目、<code>margin: auto</code> での中央寄せ</td><td>指定を無視してセルいっぱいに伸びる</td></tr>
-        <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる（補正後も縦位置に差が残る）</td></tr>
+        <tr><td>大きさ（<code>width</code>・<code>max-width</code>・<code>max-height</code>）を指定したグリッド項目、<code>margin: auto</code> での中央寄せ</td><td>指定が無視され、セルいっぱいに伸びる</td></tr>
+        <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる（補正後も縦の位置に差が残る）</td></tr>
         <tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td>2 ページ目以降の空の要素が消える</td></tr>
         <tr><td>幅をちょうど割り切ったカードの並び（<code>flex-wrap</code> と <code>width: calc((100% - 8mm) / 3)</code> など）</td><td>端数の誤差で 3 枚目が次の行に落ちる</td></tr>
       </tbody>
     </table>
-    <p class="note">判定：両方を 96dpi で画像にし、色の差がしきい値を超えた画素が、余白も含めた全体の 3% 未満なら合格（文字を含む例は、字形の描き方の違いで 1〜2% の差が出るため）。全体に対する割合なので、小さな要素のずれは見逃すことがあります。仕様に完全に従っているという意味ではありません。差が残る 3 例は、ページの切れ目での行間（gap）の扱い、inline-grid、そして列をまたぐ項目がある auto-fit（空の列が詰まらない）です。<b>全例の画像と、実務に近い帳票 14 種類・グラフ 16 種類の画像は <a href="compare.html">見比べページ</a> にあります。</b></p>
+    <p class="note">補正は WeasyPrint 70 系に合わせて書いています。書き換える場所が見つからない補正は、警告を出して当てません。WeasyPrint の版を上げるときは確かめ直してください。</p>
+    <p class="note">一致の判定：両方を 96dpi の画像にし、色が大きく違う画素が全体の 3% 未満なら一致としました。文字を含む例は、字形の描き方の違いで 1〜2% の差が出ます。全体に対する割合なので、小さな要素のずれは見逃すことがあります。差が残る 3 例は、ページの切れ目での行間（gap）の扱い、inline-grid、列をまたぐ項目がある auto-fit です。全例の画像と、実務に近い帳票 14 種類・グラフ 16 種類の画像は <a href="compare.html">見比べページ</a> にあります。</p>
   </div>
 </section>
-
 <footer>
-  <div class="wrap">featherpdf — WeasyPrint と Apache ECharts を使っています。このページのグラフも featherpdf のグラフ変換で SVG にしたもので、JavaScript は使っていません。</div>
+  <div class="wrap">featherpdf は WeasyPrint と Apache ECharts を使っています。このページのグラフも featherpdf で SVG にしたもので、ページに JavaScript は入っていません。</div>
 </footer>
 </body>
 </html>
