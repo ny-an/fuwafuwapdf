@@ -140,8 +140,8 @@
     <div class="wrap">
       <div>
         <p class="eyebrow">wkhtmltopdf / wkhtmltoimage 互換 CLI</p>
-        <h1>Laravel の帳票を、<br><span>PDF と画像</span>に。</h1>
-        <p class="lead">snappy の binary を差し替えて、いつもの Blade から請求書や月次レポートを出力できます。ブラウザの起動は不要です。</p>
+        <h1>Laravel の帳票を<br><span>PDF と画像</span>に変換</h1>
+        <p class="lead">snappy の binary を差し替えて、既存の Blade テンプレートから請求書や月次レポートを出力できます。ブラウザの起動は不要です。</p>
         <div class="actions">
           <a href="#laravel">導入手順を見る <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
           <a href="compare.html">出力を見比べる <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
@@ -165,14 +165,14 @@
     </a>
     <a class="feature" href="#css">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/></svg>
-      <h2>Grid も Flexbox の gap も</h2>
+      <h2>Grid と Flexbox の gap が使える</h2>
       <p>Chromium と比べた {{LAYOUT_TOTAL}} 例のうち、{{LAYOUT_AFTER}} 例で画像の差が 3% 未満。表の見出しもページごとに繰り返せます。</p>
       <strong>CSS の対応表 →</strong>
     </a>
     <a class="feature" href="#image">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.7"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>
       <h2>PNG・JPG・BMP にも出力</h2>
-      <p>SnappyImage から同じテンプレートを画像に。幅を指定し、高さは内容に合わせて自動で調整できます。</p>
+      <p>SnappyImage で同じテンプレートを画像にできます。幅を指定し、高さは内容に合わせて自動で調整できます。</p>
       <strong>画像の作り方 →</strong>
     </a>
   </div>
@@ -315,7 +315,7 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
       <thead><tr><th>直したもの</th><th>素の WeasyPrint での症状</th></tr></thead>
       <tbody>
         <tr><td><code>repeat(auto-fill, minmax(120px, 1fr))</code>・<code>auto-fit</code></td><td>全部が 1 列に縦に並ぶ</td></tr>
-        <tr><td><code>grid-column: 1 / -1</code>（負の線番号）</td><td>全幅にならず、変な位置に細く出る</td></tr>
+        <tr><td><code>grid-column: 1 / -1</code>（負の線番号）</td><td>全幅にならず、細い列として別の位置に置かれる</td></tr>
         <tr><td>大きさ（<code>width</code>・<code>max-width</code>・<code>max-height</code>）を指定したグリッド項目、<code>margin: auto</code> での中央寄せ</td><td>指定を無視してセルいっぱいに伸びる</td></tr>
         <tr><td><code>display: inline-grid</code></td><td>幅が 0 になり、後ろの要素と重なる（補正後も縦位置に差が残る）</td></tr>
         <tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td>2 ページ目以降の空の要素が消える</td></tr>
@@ -346,12 +346,12 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
       </table>
       </div>
     </details>
-    <h3>読み取れること</h3>
+    <h3>結果のまとめ</h3>
     <ul>
       <li><b>Chromium の数分の 1 のメモリ</b>で済みます。Chromium はプロセスが複数立ち上がるため、合計すると数百 MB になります。</li>
       <li><b>IPAex フォントで 8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（IPAex フォントの場合。請求書 1 枚で約 1 割、グラフ入りのレポートは 4 ページで約 4 割、8 ページで約 2 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 150MB・1.0 秒、featherpdf は約 200MB・5.2 秒でした。</li>
       <li><b>速さは wkhtmltopdf が上</b>です。JavaScript のない請求書 1 枚なら wkhtmltopdf は 0.1 秒弱（待ち時間 0 の設定）、featherpdf は約 0.5 秒です（Python と WeasyPrint の起動に時間がかかる）。時間は参考値で、マシンの混み具合で変わります。</li>
-      <li><b>フォント選びが一番効きます。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超え、wkhtmltopdf（約 80MB）より多くなります。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
+      <li><b>メモリへの影響がいちばん大きいのはフォントです。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超え、wkhtmltopdf（約 80MB）より多くなります。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
       <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
     </ul>
     <details>

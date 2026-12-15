@@ -1,10 +1,10 @@
 # pdflite
 
-**wkhtmltopdf の代わりに、Laravel の snappy にそのまま差し込める HTML → PDF・画像変換ツール**（試作版）
+**Laravel の snappy から wkhtmltopdf の代わりに呼び出せる、HTML を PDF と画像に変換するコマンド**（試作版）
 
-1. **snappy の `binary` を差し替えるだけ**：引数は wkhtmltopdf と同じ形です。`PDF::loadView()` や `setOption('footer-center', '[page] / [topage]')` はそのまま通ります。対応していないオプション（`--header-html` など）は警告を出して無視します（[オプションの対応](#オプションの対応)）。
-2. **今どきの CSS が効く**：wkhtmltopdf で効かない CSS Grid、Flexbox の `gap`、`:has()`、表の見出しの繰り返し、CSS のページ番号（`counter(pages)`）が使えます。Grid・Flexbox は、WeasyPrint が崩れるところを補正し、47 例中 44 例で Chromium と画像の差が 3% 未満です（[Grid・Flexbox の補正](#gridflexbox-の補正)）。
-3. **画像も出せる**：`pdflite-image` は wkhtmltoimage と同じ引数で PNG・JPG・BMP を作ります。snappy の `SnappyImage` も `binary` の差し替えで使えます（[画像にする](#画像にするwkhtmltoimage-の代わり)）。
+1. **snappy の `binary` を差し替えて使う**：引数は wkhtmltopdf と同じ形です。`PDF::loadView()` や `setOption('footer-center', '[page] / [topage]')` はそのまま通ります。対応していないオプション（`--header-html` など）は警告を出して無視します（[オプションの対応](#オプションの対応)）。
+2. **Grid・Flexbox・`:has()` が使える**：wkhtmltopdf で効かない CSS Grid、Flexbox の `gap`、`:has()`、表の見出しの繰り返し、CSS のページ番号（`counter(pages)`）が使えます。Grid・Flexbox は、WeasyPrint が崩れるところを補正し、47 例中 44 例で Chromium と画像の差が 3% 未満です（[Grid・Flexbox の補正](#gridflexbox-の補正)）。
+3. **PNG・JPG・BMP にも変換できる**：`pdflite-image` は wkhtmltoimage と同じ引数で PNG・JPG・BMP を作ります。snappy の `SnappyImage` も `binary` の差し替えで使えます（[画像にする](#画像にするwkhtmltoimage-の代わり)）。
 
 しくみは、グラフを **サーバー側で SVG にしてから** 埋め込み（[ECharts](https://echarts.apache.org/) の SSR）、PDF 化はブラウザを使わない **[WeasyPrint](https://weasyprint.org/)** に任せる、というものです。文書の JavaScript は実行しません。ヘッドレス Chromium（Browsershot・Gotenberg など）より少ないメモリで動きます。
 
@@ -67,7 +67,7 @@ wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--c
 
 ### Laravel（barryvdh/laravel-snappy）から使う
 
-`config/snappy.php` の `binary` を差し替えるだけです。
+`config/snappy.php` の `binary` を差し替えます。
 
 ```php
 'pdf' => [
@@ -122,7 +122,7 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 
 詳しくは [WeasyPrint の CSS 対応表](https://doc.courtbouillon.org/weasyprint/stable/api_reference.html#supported-features) を見てください。帳票で気をつける点：
 
-- **CSS Grid・Flexbox**：WeasyPrint の対応は「簡単な用途向け」です。pdflite は、帳票でよく使う並べ方で WeasyPrint が崩れるところに補正を当てています（下の「Grid・Flexbox の補正」）。それでも `subgrid`、`align-items: baseline` の細かい位置、ページの切れ目での `gap` の扱いなどは Chromium と異なります。迷ったら **`<table>` で組むのが確実** です。
+- **CSS Grid・Flexbox**：WeasyPrint の対応は「簡単な用途向け」です。pdflite は、帳票でよく使う並べ方で WeasyPrint が崩れるところに補正を当てています（下の「Grid・Flexbox の補正」）。それでも `subgrid`、`align-items: baseline` の細かい位置、ページの切れ目での `gap` の扱いなどは Chromium と異なります。迷ったら **`<table>` で組むと崩れにくい** です。
 - **縦書き（`writing-mode`）は未対応** です。
 - **JavaScript は一切実行しません**（グラフも上の書き方でサーバー側描画）。
 - 逆に、wkhtmltopdf（古い WebKit）より強いところ：`@page`、ページ番号（`counter(page)` / `counter(pages)`）、余白ボックス、`page-break-*` / `break-*`、表のヘッダーの繰り返し、`:has()`、Flexbox の `gap` など（CSS 変数と `calc()` は wkhtmltopdf でも使えます）。
