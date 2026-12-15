@@ -86,44 +86,75 @@
   .fitnote { color:var(--sub); font-size:14px; margin:16px 0 0; }
   @media (max-width: 720px) { .proof { grid-template-columns:1fr; gap:14px; } header h1 { font-size:28px; } }
   header .cond { font-size:12px; opacity:.8; margin:14px 0 0; } header .cond a { color:#fff; }
+  header { padding: 56px 0 64px; }
+  header h1 { font-size:52px; line-height:1.25; }
+  .mem { display:grid; grid-template-columns: 290px 1fr; gap:32px; align-items:center; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:24px 28px; margin-bottom:16px; }
+  .mem h2 { font-size:18px; margin:0 0 6px; } .mem p { margin:0; font-size:13px; color:var(--sub); }
+  .bar { display:flex; align-items:center; gap:12px; margin:10px 0; font-size:14px; }
+  .bar span { flex:0 0 96px; } .bar u { flex:1; display:block; text-decoration:none; }
+  .bar i { display:block; height:24px; border-radius:4px; background:#b6c0cb; min-width:4px; } .bar b { flex:0 0 56px; text-align:right; }
+  .bar.me i { background:var(--accent); } .bar.me span, .bar.me b { color:#1b7f6f; font-weight:700; }
+  .card3 { border-top:1px solid var(--line); padding:0 0 16px; overflow:hidden; }
+  .card3 h3, .card3 p { margin-left:20px; margin-right:20px; }
+  .card3 h3 { margin-top:16px; }
+  .fig { background:var(--bg); border-bottom:1px solid var(--line); height:150px; display:flex; flex-direction:column; justify-content:center; padding:14px 20px; }
+  .fig svg { width:100%; height:100%; }
+  .fig .pg { fill:#fff; stroke:#cfd8e0; } .fig .bad rect { fill:#f3c5bf; } .fig .good rect { fill:#8fd0c7; }
+  .fig .arw { fill:none; stroke:#5b6b7a; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .fig .cap { font-size:10px; fill:#5b6b7a; } .fig .cap.me { fill:#1b7f6f; font-weight:700; }
+  .fig .src { fill:#fff; stroke:#cfd8e0; } .fig .out rect { fill:var(--accent); }
+  .fig .lbl { font-size:12px; font-weight:700; fill:#1d2731; } .fig .lbl.on { fill:#fff; }
+  .fig.diff { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; gap:6px; }
+  .fig.diff code { color:var(--sub); font-size:11.5px; }
+  .fig.diff del, .fig.diff ins { display:block; text-decoration:none; padding:5px 8px; border-radius:4px; white-space:nowrap; }
+  .fig.diff del { background:#fbe3e0; color:#9b2c2c; text-decoration:line-through; } .fig.diff del::before { content:"− "; }
+  .fig.diff ins { background:#dff3ef; color:#17695c; font-weight:700; } .fig.diff ins::before { content:"+ "; }
+  @media (max-width: 720px) { .mem { grid-template-columns:1fr; gap:12px; } header h1 { font-size:34px; } }
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
     <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>featherpdf<span>試作版 v0.1</span></p>
-    <h1>wkhtmltopdf からの乗り換えを、<br>Chromium を入れずに</h1>
-    <p class="lead">Laravel の snappy から今までと同じ書き方で呼び出せる、HTML → PDF・画像の変換コマンドです。Grid や Flexbox で組んだ帳票を、Chromium の数分の 1 のメモリで出力します。</p>
+    <h1>帳票 PDF を、羽の軽さで。</h1>
+    <p class="lead">wkhtmltopdf の代わりに Laravel の snappy から呼び出せる、HTML → PDF・画像の変換コマンドです。Chromium は要りません。</p>
     <p class="cta"><a class="main" href="#laravel">snappy に組み込む手順を見る</a><a href="compare.html">Chromium との出力を見比べる</a><a href="{{REPO_URL}}">GitHub</a></p>
-    <dl class="proof">
-      <div><dt>請求書 1 枚のメモリ</dt><dd>{{KPI_INVOICE}}</dd><dd class="vs">Chromium は {{KPI_INVOICE_CR}}、wkhtmltopdf は {{KPI_INVOICE_WK}}</dd></div>
-      <div><dt>グラフ 4 つのレポートのメモリ</dt><dd>{{KPI_REPORT}}</dd><dd class="vs">Chromium は {{KPI_REPORT_CR}}、wkhtmltopdf は {{KPI_REPORT_WK}}</dd></div>
-      <div><dt>Grid・Flexbox の並び</dt><dd>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}} 例</dd><dd class="vs">で Chromium の出力と一致</dd></div>
-    </dl>
-    <p class="cond">メモリは IPAex フォントで測った値です。条件は <a href="#perf">性能比較</a> にあります。</p>
   </div>
 </header>
 <section class="strengths">
   <div class="wrap">
-    <h2>wkhtmltopdf で困っていること別に</h2>
+    <div class="mem">
+      <div class="memhead"><h2>請求書 1 枚を作るときのメモリ</h2><p>IPAex フォントでの実測です。<a href="#perf">ほかの帳票と計測の条件</a></p></div>
+      <div class="bars">
+        <div class="bar me"><span>featherpdf</span><u><i style="width:{{KPI_INVOICE_PCT}}%"></i></u><b>{{KPI_INVOICE}}</b></div>
+        <div class="bar"><span>wkhtmltopdf</span><u><i style="width:{{KPI_INVOICE_WK_PCT}}%"></i></u><b>{{KPI_INVOICE_WK}}</b></div>
+        <div class="bar"><span>Chromium</span><u><i style="width:100%"></i></u><b>{{KPI_INVOICE_CR}}</b></div>
+      </div>
+    </div>
     <div class="cards3">
       <a class="card3" href="#laravel">
-        <small>開発が終わっていて、このまま使い続けるのが不安</small>
-        <h3>snappy の binary を書き換えて移行できます</h3>
-        <p>引数は wkhtmltopdf と同じ形です。<code>PDF::loadView()</code> や <code>setOption()</code> の呼び出しは書き換えずに使えます。</p>
-        <span class="more">使い方と、移行で確かめること</span>
+        <div class="fig diff" aria-hidden="true"><code>config/snappy.php</code><del>'binary' =&gt; '…/wkhtmltopdf'</del><ins>'binary' =&gt; '…/featherpdf'</ins></div>
+        <h3>snappy の binary を書き換えて移行</h3>
+        <p><code>PDF::loadView()</code> や <code>setOption()</code> の呼び出しは、書き換えずに使えます。</p>
       </a>
       <a class="card3" href="#css">
-        <small>Grid や gap が効かず、table と float で組んでいる</small>
-        <h3>Grid・Flexbox・:has() で帳票を組めます</h3>
-        <p>表の見出しをページごとに繰り返す指定や、CSS でのページ番号も使えます。</p>
-        <span class="more">CSS の対応状況</span>
+        <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
+          <text x="56" y="14" text-anchor="middle" class="cap">wkhtmltopdf</text><text x="184" y="14" text-anchor="middle" class="cap me">featherpdf</text>
+          <rect x="14" y="22" width="84" height="84" rx="4" class="pg"/><rect x="142" y="22" width="84" height="84" rx="4" class="pg"/>
+          <g class="bad"><rect x="22" y="30" width="68" height="14" rx="2"/><rect x="22" y="48" width="68" height="14" rx="2"/><rect x="22" y="66" width="68" height="14" rx="2"/><rect x="22" y="84" width="68" height="14" rx="2"/></g>
+          <g class="good"><rect x="150" y="30" width="68" height="14" rx="2"/><rect x="150" y="50" width="20" height="22" rx="2"/><rect x="174" y="50" width="20" height="22" rx="2"/><rect x="198" y="50" width="20" height="22" rx="2"/><rect x="150" y="76" width="20" height="22" rx="2"/><rect x="174" y="76" width="20" height="22" rx="2"/><rect x="198" y="76" width="20" height="22" rx="2"/></g>
+          <path d="M106 64h24m-7-6 7 6-7 6" class="arw"/></svg></div>
+        <h3>Grid・Flexbox・:has() が効く</h3>
+        <p>Grid と Flexbox の並びは、{{LAYOUT_TOTAL}} 例のうち {{LAYOUT_AFTER}} 例で Chromium の出力と一致しました。</p>
       </a>
       <a class="card3" href="#image">
-        <small>画像は wkhtmltoimage で作っている</small>
-        <h3>PNG・JPG・BMP も同じように作れます</h3>
+        <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
+          <rect x="18" y="30" width="62" height="50" rx="6" class="src"/><text x="49" y="60" text-anchor="middle" class="lbl">HTML</text>
+          <path d="M88 55h30m-7-6 7 6-7 6" class="arw"/>
+          <g class="out"><rect x="130" y="8" width="92" height="26" rx="5"/><rect x="130" y="42" width="92" height="26" rx="5"/><rect x="130" y="76" width="92" height="26" rx="5"/></g>
+          <text x="176" y="26" text-anchor="middle" class="lbl on">PDF</text><text x="176" y="60" text-anchor="middle" class="lbl on">PNG・JPG</text><text x="176" y="94" text-anchor="middle" class="lbl on">BMP</text></svg></div>
+        <h3>画像にも変換できる</h3>
         <p>wkhtmltoimage と同じ引数で、<code>SnappyImage::loadView()</code> から呼び出せます。</p>
-        <span class="more">画像出力の設定</span>
       </a>
     </div>
     <p class="fitnote">JavaScript で組み立てるページや、ページ数の多い帳票には向きません。先に <a href="#fit">向き・不向き</a> を確かめてください。</p>

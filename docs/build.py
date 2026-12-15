@@ -83,6 +83,9 @@ def mb(case, tool):
 for key, case in (('INVOICE', 'invoice 1p (IPAex font)'), ('REPORT', 'report 100 rows + 4 charts')):
     page = page.replace('{{KPI_%s}}' % key, mb(case, 'pdflite'))
     page = page.replace('{{KPI_%s_WK}}' % key, mb(case, 'wkhtmltopdf'))
+    top = get[(case, 'chromium (puppeteer)')]['peak_pss_mb']
+    for suffix, tool in (('', 'pdflite'), ('_WK', 'wkhtmltopdf')):
+        page = page.replace('{{KPI_%s%s_PCT}}' % (key, suffix), f"{get[(case, tool)]['peak_pss_mb'] / top * 100:.1f}")
     page = page.replace('{{KPI_%s_CR}}' % key, mb(case, 'chromium (puppeteer)'))
 # Grid / Flexbox comparison with Chromium (bench/layout), before/after patches.
 layout = json.load(open(Path(__file__).resolve().parent.parent / 'bench' / 'layout-scores.json'))
