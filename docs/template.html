@@ -237,9 +237,8 @@
     <h3>インストール</h3>
     <p>Python 3.10 以上と Pango が要ります。グラフを使うときは Node.js 18 以上も入れます。詳しくは <a href="{{REPO_URL}}">README</a> にあります。</p>
 <pre><code>sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
-git clone {{REPO_URL}} /opt/fuwafuwapdf
-cd /opt/fuwafuwapdf
-python3 -m venv .venv && .venv/bin/pip install ".[image]"
+sudo python3 -m venv /opt/fuwafuwapdf/.venv
+sudo /opt/fuwafuwapdf/.venv/bin/pip install "fuwafuwapdf[image]"
 # グラフを使う場合は、README の手順で ECharts を入れる</code></pre>
     <h3>snappy の設定</h3>
     <p><code>config/snappy.php</code> の <code>binary</code> を書き換えます。<code>env</code> でフォントを指定しておくと、メモリが少なく済みます。</p>

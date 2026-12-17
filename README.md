@@ -36,11 +36,11 @@ HTML ─┬─ <script type="application/x-echarts"> を探す
 # Debian / Ubuntu
 sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
 
-git clone https://github.com/ny-an/fuwafuwapdf.git
-cd fuwafuwapdf
-python3 -m venv .venv && .venv/bin/pip install .
+sudo python3 -m venv /opt/fuwafuwapdf/.venv
+sudo /opt/fuwafuwapdf/.venv/bin/pip install "fuwafuwapdf[image]"   # 画像出力が要らなければ [image] は不要
+cd /opt/fuwafuwapdf
 # グラフを使う場合（ECharts を入れる）
-(cd "$(.venv/bin/python -I -c 'import fuwafuwapdf, os; print(os.path.dirname(fuwafuwapdf.__file__))')/js" && npm ci --omit=dev)
+(cd "$(.venv/bin/python -I -c 'import fuwafuwapdf, os; print(os.path.dirname(fuwafuwapdf.__file__))')/js" && sudo npm ci --omit=dev)
 
 .venv/bin/fuwafuwapdf --version
 ```

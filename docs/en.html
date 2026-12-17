@@ -460,9 +460,8 @@ fill:rgba(0,0,0,0);
     <h3>Install</h3>
     <p>Needs Python 3.10+ and Pango. Charts also need Node.js 18+. Details are in the <a href="https://github.com/ny-an/fuwafuwapdf">README</a>.</p>
 <pre><code>sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
-git clone https://github.com/ny-an/fuwafuwapdf /opt/fuwafuwapdf
-cd /opt/fuwafuwapdf
-python3 -m venv .venv && .venv/bin/pip install ".[image]"
+sudo python3 -m venv /opt/fuwafuwapdf/.venv
+sudo /opt/fuwafuwapdf/.venv/bin/pip install "fuwafuwapdf[image]"
 # for charts, install ECharts as described in the README</code></pre>
     <h3>Configure snappy</h3>
     <p>Change <code>binary</code> in <code>config/snappy.php</code>. Setting a font through <code>env</code> keeps memory low.</p>
