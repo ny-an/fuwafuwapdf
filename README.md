@@ -119,7 +119,7 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 - 日本語だけなら、**日本語専用の小さいフォント**（IPAex ゴシックなど）を使ってください。
 - `FUWAFUWAPDF_FONT`（または `--fuwafuwapdf-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。文書の CSS が `body` などにフォントを指定しているときは、そちらが優先されます。
 - 文書のフォント指定を上書きしたいときは、`--user-style-sheet` で CSS を足してください（PDF・画像の両方で使えます）。例：`body { font-family: "DejaVu Sans", "IPAexGothic", sans-serif !important }`
-- フォントは wkhtmltopdf と同じ選び方をします。`<html lang="ja">` の文書でも、数字や英字は欧文フォント（Debian なら DejaVu Sans）、漢字やかなは和文フォントで描きます。行の高さも wkhtmltopdf と揃います。WeasyPrint 本来の選び方（`lang` に合わせて和文フォントで英数字も描く）に戻すときは、環境変数 `FUWAFUWAPDF_LANG_FONTS=1` を付けてください。
+- フォントは wkhtmltopdf と同じ選び方をします。`<html lang="ja">` の文書でも、数字や英字は欧文フォント（Debian なら DejaVu Sans）、漢字やかなは和文フォントで描きます。行の高さも wkhtmltopdf と揃います（`line-height` を指定した行は、漢字に別のフォントが使われても、最初のフォントの寸法だけで高さを決めます。WebKit と同じで、長い表でも行の位置がずれません）。WeasyPrint 本来の選び方（`lang` に合わせて和文フォントで英数字も描く）に戻すときは、環境変数 `FUWAFUWAPDF_LANG_FONTS=1` を付けてください。
 - **ページのフッター（`@page` の余白ボックス）は `body` のフォントを継承しません。** 何も指定しないと明朝体になり、別の大きなフォントを読み込んでメモリが増えます。fuwafuwapdf は `@page` に既定のフォントを付けていますが、自分で `@page { @bottom-center { ... } }` を書くときは `font-family` も書いてください。
 
 ## wkhtmltopdf との違い・制約

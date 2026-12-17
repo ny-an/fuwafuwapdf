@@ -370,3 +370,17 @@ def test_lang_does_not_change_latin_font():
         return line.width
 
     assert width(' lang="ja"') == width('')
+
+
+def test_fallback_font_does_not_grow_fixed_line_height():
+    # Latin text in the first font, kanji in a fallback font: with a fixed
+    # line-height every line must be exactly that tall, as in WebKit, or
+    # rows of a long table drift down.
+    from fuwafuwapdf.patches import apply
+    apply()
+    from weasyprint import HTML
+    rows = ''.join(f'<p>品番 A-{1000 + i} 鑑定 0.52ct</p>' for i in range(10))
+    doc = HTML(string='<html><body style="margin:0;font:16px/1.5 sans-serif">'
+                      f'<style>p{{margin:0}}</style>{rows}</body></html>').render()
+    body = doc.pages[0]._page_box.children[0].children[0]
+    assert [round(p.height, 3) for p in body.children] == [24] * 10

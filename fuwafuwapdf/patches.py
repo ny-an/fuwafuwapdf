@@ -304,6 +304,8 @@ def apply():
         if not os.environ.get('FUWAFUWAPDF_LANG_FONTS'):
             _ignore_lang_for_fonts()
             APPLIED.append('lang-fonts')
+            _primary_font_line_height()
+            APPLIED.append('primary-font line height')
     except Exception as e:  # noqa: BLE001
         LOGGER.warning('Font selection patch not applied: %s', e)
     try:
@@ -335,6 +337,49 @@ def _ignore_lang_for_fonts():
     if not done:
         raise RuntimeError('unexpected WeasyPrint version')
     line_break.Layout.setup = ns['Layout'].setup
+
+
+_PRIMARY_METRICS = {}
+
+
+def _primary_metrics(style, height, baseline):
+    """Height and baseline of the element's first font, as WebKit uses them.
+
+    WeasyPrint sizes a text box from all the fonts Pango used for it. When
+    Latin text uses DejaVu Sans and the kanji fall back to a Japanese font,
+    the box gets the taller of both, and with a fixed line-height each line
+    ends up a fraction of a pixel taller than in WebKit. In a long table that
+    adds up. WebKit uses only the first available font's ascent and descent.
+    """
+    from weasyprint.text.line_break import Layout, _font_style_cache_key, first_line_metrics
+
+    key = _font_style_cache_key(style, include_size=True)
+    if key not in _PRIMARY_METRICS:
+        layout = Layout(style)
+        layout.set_text(' ')
+        line, _ = layout.get_first_line()
+        _, _, _, _, h, b = first_line_metrics(
+            line, '', layout, resume_at=None, space_collapse=False, style=style)
+        _PRIMARY_METRICS[key] = (h, b) if h > 0 else None
+    return _PRIMARY_METRICS[key] or (height, baseline)
+
+
+def _primary_font_line_height():
+    from weasyprint.layout import inline
+
+    ns, done = _patch_module(inline, [(
+        'split_text_box',
+        "        line_height, _ = strut(box.style)\n"
+        "        half_leading = (line_height - height) / 2\n",
+        "        line_height, _ = strut(box.style)\n"
+        "        if box.style['line_height'] != 'normal':\n"
+        "            height, baseline = _fuwafuwapdf_primary_metrics(box.style, height, baseline)\n"
+        "            box.height = height\n"
+        "        half_leading = (line_height - height) / 2\n")],
+        {'_fuwafuwapdf_primary_metrics': _primary_metrics})
+    if not done:
+        raise RuntimeError('unexpected WeasyPrint version')
+    inline.split_text_box = ns['split_text_box']
 
 
 def _real_weight(font):
