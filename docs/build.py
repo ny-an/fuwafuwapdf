@@ -1,6 +1,7 @@
 """Build docs/index.html (the explainer page) from benchmark results.
 
     python docs/build.py bench-results.json > docs/index.html
+    python docs/build.py bench-results.json en > docs/en.html   (English page)
 
 The comparison charts are drawn with fuwafuwapdf's own server-side ECharts
 renderer, so the page has no JavaScript at all.
@@ -14,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fuwafuwapdf.charts import render_charts  # noqa: E402
 
 results = json.load(open(sys.argv[1]))
+LANG = sys.argv[2] if len(sys.argv) > 2 else 'ja'
+EN = LANG == 'en'
 TOOLS = ['fuwafuwapdf', 'wkhtmltopdf', 'chromium (puppeteer)']
 NAME = 'fuwafuwapdf'
 LABEL = {'fuwafuwapdf': NAME, 'wkhtmltopdf': 'wkhtmltopdf', 'chromium (puppeteer)': 'Chromium（Browsershot 相当）'}
@@ -27,6 +30,18 @@ CASE_JA = {
     'PNG: invoice 1p (IPAex font)': '画像（PNG） 請求書',
     'PNG: report 100 rows + 4 charts': '画像（PNG） レポート100行',
 }
+CASE_EN = {
+    'invoice 1p (IPAex font)': 'Invoice, 1 page (IPAex)',
+    'invoice 1p (Noto Sans CJK font)': 'Invoice, 1 page (Noto CJK)',
+    'report 100 rows + 4 charts': 'Report, 100 rows + 4 charts',
+    'report 300 rows + 4 charts': 'Report, 300 rows + 4 charts',
+    'report 1000 rows + 4 charts': 'Report, 1000 rows + 4 charts',
+    'PNG: invoice 1p (IPAex font)': 'PNG, invoice',
+    'PNG: report 100 rows + 4 charts': 'PNG, report 100 rows',
+}
+if EN:
+    CASE_JA = CASE_EN
+    LABEL['chromium (puppeteer)'] = 'Chromium (Browsershot-style)'
 cases = list(dict.fromkeys(r['case'] for r in results))
 get = {(r['case'], r['tool']): r for r in results}
 FONT = '"Hiragino Sans", "Noto Sans JP", "IPAexGothic", "Yu Gothic", sans-serif'
@@ -72,9 +87,9 @@ def table():
     return '\n'.join(rows)
 
 
-page = (Path(__file__).parent / 'template.html').read_text()
-page = page.replace('{{MEM_CHART}}', bar_chart('peak_pss_mb', 'ピークメモリ（全プロセスの合計 PSS）', 'MB', cap=100))
-page = page.replace('{{TIME_CHART}}', bar_chart('seconds', '処理時間', '秒'))
+page = (Path(__file__).parent / ('template-en.html' if EN else 'template.html')).read_text()
+page = page.replace('{{MEM_CHART}}', bar_chart('peak_pss_mb', 'Peak memory (total PSS of all processes)' if EN else 'ピークメモリ（全プロセスの合計 PSS）', 'MB', cap=100))
+page = page.replace('{{TIME_CHART}}', bar_chart('seconds', 'Time', 's') if EN else bar_chart('seconds', '処理時間', '秒'))
 page = page.replace('{{TABLE}}', table())
 def mb(case, tool):
     return f"{get[(case, tool)]['peak_pss_mb']:.0f}MB"
@@ -93,6 +108,17 @@ MATCH = 0.03
 page = page.replace('{{LAYOUT_TOTAL}}', str(len(layout['after'])))
 page = page.replace('{{LAYOUT_BEFORE}}', str(sum(v < MATCH for v in layout['before'].values())))
 page = page.replace('{{LAYOUT_AFTER}}', str(sum(v < MATCH for v in layout['after'].values())))
+
+# {{V:case-key:tool-key:metric}} and {{X:case-key:tool:tool}} (ratio), used by the English page.
+import re  # noqa: E402
+CKEY = {'inv': 'invoice 1p (IPAex font)', 'noto': 'invoice 1p (Noto Sans CJK font)', 'r100': 'report 100 rows + 4 charts',
+        'r300': 'report 300 rows + 4 charts', 'r1000': 'report 1000 rows + 4 charts'}
+TKEY = {'fw': 'fuwafuwapdf', 'wk': 'wkhtmltopdf', 'cr': 'chromium (puppeteer)'}
+def _v(m):
+    v = get[(CKEY[m[1]], TKEY[m[2]])]['peak_pss_mb' if m[3] == 'mb' else 'seconds']
+    return f'{v:.0f}' if m[3] == 'mb' else f'{v:.2f}'
+page = re.sub(r'\{\{V:(\w+):(\w+):(\w+)\}\}', _v, page)
+page = re.sub(r'\{\{X:(\w+):(\w+):(\w+)\}\}', lambda m: f"{get[(CKEY[m[1]], TKEY[m[2]])]['peak_pss_mb'] / get[(CKEY[m[1]], TKEY[m[3]])]['peak_pss_mb']:.1f}", page)
 
 # Repository link: filled in once the repository is public.
 import os  # noqa: E402

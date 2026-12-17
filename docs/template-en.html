@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>fuwafuwapdf: a lightweight wkhtmltopdf replacement for Laravel snappy</title>
+<style>
+  :root { --ink:#1d2731; --sub:#5b6b7a; --line:#e3e8ee; --accent:#2a9d8f; --bg:#f7f9fb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); line-height:1.75; background:#fff; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+  header { background: linear-gradient(135deg,#16324f,#2a9d8f); color:#fff; padding: 64px 0 56px; }
+  header h1 { margin:0; font-size: 40px; letter-spacing:.02em; display:flex; align-items:center; gap:12px; }
+  header h1 .logo { width:56px; height:56px; flex:none; }
+  header p.lead { font-size: 19px; margin: 12px 0 28px; opacity:.95; }
+  .badges span { display:inline-block; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35);
+                 border-radius:999px; padding:4px 14px; margin:0 8px 8px 0; font-size:14px; }
+  section { padding: 48px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 26px; margin: 0 0 18px; }
+  h3 { font-size: 18px; margin: 28px 0 8px; }
+  .kpis { display:grid; grid-template-columns: repeat(2,1fr); gap:16px; margin-top:8px; }
+  .kpi { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .kpi b { display:block; font-size:30px; color:var(--accent); line-height:1.2; }
+  .kpi small { color:var(--sub); }
+  .flow { display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; margin: 12px 0; }
+  .step { flex:1 1 180px; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .step b { display:block; color:var(--accent); }
+  .arrow { align-self:center; color:var(--sub); font-size:22px; }
+  .chart { overflow-x:auto; margin: 16px 0 8px; }
+  .chart svg { max-width:100%; height:auto; }
+  table { border-collapse: collapse; width:100%; font-size:14px; margin-top: 12px; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; }
+  thead th { background:#16324f; color:#fff; font-weight:600; }
+  td.n { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.me td { background:#eaf6f4; font-weight:600; }
+  tbody th { background:#fafbfc; font-weight:600; vertical-align: top; }
+  pre { background:#0f1b26; color:#e6edf3; padding:16px 18px; border-radius:10px; overflow-x:auto; font-size:13.5px; line-height:1.6; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  p code, li code, td code { background:#eef2f6; padding:1px 6px; border-radius:4px; font-size:.92em; }
+  .note { color:var(--sub); font-size:14px; }
+  .cols { display:grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .ok, .ng { border-radius:12px; padding: 14px 18px; }
+  .ok { background:#eaf6f4; } .ng { background:#fdf1ef; }
+  .ok h3, .ng h3 { margin-top: 4px; }
+  .sample { display:flex; gap:24px; align-items:flex-start; }
+  .sample img { width: 300px; border:1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  table.cmp td, table.cmp th { vertical-align: top; }
+  table.cmp td.y { color:#1b7f5f; font-weight:700; } table.cmp td.p { color:#b7791f; font-weight:700; } table.cmp td.x { color:#c53030; font-weight:700; }
+  table.cmp td.c { text-align:center; white-space:nowrap; }
+  table.cmp tbody tr:nth-child(even) td { background:#fafbfc; }
+  .strengths { padding-top: 32px; }
+  .cards3 { display:grid; grid-template-columns: repeat(3,1fr); gap:16px; }
+  .card3 { display:block; background:#fff; border:1px solid var(--line); border-top:4px solid var(--accent);
+    border-radius:12px; padding:18px 20px; color:inherit; text-decoration:none; }
+  .card3 small { color:var(--accent); font-weight:700; }
+  .card3 h3 { margin:4px 0 8px; font-size:18px; }
+  .card3 p { margin:0 0 8px; font-size:15px; }
+  .card3 .fine { color:var(--sub); font-size:13px; }
+  @media (max-width: 720px) { .cards3 { grid-template-columns: 1fr; } }
+  header .badges { margin-top:16px; }
+  header .lead2 { font-size:15px; opacity:.9; max-width:760px; margin:10px 0 0; }
+  header .links { margin:18px 0 0; }
+  header .links a { display:inline-block; margin:0 10px 8px 0; padding:6px 14px; border-radius:6px;
+    background:#fff; color:#1b3a4b; font-weight:600; text-decoration:none; font-size:14px; }
+  footer { padding: 32px 0 56px; color:var(--sub); font-size:14px; }
+  @media (max-width: 720px) { .kpis, .cols { grid-template-columns: 1fr; } .sample { flex-direction: column; } header h1 { font-size: 32px; } }
+  header .brand { margin:0 0 28px; font-size:22px; font-weight:700; display:flex; align-items:center; gap:10px; }
+  header .brand .logo { width:36px; height:36px; flex:none; }
+  header .brand span { font-size:12px; font-weight:400; border:1px solid rgba(255,255,255,.5); border-radius:4px; padding:1px 8px; margin-left:4px; }
+  header h1 { display:block; font-size:38px; line-height:1.35; letter-spacing:0; }
+  header p.lead { max-width:720px; font-size:17px; margin:16px 0 24px; }
+  header .cta { margin:0; }
+  header .cta a { display:inline-block; margin:0 10px 8px 0; padding:10px 18px; border-radius:6px; border:1px solid rgba(255,255,255,.6);
+    color:#fff; font-weight:600; text-decoration:none; font-size:15px; }
+  header .cta a.main { background:#fff; color:#16324f; border-color:#fff; }
+  .proof { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; margin:36px 0 0; padding-top:24px; border-top:1px solid rgba(255,255,255,.3); }
+  .proof dt { font-size:13px; opacity:.85; }
+  .proof dd { margin:0; font-size:30px; font-weight:700; line-height:1.3; }
+  .proof dd.vs { font-size:13px; font-weight:400; opacity:.85; }
+  .strengths h2 { font-size:22px; }
+  .card3 small { display:block; color:var(--sub); font-weight:400; font-size:13px; line-height:1.5; }
+  .card3 h3 { margin:10px 0 8px; }
+  .card3 .more { color:var(--accent); font-weight:600; font-size:14px; }
+  .card3 .more::after { content:" →"; }
+  .fitnote { color:var(--sub); font-size:14px; margin:16px 0 0; }
+  @media (max-width: 720px) { .proof { grid-template-columns:1fr; gap:14px; } header h1 { font-size:28px; } }
+  header .cond { font-size:12px; opacity:.8; margin:14px 0 0; } header .cond a { color:#fff; }
+  header { padding: 56px 0 64px; }
+  header h1 { font-size:48px; line-height:1.3; }
+  header p.lead code { background:rgba(255,255,255,.15); padding:1px 6px; border-radius:4px; }
+  .mem { display:grid; grid-template-columns: 290px 1fr; gap:32px; align-items:center; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:24px 28px; margin-bottom:16px; }
+  .mem h2 { font-size:18px; margin:0 0 6px; } .mem p { margin:0; font-size:13px; color:var(--sub); }
+  .bar { display:flex; align-items:center; gap:12px; margin:10px 0; font-size:14px; }
+  .bar span { flex:0 0 96px; } .bar u { flex:1; display:block; text-decoration:none; }
+  .bar i { display:block; height:24px; border-radius:4px; background:#b6c0cb; min-width:4px; } .bar b { flex:0 0 56px; text-align:right; }
+  .bar.me i { background:var(--accent); } .bar.me span, .bar.me b { color:#1b7f6f; font-weight:700; }
+  .card3 { border-top:1px solid var(--line); padding:0 0 16px; overflow:hidden; }
+  .card3 h3, .card3 p { margin-left:20px; margin-right:20px; }
+  .card3 h3 { margin-top:16px; }
+  .fig { background:var(--bg); border-bottom:1px solid var(--line); height:150px; display:flex; flex-direction:column; justify-content:center; padding:14px 20px; }
+  .fig svg { width:100%; height:100%; }
+  .fig .pg { fill:#fff; stroke:#cfd8e0; } .fig .bad rect { fill:#f3c5bf; } .fig .good rect { fill:#8fd0c7; }
+  .fig .arw { fill:none; stroke:#5b6b7a; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .fig .cap { font-size:10px; fill:#5b6b7a; } .fig .cap.me { fill:#1b7f6f; font-weight:700; }
+  .fig .src { fill:#fff; stroke:#cfd8e0; } .fig .out rect { fill:var(--accent); }
+  .fig .lbl { font-size:12px; font-weight:700; fill:#1d2731; } .fig .lbl.on { fill:#fff; }
+  .fig.diff { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; gap:6px; }
+  .fig.diff code { color:var(--sub); font-size:11.5px; }
+  .fig.diff del, .fig.diff ins { display:block; text-decoration:none; padding:5px 8px; border-radius:4px; white-space:nowrap; }
+  .fig.diff del { background:#fbe3e0; color:#9b2c2c; text-decoration:line-through; } .fig.diff del::before { content:"− "; }
+  .fig.diff ins { background:#dff3ef; color:#17695c; font-weight:700; } .fig.diff ins::before { content:"+ "; }
+  @media (max-width: 720px) { .mem { grid-template-columns:1fr; gap:12px; } header h1 { font-size:34px; } }
+  body { font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; }
+  header h1 { font-size:56px; line-height:1.15; letter-spacing:-.01em; }
+  header h1 em { font-style:normal; color:#ffd166; }
+  header .brand .lang { margin-left:auto; font-size:13px; font-weight:600; color:#fff; opacity:.85; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:20px; margin-top:36px; padding-top:24px; border-top:1px solid rgba(255,255,255,.3); }
+  .stats b { display:block; font-size:36px; line-height:1.15; }
+  .stats span { font-size:13px; opacity:.85; line-height:1.4; display:block; margin-top:4px; }
+  table.nums td { text-align:right; font-variant-numeric:tabular-nums; }
+  table.nums td.worse { color:#c53030; font-weight:700; }
+  @media (max-width:720px) { .stats { grid-template-columns:1fr 1fr; } header h1 { font-size:36px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.1 preview</span><a class="lang" href="index.html">日本語</a></p>
+    <h1><em>{{V:inv:fw:mb}} MB</em> instead of {{V:inv:cr:mb}} MB</h1>
+    <p class="lead">Peak memory to render a one-page invoice, compared with headless Chromium. fuwafuwapdf is a drop-in replacement for wkhtmltopdf in Laravel snappy. It turns HTML into PDF and images without a browser.</p>
+    <p class="cta"><a class="main" href="#laravel">Set it up in snappy</a><a href="compare.html">See the output next to Chromium (Japanese)</a><a href="{{REPO_URL}}">GitHub</a></p>
+    <div class="stats">
+      <div><b>{{X:inv:cr:fw}}×</b><span>less memory than Chromium<br>one-page invoice</span></div>
+      <div><b>{{X:r100:cr:fw}}×</b><span>less memory than Chromium<br>4-page report with 4 charts</span></div>
+      <div><b>{{LAYOUT_AFTER}}/{{LAYOUT_TOTAL}}</b><span>Grid and Flexbox test pages<br>match Chromium's output</span></div>
+      <div><b>1 line</b><span>to change in config/snappy.php<br>PHP calls stay the same</span></div>
+    </div>
+  </div>
+</header>
+<section class="strengths">
+  <div class="wrap">
+    <div class="mem">
+      <div class="memhead"><h2>Peak memory for a one-page invoice</h2><p>Measured with the IPAex font. <a href="#perf">All benchmarks and conditions</a></p></div>
+      <div class="bars">
+        <div class="bar me"><span>fuwafuwapdf</span><u><i style="width:{{KPI_INVOICE_PCT}}%"></i></u><b>{{KPI_INVOICE}}</b></div>
+        <div class="bar"><span>wkhtmltopdf</span><u><i style="width:{{KPI_INVOICE_WK_PCT}}%"></i></u><b>{{KPI_INVOICE_WK}}</b></div>
+        <div class="bar"><span>Chromium</span><u><i style="width:100%"></i></u><b>{{KPI_INVOICE_CR}}</b></div>
+      </div>
+    </div>
+    <div class="cards3">
+      <a class="card3" href="#laravel">
+        <div class="fig diff" aria-hidden="true"><code>config/snappy.php</code><del>'binary' =&gt; '…/wkhtmltopdf'</del><ins>'binary' =&gt; '…/fuwafuwapdf'</ins></div>
+        <h3>Swap the snappy binary</h3>
+        <p>Same arguments as wkhtmltopdf. <code>PDF::loadView()</code> and <code>setOption()</code> keep working.</p>
+      </a>
+      <a class="card3" href="#css">
+        <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
+          <text x="56" y="14" text-anchor="middle" class="cap">wkhtmltopdf</text><text x="184" y="14" text-anchor="middle" class="cap me">fuwafuwapdf</text>
+          <rect x="14" y="22" width="84" height="84" rx="4" class="pg"/><rect x="142" y="22" width="84" height="84" rx="4" class="pg"/>
+          <g class="bad"><rect x="22" y="30" width="68" height="14" rx="2"/><rect x="22" y="48" width="68" height="14" rx="2"/><rect x="22" y="66" width="68" height="14" rx="2"/><rect x="22" y="84" width="68" height="14" rx="2"/></g>
+          <g class="good"><rect x="150" y="30" width="68" height="14" rx="2"/><rect x="150" y="50" width="20" height="22" rx="2"/><rect x="174" y="50" width="20" height="22" rx="2"/><rect x="198" y="50" width="20" height="22" rx="2"/><rect x="150" y="76" width="20" height="22" rx="2"/><rect x="174" y="76" width="20" height="22" rx="2"/><rect x="198" y="76" width="20" height="22" rx="2"/></g>
+          <path d="M106 64h24m-7-6 7 6-7 6" class="arw"/></svg></div>
+        <h3>Grid, Flexbox gap and :has()</h3>
+        <p>{{LAYOUT_AFTER}} of {{LAYOUT_TOTAL}} layout test pages match Chromium. Plain WeasyPrint matches {{LAYOUT_BEFORE}}.</p>
+      </a>
+      <a class="card3" href="#image">
+        <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
+          <rect x="18" y="30" width="62" height="50" rx="6" class="src"/><text x="49" y="60" text-anchor="middle" class="lbl">HTML</text>
+          <path d="M88 55h30m-7-6 7 6-7 6" class="arw"/>
+          <g class="out"><rect x="130" y="8" width="92" height="26" rx="5"/><rect x="130" y="42" width="92" height="26" rx="5"/><rect x="130" y="76" width="92" height="26" rx="5"/></g>
+          <text x="176" y="26" text-anchor="middle" class="lbl on">PDF</text><text x="176" y="60" text-anchor="middle" class="lbl on">PNG / JPG</text><text x="176" y="94" text-anchor="middle" class="lbl on">BMP</text></svg></div>
+        <h3>Images too</h3>
+        <p>Same arguments as wkhtmltoimage. Works with <code>SnappyImage::loadView()</code>.</p>
+      </a>
+    </div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="perf">Benchmarks</h2>
+    <p>Each tool starts a fresh process per document, as snappy and Browsershot do. Chromium runs through puppeteer, launched every time. A Chromium kept running between jobs (Gotenberg) was not measured and would be faster.</p>
+    <div class="chart">{{MEM_CHART}}</div>
+    <div class="chart">{{TIME_CHART}}</div>
+    <table>
+      <thead><tr><th>Document</th><th>Tool</th><th>Pages</th><th>Peak memory<br>total PSS (MB)</th><th>Largest process<br>RSS (MB)</th><th>Time (s)</th></tr></thead>
+      <tbody>
+{{TABLE}}
+      </tbody>
+    </table>
+    <table class="cmp nums">
+      <thead><tr><th>Result</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th></tr></thead>
+      <tbody>
+        <tr><th>Invoice, 1 page, memory</th><td>{{V:inv:fw:mb}} MB</td><td>{{V:inv:wk:mb}} MB</td><td>{{V:inv:cr:mb}} MB</td></tr>
+        <tr><th>Report, 4 pages, memory</th><td>{{V:r100:fw:mb}} MB</td><td>{{V:r100:wk:mb}} MB</td><td>{{V:r100:cr:mb}} MB</td></tr>
+        <tr><th>Report, 24 pages, memory</th><td class="worse">{{V:r1000:fw:mb}} MB</td><td>{{V:r1000:wk:mb}} MB</td><td>{{V:r1000:cr:mb}} MB</td></tr>
+        <tr><th>Invoice, 1 page, time</th><td class="worse">{{V:inv:fw:s}} s</td><td>{{V:inv:wk:s}} s</td><td>{{V:inv:cr:s}} s</td></tr>
+        <tr><th>Report, 24 pages, time</th><td class="worse">{{V:r1000:fw:s}} s</td><td>{{V:r1000:wk:s}} s</td><td>{{V:r1000:cr:s}} s</td></tr>
+        <tr><th>Invoice with Noto Sans CJK, memory</th><td class="worse">{{V:noto:fw:mb}} MB</td><td>{{V:noto:wk:mb}} MB</td><td>{{V:noto:cr:mb}} MB</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Red cells are where fuwafuwapdf loses. wkhtmltopdf is faster on every document, and uses less memory on long documents because WeasyPrint lays out all pages before writing (about 6.5 MB per dense A4 page). The font matters most: Noto Sans CJK (19 MB per weight) more than doubles memory compared with IPAex Gothic (4 MB).</p>
+    <p class="note">Conditions: Docker (Debian 12 / arm64 on Apple Silicon), WeasyPrint 70, ECharts 6.1, Node.js 24, wkhtmltopdf 0.12.6 (Debian package), Chromium (Debian package) with puppeteer-core 24. Median of 5 runs after one warm-up. Memory is the highest total PSS of all processes, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts, 0 otherwise, and shrinks pages (smart shrinking), so it produces fewer pages from the same HTML. Scripts are in <code>bench/</code>.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="fit">Good fit, poor fit</h2>
+    <div class="cols">
+      <div class="ok"><h3>Good fit</h3><ul>
+        <li>Invoices, quotes, delivery notes, monthly reports</li>
+        <li>Pages whose only JavaScript is charts</li>
+        <li>Servers with little memory</li>
+        <li>Print CSS: <code>@page</code>, page numbers, page breaks</li>
+      </ul></div>
+      <div class="ng"><h3>Poor fit</h3><ul>
+        <li>Pages built by JavaScript</li>
+        <li>Charts other than ECharts, such as Chart.js</li>
+        <li>Templates that rely on <code>--header-html</code>, <code>--footer-html</code> or <code>--toc</code></li>
+        <li><code>subgrid</code> and fine <code>align-items: baseline</code> alignment</li>
+        <li>Vertical text (<code>writing-mode</code>)</li>
+        <li>Documents over 6 pages within 100 MB</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="laravel">Use it with snappy (Laravel)</h2>
+    <h3>Install</h3>
+    <p>Needs Python 3.10+ and Pango. Charts also need Node.js 18+. Details are in the <a href="{{REPO_URL}}">README</a>.</p>
+<pre><code>sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
+git clone {{REPO_URL}} /opt/fuwafuwapdf
+cd /opt/fuwafuwapdf
+python3 -m venv .venv && .venv/bin/pip install ".[image]"
+# for charts, install ECharts as described in the README</code></pre>
+    <h3>Configure snappy</h3>
+    <p>Change <code>binary</code> in <code>config/snappy.php</code>. Setting a font through <code>env</code> keeps memory low.</p>
+<pre><code>'pdf' => [
+    'enabled' => true,
+    'binary'  => '/opt/fuwafuwapdf/.venv/bin/fuwafuwapdf',
+    'options' => [],
+    'env'     => ['FUWAFUWAPDF_FONT' => '"IPAexGothic", sans-serif'],
+],</code></pre>
+    <h3>Check before you switch</h3>
+    <ul>
+      <li>Options such as <code>--header-html</code>, <code>--footer-html</code>, <code>--toc</code> and <code>--cookie</code> are ignored with a warning. Move headers and footers to CSS <code>@page</code> or to text options like <code>--header-center</code>.</li>
+      <li>Charts drawn with <code>echarts.init()</code> need to move to the JSON form below.</li>
+      <li>Local images and CSS are not read by default, as in wkhtmltopdf. Add <code>'enable-local-file-access' =&gt; true</code> or <code>'allow' =&gt; [folder]</code>.</li>
+      <li>Templates sized in px will change size and page breaks: wkhtmltopdf lays out with screen CSS and shrinks, fuwafuwapdf uses print CSS and does not. Compare the output and move to mm or pt. Table-shaped documents are most stable with <code>&lt;table&gt;</code>.</li>
+    </ul>
+    <h3>Charts</h3>
+    <p>Write the ECharts option as JSON. In Blade, <code>json_encode</code> does it.</p>
+<pre><code>&lt;script type="application/x-echarts" data-width="600" data-height="300"&gt;
+{!! json_encode([
+    'xAxis'  =&gt; ['type' =&gt; 'category', 'data' =&gt; $months],
+    'yAxis'  =&gt; ['type' =&gt; 'value'],
+    'series' =&gt; [['type' =&gt; 'bar', 'data' =&gt; $sales, 'label' =&gt; ['show' =&gt; true]]],
+], JSON_UNESCAPED_UNICODE) !!}
+&lt;/script&gt;</code></pre>
+    <p class="note">Being JSON, <code>formatter</code> cannot be a function. Use a string template such as <code>"{b}: {c} items"</code>.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="css">CSS and JavaScript support</h2>
+    <p>17 test pages of features common in business documents (<code>bench/features/</code>), each converted with the three tools. Output images are on the <a href="compare.html">comparison page</a> (Japanese).</p>
+    <table class="cmp">
+      <thead><tr><th>Feature</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>Notes</th></tr></thead>
+      <tbody>
+<tr><td>Flexbox (alignment, wrapping)</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>Flexbox <code>gap</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>CSS Grid (<code>1fr 2fr</code>, areas)</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf does not know Grid</td></tr>
+<tr><td>Grid <code>repeat(auto-fill)</code>, negative lines, sized items, <code>margin:auto</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Broken in plain WeasyPrint, fixed by fuwafuwapdf's patches</td></tr>
+<tr><td>Grid <code>repeat(auto-fit)</code></td><td class="c p">△</td><td class="c x">×</td><td class="c y">○</td><td class="note">Empty tracks do not collapse when an item spans columns</td></tr>
+<tr><td>Page breaks in Flexbox with empty boxes</td><td class="c y">○</td><td class="c x">－</td><td class="c y">○</td><td class="note">Boxes vanish after page 1 in plain WeasyPrint. Patched</td></tr>
+<tr><td>CSS variables, <code>calc()</code></td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td><code>:has()</code>, <code>:nth-child</code>, <code>::before</code></td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">No <code>:has()</code> in wkhtmltopdf</td></tr>
+<tr><td>Rounded corners, shadows, gradients, rotation</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>Page numbers (<code>counter(pages)</code>)</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf uses <code>--footer-center "[page]/[topage]"</code></td></tr>
+<tr><td>Paper and margins (<code>@page</code>)</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf takes them as command arguments</td></tr>
+<tr><td>Repeat table headers on each page</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Not in the Debian wkhtmltopdf build</td></tr>
+<tr><td>Keep blocks together (<code>break-inside</code>)</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">Shrinking put wkhtmltopdf's test on one page, so it could not be checked</td></tr>
+<tr><td>Vertical text (<code>writing-mode</code>)</td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>Inline SVG</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
+<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">Never run by fuwafuwapdf</td></tr>
+<tr><td>Charts (ECharts)</td><td class="c p">△</td><td class="c y">○</td><td class="c y">○</td><td class="note">Written as JSON, rendered to SVG on the server. No functions</td></tr>
+      </tbody>
+    </table>
+    <p class="note">○ works, △ with conditions, × does not work, － not tested. wkhtmltopdf is the Debian 12 package (0.12.6, unpatched Qt). The patched-Qt build from the official site handles table headers and headers/footers differently.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="image">Images (replaces wkhtmltoimage)</h2>
+    <p><code>fuwafuwapdf-image</code> takes wkhtmltoimage's arguments and writes PNG, JPG or BMP. Point snappy's <code>'image'</code> binary at it, and install with <code>.[image]</code>.</p>
+<pre><code>'image' => [
+    'enabled' => true,
+    'binary'  => '/opt/fuwafuwapdf/.venv/bin/fuwafuwapdf-image',
+    'env'     => ['FUWAFUWAPDF_FONT' => '"IPAexGothic", sans-serif'],
+],</code></pre>
+<pre><code>fuwafuwapdf-image --width 800 --format jpg --quality 80 invoice.html invoice.jpg
+fuwafuwapdf-image --height 600 --crop-w 500 report.html report.png</code></pre>
+    <p>Images use screen CSS and come out as one tall picture without page breaks. Width defaults to 1024 px; height follows the content up to 30000 px.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2>How it works</h2>
+    <div class="flow">
+      <div class="step"><b>1. Read the HTML</b>Charts are ECharts options in JSON inside <code>&lt;script type="application/x-echarts"&gt;</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>2. Charts to SVG</b>Node.js starts once, renders every chart to SVG and exits</div>
+      <div class="arrow">→</div>
+      <div class="step"><b>3. PDF</b>WeasyPrint is loaded only now and turns the HTML with SVG into PDF</div>
+    </div>
+    <p>Steps 2 and 3 run one after the other, so Node.js and WeasyPrint never hold memory at the same time. Without charts, Node.js is not started.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2>Grid and Flexbox patches</h2>
+    <p>WeasyPrint's Grid and Flexbox support is still limited. {{LAYOUT_TOTAL}} layouts common in business documents (<code>bench/layout/</code>) were compared with Chromium as images, and fuwafuwapdf patches 6 places in WeasyPrint's layout code.</p>
+    <div class="kpis">
+      <div class="kpi"><small>Plain WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>match Chromium</small></div>
+      <div class="kpi"><small>fuwafuwapdf (patched)</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>match Chromium</small></div>
+    </div>
+    <p class="note">A page matches when under 3% of pixels differ clearly at 96 dpi. The patches target WeasyPrint 70; a patch whose target code is not found is skipped with a warning. The 3 remaining differences: row gaps at page breaks, inline-grid, and auto-fit with spanning items.</p>
+  </div>
+</section>
+<footer>
+  <div class="wrap">fuwafuwapdf is MIT licensed and built on WeasyPrint and Apache ECharts. The charts on this page were rendered to SVG by fuwafuwapdf; the page contains no JavaScript.</div>
+</footer>
+</body>
+</html>
