@@ -301,11 +301,40 @@ def apply():
             module.flex_layout = flex_ns['flex_layout']
     APPLIED.extend(grid_done + flex_done)
     try:
+        if not os.environ.get('FUWAFUWAPDF_LANG_FONTS'):
+            _ignore_lang_for_fonts()
+            APPLIED.append('lang-fonts')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Font selection patch not applied: %s', e)
+    try:
         _install_fake_bold()
         APPLIED.append('fake-bold')
     except Exception as e:  # noqa: BLE001
         LOGGER.warning('Synthetic bold not applied: %s', e)
     return APPLIED
+
+
+def _ignore_lang_for_fonts():
+    """Choose fonts as wkhtmltopdf does, whatever the lang attribute says.
+
+    WeasyPrint passes `lang` to Pango, and fontconfig then prefers a font for
+    that language for the whole text. With lang="ja" and a generic family
+    (sans-serif), digits and Latin letters come out in the Japanese font.
+    wkhtmltopdf's WebKit does not do that: Latin text gets the Latin font
+    (DejaVu Sans on Debian) and only kanji and kana fall back to the Japanese
+    one, which also changes the line height. Hyphenation still uses `lang`;
+    `font-language-override` still selects fonts by language.
+    FUWAFUWAPDF_LANG_FONTS=1 restores WeasyPrint's behaviour.
+    """
+    from weasyprint.text import line_break
+
+    ns, done = _patch_module(line_break, [(
+        'Layout.setup',
+        "        elif style['lang']:\n            lang_p, lang = unicode_to_char_p(style['lang'])\n",
+        "        elif False:\n            lang_p, lang = None, None\n")])
+    if not done:
+        raise RuntimeError('unexpected WeasyPrint version')
+    line_break.Layout.setup = ns['Layout'].setup
 
 
 def _real_weight(font):

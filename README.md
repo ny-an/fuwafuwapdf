@@ -67,7 +67,7 @@ wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--c
 
 - `--width` と `--height` は、wkhtmltoimage と同じく**出来上がる画像の大きさ**です。`--zoom` は中身だけを拡大します。`--width 900 --zoom 3` なら、幅 300px として組んで、幅 900px の画像になります。
 - 透明な部分を黒 `(0,0,0,0)` で持つ PNG を縮小して貼ると、PDF のしくみ上、縁に灰色の線が出ます。fuwafuwapdf は読み込むときに透明な画素の色を隣の色で埋めて、線が出ないようにしています（見た目の透明さは変わりません）。
-- メモリと時間は wkhtmltoimage より多めです。ある実案件の画像（2541×1785）で、wkhtmltoimage の約 150MB に対して 170〜200MB、時間は約 2 倍でした。ヘッドレス Chromium よりは少なく済みます。
+- 時間は wkhtmltoimage の 2〜5 倍かかります（ベンチマークの請求書で 0.47 秒と 0.09 秒）。メモリは画像によって前後し、ベンチマークの請求書では少なめ（64MB と 79MB）、ある実案件の大きな画像（2541×1785）では多め（170〜200MB と約 150MB）でした。ヘッドレス Chromium よりはどちらも少なく済みます。
 
 ### Laravel（barryvdh/laravel-snappy）から使う
 
@@ -119,7 +119,7 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 - 日本語だけなら、**日本語専用の小さいフォント**（IPAex ゴシックなど）を使ってください。
 - `FUWAFUWAPDF_FONT`（または `--fuwafuwapdf-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。文書の CSS が `body` などにフォントを指定しているときは、そちらが優先されます。
 - 文書のフォント指定を上書きしたいときは、`--user-style-sheet` で CSS を足してください（PDF・画像の両方で使えます）。例：`body { font-family: "DejaVu Sans", "IPAexGothic", sans-serif !important }`
-- `<html lang="ja">` の文書では、フォントを総称名（`sans-serif` など）で指定していると、数字や英字まで和文フォントで描かれます。ブラウザは欧文フォントを使うので、英数字の形が少し違って見えます。ブラウザに寄せたいときは、上の例のように欧文フォントを先に書いてください。行の高さが変わることがあるので、見た目を確かめてから使ってください。
+- フォントは wkhtmltopdf と同じ選び方をします。`<html lang="ja">` の文書でも、数字や英字は欧文フォント（Debian なら DejaVu Sans）、漢字やかなは和文フォントで描きます。行の高さも wkhtmltopdf と揃います。WeasyPrint 本来の選び方（`lang` に合わせて和文フォントで英数字も描く）に戻すときは、環境変数 `FUWAFUWAPDF_LANG_FONTS=1` を付けてください。
 - **ページのフッター（`@page` の余白ボックス）は `body` のフォントを継承しません。** 何も指定しないと明朝体になり、別の大きなフォントを読み込んでメモリが増えます。fuwafuwapdf は `@page` に既定のフォントを付けていますが、自分で `@page { @bottom-center { ... } }` を書くときは `font-family` も書いてください。
 
 ## wkhtmltopdf との違い・制約
@@ -207,6 +207,7 @@ docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench python3 bench/run.py
 | 変数 | 意味 |
 |---|---|
 | `FUWAFUWAPDF_FONT` | 既定のフォント（CSS の font-family の書き方）。`--fuwafuwapdf-font` と同じ |
+| `FUWAFUWAPDF_LANG_FONTS` | `1` にすると、`lang` 属性に合わせてフォントを選ぶ WeasyPrint 本来の動きに戻す |
 | `FUWAFUWAPDF_CHART_FONT` | グラフだけのフォント。`--fuwafuwapdf-chart-font` と同じ |
 | `FUWAFUWAPDF_NODE` | Node.js のパス（既定は `node`） |
 | `FUWAFUWAPDF_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |

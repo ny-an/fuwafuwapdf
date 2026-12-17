@@ -354,3 +354,19 @@ def test_transparent_black_pixels_do_not_darken_scaled_edges(tmp_path):
                        str(html), str(out)]) == 0
     with Image.open(out) as result:
         assert result.convert('L').getextrema()[0] >= 235
+
+
+def test_lang_does_not_change_latin_font():
+    # wkhtmltopdf picks fonts without looking at lang: Latin text in a
+    # lang="ja" document must be laid out exactly as without lang.
+    from fuwafuwapdf.patches import apply
+    apply()
+    from weasyprint import HTML
+
+    def width(lang):
+        doc = HTML(string=f'<html{lang}><p style="font-family:sans-serif;font-size:40px">'
+                          '<span>請求書 No.12345</span></p>').render()
+        line = doc.pages[0]._page_box.children[0].children[0].children[0].children[0].children[0]
+        return line.width
+
+    assert width(' lang="ja"') == width('')
