@@ -112,6 +112,12 @@
   .fig.diff ins { background:#dff3ef; color:#17695c; font-weight:700; } .fig.diff ins::before { content:"+ "; }
   @media (max-width: 720px) { .mem { grid-template-columns:1fr; gap:12px; } header h1 { font-size:34px; } }
   header .brand .lang { margin-left:auto; font-size:13px; font-weight:600; color:#fff; opacity:.85; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:20px; margin-top:36px; padding-top:24px; border-top:1px solid rgba(255,255,255,.3); }
+  .stats b { display:block; font-size:34px; line-height:1.15; }
+  .stats span { font-size:13px; opacity:.85; line-height:1.4; display:block; margin-top:4px; }
+  table.nums td { text-align:right; font-variant-numeric:tabular-nums; }
+  table.nums td.worse { color:#c53030; font-weight:700; }
+  @media (max-width:720px) { .stats { grid-template-columns:1fr 1fr; } }
 </style>
 </head>
 <body>
@@ -121,6 +127,12 @@
     <h1>コードそのまま<br>Chromeなし<br>PDF化がふわふわに</h1>
     <p class="lead"><code>PDF::loadView()</code> はそのまま、snappy の binary を替えるだけ。wkhtmltopdf の代わりに使える、HTML を PDF と画像に変換するコマンドです。</p>
     <p class="cta"><a class="main" href="#laravel">snappy に組み込む手順を見る</a><a href="compare.html">Chromium との出力を見比べる</a><a href="{{REPO_URL}}">GitHub</a></p>
+    <div class="stats">
+      <div><b>{{X:inv:cr:fw}}分の1</b><span>Chromium と比べたメモリ<br>請求書 1 枚</span></div>
+      <div><b>{{X:r100:cr:fw}}分の1</b><span>Chromium と比べたメモリ<br>グラフ入り 4 ページのレポート</span></div>
+      <div><b>{{LAYOUT_AFTER}}/{{LAYOUT_TOTAL}}</b><span>Grid・Flexbox のテストで<br>Chromium と同じ出力</span></div>
+      <div><b>1 行</b><span>config/snappy.php の書き換え<br>PHP の呼び出しはそのまま</span></div>
+    </div>
   </div>
 </header>
 <section class="strengths">
@@ -160,6 +172,35 @@
       </a>
     </div>
     <p class="fitnote">JavaScript で組み立てるページや、ページ数の多い帳票には向きません。先に <a href="#fit">向き・不向き</a> を確かめてください。</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="perf">性能比較</h2>
+    <p>同じ帳票を 3 つの方法で PDF と画像にし、ピークメモリと処理時間を測りました。グラフは方法ごとに書き方を変えています（fuwafuwapdf は JSON、ほかは JavaScript）。</p>
+    <p>どの方法も、1 件ごとにプロセスを起動して終わらせる使い方で測っています。Chromium は Browsershot と同じく puppeteer で毎回起動します。Gotenberg のようにブラウザを常駐させる構成は測っておらず、その場合は起動の分だけ速くなります。</p>
+    <h3>勝ち負けのまとめ</h3>
+    <table class="cmp nums">
+      <thead><tr><th>結果</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th></tr></thead>
+      <tbody>
+        <tr><th>請求書 1 枚のメモリ</th><td>{{V:inv:fw:mb}} MB</td><td>{{V:inv:wk:mb}} MB</td><td>{{V:inv:cr:mb}} MB</td></tr>
+        <tr><th>レポート 4 ページのメモリ</th><td>{{V:r100:fw:mb}} MB</td><td>{{V:r100:wk:mb}} MB</td><td>{{V:r100:cr:mb}} MB</td></tr>
+        <tr><th>レポート 24 ページのメモリ</th><td class="worse">{{V:r1000:fw:mb}} MB</td><td>{{V:r1000:wk:mb}} MB</td><td>{{V:r1000:cr:mb}} MB</td></tr>
+        <tr><th>請求書 1 枚の時間</th><td class="worse">{{V:inv:fw:s}} 秒</td><td>{{V:inv:wk:s}} 秒</td><td>{{V:inv:cr:s}} 秒</td></tr>
+        <tr><th>レポート 24 ページの時間</th><td class="worse">{{V:r1000:fw:s}} 秒</td><td>{{V:r1000:wk:s}} 秒</td><td>{{V:r1000:cr:s}} 秒</td></tr>
+        <tr><th>Noto Sans CJK での請求書のメモリ</th><td class="worse">{{V:noto:fw:mb}} MB</td><td>{{V:noto:wk:mb}} MB</td><td>{{V:noto:cr:mb}} MB</td></tr>
+      </tbody>
+    </table>
+    <p class="note">赤字は fuwafuwapdf が負けているところです。速さはすべて wkhtmltopdf が上で、短い帳票でも Python と WeasyPrint の起動に約 0.5 秒かかります。WeasyPrint は全ページを組んでから書き出すため、明細の詰まった A4 で 1 ページごとに約 6.5MB 増え、100MB に収まるのは 6 ページくらいまでです。メモリにいちばん効くのはフォントで、中日韓の全文字が入った Noto Sans CJK（1 ウェイト約 19MB）は、日本語用の IPAex ゴシック（約 4MB）の倍近くになります。</p>
+    <div class="chart">{{MEM_CHART}}</div>
+    <div class="chart">{{TIME_CHART}}</div>
+    <table>
+      <thead><tr><th>帳票</th><th>ツール</th><th>ページ</th><th>ピークメモリ<br>合計 PSS（MB）</th><th>いちばん大きい<br>プロセスの RSS（MB）</th><th>時間（秒）</th></tr></thead>
+      <tbody>
+{{TABLE}}
+      </tbody>
+    </table>
+    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、WeasyPrint 70、ECharts 6.1、Node.js 24、wkhtmltopdf 0.12.6（Debian のパッケージ）、Chromium（Debian のパッケージ）と puppeteer-core 24。初回を除いた 5 回の中央値です。メモリは、子プロセスを含む全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 にしました。「いちばん大きいプロセスの RSS」は共有メモリも数えるので、1 プロセスのツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage を指します。wkhtmltopdf は縮小するため、同じ HTML でもページ数が少なくなります。計測のスクリプトは <code>bench/</code> にあります。時間はマシンの混み具合で変わるので、目安として見てください。</p>
   </div>
 </section>
 <section>
@@ -289,31 +330,6 @@ fuwafuwapdf-image --height 600 --crop-w 500 report.html report.png</code></pre>
         <p>ページ番号は CSS の <code>@page</code> と <code>counter(pages)</code> で付けています。2 ページ目からの明細表では、見出しがページごとに繰り返されます。</p>
       </div>
     </div>
-  </div>
-</section>
-<section>
-  <div class="wrap">
-    <h2 id="perf">性能比較</h2>
-    <p>同じ帳票を 3 つの方法で PDF と画像にし、ピークメモリと処理時間を測りました。グラフは方法ごとに書き方を変えています（fuwafuwapdf は JSON、ほかは JavaScript）。</p>
-    <p>どの方法も、1 件ごとにプロセスを起動して終わらせる使い方で測っています。Chromium は Browsershot と同じく puppeteer で毎回起動します。Gotenberg のようにブラウザを常駐させる構成は測っておらず、その場合は起動の分だけ速くなります。</p>
-    <div class="chart">{{MEM_CHART}}</div>
-    <div class="chart">{{TIME_CHART}}</div>
-    <table>
-      <thead><tr><th>帳票</th><th>ツール</th><th>ページ</th><th>ピークメモリ<br>合計 PSS（MB）</th><th>いちばん大きい<br>プロセスの RSS（MB）</th><th>時間（秒）</th></tr></thead>
-      <tbody>
-{{TABLE}}
-      </tbody>
-    </table>
-    <h3>結果のまとめ</h3>
-    <ul>
-      <li>メモリは Chromium の数分の 1 です。Chromium は複数のプロセスを立ち上げるので、合計が数百 MB になります。</li>
-      <li>IPAex フォントで 8 ページくらいまでなら、wkhtmltopdf と同じか少し少なめです。請求書 1 枚で約 1 割、グラフ入りのレポートは 4 ページで約 4 割、8 ページで約 2 割少なくなりました。</li>
-      <li>長い帳票では wkhtmltopdf のほうが軽く、速くなります。明細 1000 行（24 ページ）では、wkhtmltopdf が約 150MB・1.0 秒、fuwafuwapdf が約 200MB・5.2 秒でした。</li>
-      <li>短い帳票でも wkhtmltopdf のほうが速いです。JavaScript のない請求書 1 枚で、wkhtmltopdf は 0.1 秒弱、fuwafuwapdf は Python と WeasyPrint の起動があるため約 0.5 秒かかります。</li>
-      <li>メモリにいちばん効くのはフォントです。中日韓の全文字が入った Noto Sans CJK（1 ウェイト約 19MB）では、請求書 1 枚で 130MB を超え、wkhtmltopdf（約 80MB）より多くなります。日本語用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
-      <li>WeasyPrint は全ページを組んでから書き出すため、明細の詰まった A4 で 1 ページごとに約 6.5MB 増えます。100MB に収まるのは 6 ページくらいまでです。</li>
-    </ul>
-    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、WeasyPrint 70、ECharts 6.1、Node.js 24、wkhtmltopdf 0.12.6（Debian のパッケージ）、Chromium（Debian のパッケージ）と puppeteer-core 24。初回を除いた 5 回の中央値です。メモリは、子プロセスを含む全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 にしました。「いちばん大きいプロセスの RSS」は共有メモリも数えるので、1 プロセスのツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage を指します。wkhtmltopdf は縮小するため、同じ HTML でもページ数が少なくなります。計測のスクリプトは <code>bench/</code> にあります。時間はマシンの混み具合で変わるので、目安として見てください。</p>
   </div>
 </section>
 <section>

@@ -180,14 +180,6 @@
   <div class="wrap">
     <h2 id="perf">Benchmarks</h2>
     <p>Each tool starts a fresh process per document, as snappy and Browsershot do. Chromium runs through puppeteer, launched every time. A Chromium kept running between jobs (Gotenberg) was not measured and would be faster.</p>
-    <div class="chart">{{MEM_CHART}}</div>
-    <div class="chart">{{TIME_CHART}}</div>
-    <table>
-      <thead><tr><th>Document</th><th>Tool</th><th>Pages</th><th>Peak memory<br>total PSS (MB)</th><th>Largest process<br>RSS (MB)</th><th>Time (s)</th></tr></thead>
-      <tbody>
-{{TABLE}}
-      </tbody>
-    </table>
     <table class="cmp nums">
       <thead><tr><th>Result</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th></tr></thead>
       <tbody>
@@ -200,6 +192,14 @@
       </tbody>
     </table>
     <p class="note">Red cells are where fuwafuwapdf loses. wkhtmltopdf is faster on every document, and uses less memory on long documents because WeasyPrint lays out all pages before writing (about 6.5 MB per dense A4 page). The font matters most: Noto Sans CJK (19 MB per weight) more than doubles memory compared with IPAex Gothic (4 MB).</p>
+    <div class="chart">{{MEM_CHART}}</div>
+    <div class="chart">{{TIME_CHART}}</div>
+    <table>
+      <thead><tr><th>Document</th><th>Tool</th><th>Pages</th><th>Peak memory<br>total PSS (MB)</th><th>Largest process<br>RSS (MB)</th><th>Time (s)</th></tr></thead>
+      <tbody>
+{{TABLE}}
+      </tbody>
+    </table>
     <p class="note">Conditions: Docker (Debian 12 / arm64 on Apple Silicon), WeasyPrint 70, ECharts 6.1, Node.js 24, wkhtmltopdf 0.12.6 (Debian package), Chromium (Debian package) with puppeteer-core 24. Median of 5 runs after one warm-up. Memory is the highest total PSS of all processes, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts, 0 otherwise, and shrinks pages (smart shrinking), so it produces fewer pages from the same HTML. Scripts are in <code>bench/</code>.</p>
   </div>
 </section>

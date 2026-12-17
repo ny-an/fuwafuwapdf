@@ -180,6 +180,18 @@
   <div class="wrap">
     <h2 id="perf">Benchmarks</h2>
     <p>Each tool starts a fresh process per document, as snappy and Browsershot do. Chromium runs through puppeteer, launched every time. A Chromium kept running between jobs (Gotenberg) was not measured and would be faster.</p>
+    <table class="cmp nums">
+      <thead><tr><th>Result</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th></tr></thead>
+      <tbody>
+        <tr><th>Invoice, 1 page, memory</th><td>66 MB</td><td>76 MB</td><td>494 MB</td></tr>
+        <tr><th>Report, 4 pages, memory</th><td>84 MB</td><td>143 MB</td><td>681 MB</td></tr>
+        <tr><th>Report, 24 pages, memory</th><td class="worse">202 MB</td><td>149 MB</td><td>829 MB</td></tr>
+        <tr><th>Invoice, 1 page, time</th><td class="worse">0.48 s</td><td>0.08 s</td><td>1.73 s</td></tr>
+        <tr><th>Report, 24 pages, time</th><td class="worse">5.20 s</td><td>1.01 s</td><td>2.58 s</td></tr>
+        <tr><th>Invoice with Noto Sans CJK, memory</th><td class="worse">131 MB</td><td>82 MB</td><td>603 MB</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Red cells are where fuwafuwapdf loses. wkhtmltopdf is faster on every document, and uses less memory on long documents because WeasyPrint lays out all pages before writing (about 6.5 MB per dense A4 page). The font matters most: Noto Sans CJK (19 MB per weight) more than doubles memory compared with IPAex Gothic (4 MB).</p>
     <div class="chart"><div class="fuwafuwapdf-chart"><svg width="820" height="610" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" baseProfile="full" viewBox="0 0 820 610">
 <rect width="820" height="610" x="0" y="0" fill="none"></rect>
 <path d="M190.5 64L190.5 580" fill="none" pointer-events="visible" stroke="#dbdee4" class="zr0-cls-0"></path>
@@ -418,18 +430,6 @@ fill:rgba(0,0,0,0);
 <tr><td>Chromium (Browsershot-style)</td><td class="n">-</td><td class="n">566</td><td class="n">231</td><td class="n">1.70</td></tr>
       </tbody>
     </table>
-    <table class="cmp nums">
-      <thead><tr><th>Result</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th></tr></thead>
-      <tbody>
-        <tr><th>Invoice, 1 page, memory</th><td>66 MB</td><td>76 MB</td><td>494 MB</td></tr>
-        <tr><th>Report, 4 pages, memory</th><td>84 MB</td><td>143 MB</td><td>681 MB</td></tr>
-        <tr><th>Report, 24 pages, memory</th><td class="worse">202 MB</td><td>149 MB</td><td>829 MB</td></tr>
-        <tr><th>Invoice, 1 page, time</th><td class="worse">0.48 s</td><td>0.08 s</td><td>1.73 s</td></tr>
-        <tr><th>Report, 24 pages, time</th><td class="worse">5.20 s</td><td>1.01 s</td><td>2.58 s</td></tr>
-        <tr><th>Invoice with Noto Sans CJK, memory</th><td class="worse">131 MB</td><td>82 MB</td><td>603 MB</td></tr>
-      </tbody>
-    </table>
-    <p class="note">Red cells are where fuwafuwapdf loses. wkhtmltopdf is faster on every document, and uses less memory on long documents because WeasyPrint lays out all pages before writing (about 6.5 MB per dense A4 page). The font matters most: Noto Sans CJK (19 MB per weight) more than doubles memory compared with IPAex Gothic (4 MB).</p>
     <p class="note">Conditions: Docker (Debian 12 / arm64 on Apple Silicon), WeasyPrint 70, ECharts 6.1, Node.js 24, wkhtmltopdf 0.12.6 (Debian package), Chromium (Debian package) with puppeteer-core 24. Median of 5 runs after one warm-up. Memory is the highest total PSS of all processes, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts, 0 otherwise, and shrinks pages (smart shrinking), so it produces fewer pages from the same HTML. Scripts are in <code>bench/</code>.</p>
   </div>
 </section>
