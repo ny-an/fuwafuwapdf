@@ -48,7 +48,10 @@ def _content_height(page):
         bottom = max(bottom, child.position_y + child.margin_height())
     # Content that overflows its parent (floats, positioned boxes).
     for box in root.descendants():
-        y, h = getattr(box, 'position_y', None), getattr(box, 'height', None)
+        try:
+            y, h = box.border_box_y(), box.border_height()
+        except (AttributeError, TypeError):
+            continue  # not laid out (or no size yet)
         if isinstance(y, (int, float)) and isinstance(h, (int, float)):
             bottom = max(bottom, y + h)
     return bottom
@@ -125,8 +128,9 @@ def _main(argv):
     if quiet:
         logging.getLogger('weasyprint').setLevel(logging.ERROR)
     from weasyprint import CSS, HTML
+    from weasyprint.text.fonts import FontConfiguration
 
-    from .patches import apply as apply_patches
+    from .patches import apply as apply_patches, media_viewport
     apply_patches()
 
     def page_css(height):
@@ -139,20 +143,25 @@ def _main(argv):
                           'page-break-after: auto !important }')
 
     fetcher = fetcher_for(opts, multi)
-    user_css = []
-    if opts.get('user-style-sheet'):
-        # As in wkhtmltoimage: the caller's stylesheet, after the document's.
-        user_css.append(CSS(filename=opts['user-style-sheet'], url_fetcher=fetcher))
-    document = HTML(string=html, base_url=base_url, media_type='screen',
-                    url_fetcher=fetcher)
-    if fixed_height:
-        rendered = document.render(stylesheets=[page_css(fixed_height), *user_css],
-                                   presentational_hints=True)
-    else:
-        # Lay out once on a very tall page, then shrink the page to the
-        # content: no second layout pass.
-        rendered = document.render(stylesheets=[page_css(MEASURE_HEIGHT), *user_css],
-                                   presentational_hints=True)
+    font_config = FontConfiguration()
+    # Width media queries (Bootstrap's grid) see the window width, as in
+    # wkhtmltoimage; the zoom makes the CSS viewport narrower, as in a browser.
+    with media_viewport(width, fixed_height):
+        user_css = []
+        if opts.get('user-style-sheet'):
+            # As in wkhtmltoimage: a user stylesheet, so the document's own
+            # rules win unless the caller's use !important. Screen media and
+            # its @font-face rules count.
+            user_css.append(CSS(filename=opts['user-style-sheet'], url_fetcher=fetcher,
+                                media_type='screen', font_config=font_config))
+        document = HTML(string=html, base_url=base_url, media_type='screen',
+                        url_fetcher=fetcher)
+        height = fixed_height or MEASURE_HEIGHT
+        # Without --height: lay out once on a very tall page, then shrink the
+        # page to the content (no second layout pass).
+        rendered = document.render(stylesheets=[page_css(height), *user_css],
+                                   presentational_hints=True, font_config=font_config)
+    if not fixed_height:
         if len(rendered.pages) > 1:
             raise UsageError(f'the content is taller than {MEASURE_HEIGHT}px; '
                              'give --height to cut it, or split the page')

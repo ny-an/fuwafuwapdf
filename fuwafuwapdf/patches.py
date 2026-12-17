@@ -304,10 +304,23 @@ def apply():
         if not os.environ.get('FUWAFUWAPDF_LANG_FONTS'):
             _ignore_lang_for_fonts()
             APPLIED.append('lang-fonts')
-            _primary_font_line_height()
-            APPLIED.append('primary-font line height')
     except Exception as e:  # noqa: BLE001
         LOGGER.warning('Font selection patch not applied: %s', e)
+    try:
+        _primary_font_line_height()
+        APPLIED.append('primary-font line height')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Line height patch not applied: %s', e)
+    try:
+        _install_page_zoom()
+        APPLIED.append('page-zoom')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('PDF zoom patch not applied: %s', e)
+    try:
+        _install_media_queries()
+        APPLIED.append('media-queries')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Media query patch not applied: %s', e)
     try:
         _install_fake_bold()
         APPLIED.append('fake-bold')
@@ -339,9 +352,6 @@ def _ignore_lang_for_fonts():
     line_break.Layout.setup = ns['Layout'].setup
 
 
-_PRIMARY_METRICS = {}
-
-
 def _primary_metrics(style, height, baseline):
     """Height and baseline of the element's first font, as WebKit uses them.
 
@@ -353,15 +363,17 @@ def _primary_metrics(style, height, baseline):
     """
     from weasyprint.text.line_break import Layout, _font_style_cache_key, first_line_metrics
 
+    # Cached per document fonts (@font-face), like WeasyPrint's own struts.
+    cache = style.font_config.__dict__.setdefault('_fuwafuwapdf_primary_metrics', {})
     key = _font_style_cache_key(style, include_size=True)
-    if key not in _PRIMARY_METRICS:
+    if key not in cache:
         layout = Layout(style)
         layout.set_text(' ')
         line, _ = layout.get_first_line()
         _, _, _, _, h, b = first_line_metrics(
             line, '', layout, resume_at=None, space_collapse=False, style=style)
-        _PRIMARY_METRICS[key] = (h, b) if h > 0 else None
-    return _PRIMARY_METRICS[key] or (height, baseline)
+        cache[key] = (h, b) if h > 0 else None
+    return cache[key] or (height, baseline)
 
 
 def _primary_font_line_height():
@@ -445,3 +457,204 @@ def _install_fake_bold():
     Stream.set_font_size = patched_set_font_size
     text.draw_text = patched_draw_text
     draw.draw_text = patched_draw_text
+
+
+# Media queries with width conditions. WeasyPrint 70 only knows media types
+# and drops `@media (min-width: 768px)` and `screen and (...)` rules, so
+# Bootstrap's grid and its hidden-*/visible-* classes collapse in
+# screenshots. wkhtmltoimage evaluates them against its window width.
+# Only the image command sets a viewport; PDFs keep WeasyPrint's behaviour
+# (wkhtmltopdf matched no width condition in our tests either).
+_VIEWPORT = None  # (width, height or None) in CSS px while a screenshot renders
+
+
+class media_viewport:
+    """Evaluate width/height media features against this viewport."""
+
+    def __init__(self, width, height=None):
+        self.size = (width, height)
+
+    def __enter__(self):
+        global _VIEWPORT
+        self._old, _VIEWPORT = _VIEWPORT, self.size
+        return self
+
+    def __exit__(self, *exc):
+        global _VIEWPORT
+        _VIEWPORT = self._old
+
+
+_NEVER = ('query', False, 'not-a-media-type', ())
+
+
+def _media_length(tokens):
+    tokens = [t for t in tokens if t.type not in ('whitespace', 'comment')]
+    if len(tokens) != 1:
+        return None
+    token = tokens[0]
+    if token.type == 'number' and token.value == 0:
+        return 0
+    if token.type == 'dimension':
+        unit = token.lower_unit
+        if unit == 'px':
+            return token.value
+        if unit in ('em', 'rem'):
+            return token.value * 16
+        if unit == 'pt':
+            return token.value * 4 / 3
+    return None
+
+
+def _parse_media_query(tokens, original):
+    if _VIEWPORT is None:
+        return original(tokens)
+    from weasyprint.css.tokens import remove_whitespace, split_on_comma
+    tokens = remove_whitespace(tokens)
+    if not tokens:
+        return ['all']
+    queries = []
+    for part in split_on_comma(tokens):
+        part = [t for t in part if t.type not in ('whitespace', 'comment')]
+        negate = False
+        if part and part[0].type == 'ident' and part[0].lower_value in ('not', 'only'):
+            negate = part[0].lower_value == 'not'
+            part = part[1:]
+        media_type, features, expect_and = 'all', [], False
+        if part and part[0].type == 'ident':
+            media_type, part, expect_and = part[0].lower_value, part[1:], True
+        valid = True
+        for token in part:
+            if expect_and:
+                if token.type == 'ident' and token.lower_value == 'and':
+                    expect_and = False
+                    continue
+                valid = False
+                break
+            if token.type != '() block':
+                valid = False
+                break
+            content = [t for t in token.content if t.type not in ('whitespace', 'comment')]
+            if not content or content[0].type != 'ident':
+                valid = False
+                break
+            name = content[0].lower_value
+            value = None
+            if len(content) > 1:
+                if content[1].type != 'literal' or content[1].value != ':':
+                    valid = False
+                    break
+                value = token.content[token.content.index(content[1]) + 1:]
+            features.append((name, value))
+            expect_and = True
+        if not valid or (features and not expect_and):
+            queries.append(_NEVER)  # a malformed query is "not all"
+        elif not features and not negate:
+            queries.append(media_type)
+        else:
+            queries.append(('query', negate, media_type, tuple(features)))
+    return queries
+
+
+def _media_feature(name, value):
+    width, height = _VIEWPORT
+    for prefix, compare in (('min-', lambda a, b: a >= b), ('max-', lambda a, b: a <= b),
+                            ('', lambda a, b: abs(a - b) < 1e-6)):
+        if name.startswith(prefix) and name[len(prefix):] in ('width', 'height'):
+            size = width if name[len(prefix):] == 'width' else height
+            length = _media_length(value) if value is not None else None
+            if value is None and not prefix:
+                return bool(size)
+            return size is not None and length is not None and compare(size, length)
+    if name == 'orientation' and value is not None and height:
+        idents = [t.lower_value for t in value if t.type == 'ident']
+        return idents == ['landscape' if width > height else 'portrait']
+    if name in ('color', 'min-color') or (name == 'max-color' and value is not None):
+        return True  # a colour device
+    return False  # unknown features (hover, prefers-*, resolution...) do not match
+
+
+def _evaluate_media_query(query_list, device_media_type, original):
+    if _VIEWPORT is None:
+        return original(query_list, device_media_type)
+    import tinycss2
+    for query in query_list:
+        if isinstance(query, str):
+            query = query.strip().lower()
+            if query in ('all', device_media_type):
+                return True
+            if '(' not in query and ' ' not in query:
+                continue
+            # <link media="screen and (min-width: 768px)">
+            parsed = _parse_media_query(
+                tinycss2.parse_component_value_list(query), lambda t: None) or []
+            if any(q in ('all', device_media_type) if isinstance(q, str)
+                   else _media_match(q, device_media_type) for q in parsed):
+                return True
+        elif _media_match(query, device_media_type):
+            return True
+    return False
+
+
+def _media_match(query, device_media_type):
+    _, negate, media_type, features = query
+    result = (media_type in ('all', device_media_type) and
+              all(_media_feature(name, value) for name, value in features))
+    return result != negate
+
+
+def _install_media_queries():
+    from weasyprint.css import media_queries
+    parse, evaluate = media_queries.parse_media_query, media_queries.evaluate_media_query
+    media_queries.parse_media_query = lambda tokens: _parse_media_query(tokens, parse)
+    media_queries.evaluate_media_query = (
+        lambda query_list, device: _evaluate_media_query(query_list, device, evaluate))
+
+
+# wkhtmltopdf's --zoom enlarges the content, not the paper. WeasyPrint's
+# write_pdf(zoom=) scales the whole page, so the page size and margins are
+# laid out divided by the zoom and come back to their size in the PDF.
+_PAGE_ZOOM = 1
+
+
+class page_zoom:
+    """Lay pages out for write_pdf(zoom=zoom) keeping the paper size."""
+
+    def __init__(self, zoom):
+        self.zoom = zoom
+
+    def __enter__(self):
+        global _PAGE_ZOOM
+        self._old, _PAGE_ZOOM = _PAGE_ZOOM, self.zoom
+        return self
+
+    def __exit__(self, *exc):
+        global _PAGE_ZOOM
+        _PAGE_ZOOM = self._old
+
+
+def _page_zoom():
+    return _PAGE_ZOOM
+
+
+def _install_page_zoom():
+    from weasyprint.layout import page as page_module
+    ns, done = _patch_module(page_module, [(
+        'page-zoom',
+        '''    device_size = page.style['size']
+
+    resolve_percentages(page, device_size)
+''',
+        '''    device_size = page.style['size']
+    zoom = _fuwafuwapdf_page_zoom()
+    if zoom != 1:
+        device_size = tuple(size / zoom for size in device_size)
+    resolve_percentages(page, device_size)
+    if zoom != 1:
+        for side in ('top', 'right', 'bottom', 'left'):
+            value = getattr(page, f'margin_{side}')
+            if value != 'auto':
+                setattr(page, f'margin_{side}', value / zoom)
+''')], {'_fuwafuwapdf_page_zoom': _page_zoom})
+    if not done:
+        raise RuntimeError('unexpected WeasyPrint version')
+    page_module.make_page = ns['make_page']

@@ -66,6 +66,8 @@ fuwafuwapdf-image --height 600 --crop-w 500 in.html out.png
 wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--crop-x/y/w/h` `--zoom` `--transparent` `--user-style-sheet`）です。画面用の CSS（`screen`）で組み、`@page` の指定や改ページは無視して 1 枚の長い画像にします。WeasyPrint で 1 ページの PDF に組んでから、PDFium で画像にしています。
 
 - `--width` と `--height` は、wkhtmltoimage と同じく**出来上がる画像の大きさ**です。`--zoom` は中身だけを拡大します。`--width 900 --zoom 3` なら、幅 300px として組んで、幅 900px の画像になります。
+- `@media (min-width: 768px)` のような幅の条件は、wkhtmltoimage と同じく画像の幅で判定します。Bootstrap の `col-sm-*` や `hidden-xs` もそのまま効きます。`--zoom` があるときは、ブラウザと同じくその倍率で割った幅で判定します（この点は wkhtmltoimage で確かめられていません）。
+- `--user-style-sheet` の CSS は、wkhtmltoimage と同じく文書の CSS より弱い扱いです。文書の指定を上書きしたいときは `!important` を付けてください。
 - 透明な部分を黒 `(0,0,0,0)` で持つ PNG を縮小して貼ると、PDF のしくみ上、縁に灰色の線が出ます。fuwafuwapdf は読み込むときに透明な画素の色を隣の色で埋めて、線が出ないようにしています（見た目の透明さは変わりません）。
 - 時間は wkhtmltoimage の 2〜5 倍かかります（ベンチマークの請求書で 0.47 秒と 0.09 秒）。メモリは画像によって前後し、ベンチマークの請求書では少なめ（64MB と 79MB）、ある実案件の大きな画像（2541×1785）では多め（170〜200MB と約 150MB）でした。ヘッドレス Chromium よりはどちらも少なく済みます。
 
@@ -119,7 +121,7 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 - 日本語だけなら、**日本語専用の小さいフォント**（IPAex ゴシックなど）を使ってください。
 - `FUWAFUWAPDF_FONT`（または `--fuwafuwapdf-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。文書の CSS が `body` などにフォントを指定しているときは、そちらが優先されます。
 - 文書のフォント指定を上書きしたいときは、`--user-style-sheet` で CSS を足してください（PDF・画像の両方で使えます）。例：`body { font-family: "DejaVu Sans", "IPAexGothic", sans-serif !important }`
-- フォントは wkhtmltopdf と同じ選び方をします。`<html lang="ja">` の文書でも、数字や英字は欧文フォント（Debian なら DejaVu Sans）、漢字やかなは和文フォントで描きます。行の高さも wkhtmltopdf と揃います（`line-height` を指定した行は、漢字に別のフォントが使われても、最初のフォントの寸法だけで高さを決めます。WebKit と同じで、長い表でも行の位置がずれません）。WeasyPrint 本来の選び方（`lang` に合わせて和文フォントで英数字も描く）に戻すときは、環境変数 `FUWAFUWAPDF_LANG_FONTS=1` を付けてください。
+- フォントは wkhtmltopdf と同じ選び方をします。`<html lang="ja">` の文書でも、数字や英字は欧文フォント（Debian なら DejaVu Sans）、漢字やかなは和文フォントで描きます。行の高さも wkhtmltopdf と揃います（`line-height` を指定した行は、漢字に別のフォントが使われても、最初のフォントの寸法だけで高さを決めます。WebKit と同じで、長い表でも行の位置がずれません。`line-height` を指定していない行と、上付き文字や大きさの違う文字が混ざった行は、この対象外です）。WeasyPrint 本来の選び方（`lang` に合わせて和文フォントで英数字も描く）に戻すときは、環境変数 `FUWAFUWAPDF_LANG_FONTS=1` を付けてください（行の高さの補正はそのまま残ります）。
 - **ページのフッター（`@page` の余白ボックス）は `body` のフォントを継承しません。** 何も指定しないと明朝体になり、別の大きなフォントを読み込んでメモリが増えます。fuwafuwapdf は `@page` に既定のフォントを付けていますが、自分で `@page { @bottom-center { ... } }` を書くときは `font-family` も書いてください。
 
 ## wkhtmltopdf との違い・制約
@@ -168,6 +170,10 @@ docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench sh /app/bench/layout/run.sh
 ### 見た目の違い
 
 - wkhtmltopdf は既定で画面の CSS（`screen`）を使い、「smart shrinking」で縮小します。fuwafuwapdf は印刷用の CSS（`print`）で、縮小はしません。**px で組んだレイアウトは大きさが同じにはなりません。** `mm` / `pt` で指定するのがおすすめです。
+- PDF では `@media (min-width: …)` のような幅の条件は効きません。Debian 版の wkhtmltopdf 0.12.6 でも効かなかったので、それに合わせています。
+- `--zoom` は中身だけを拡大し、用紙の大きさと余白、ヘッダー・フッターの大きさは変えません（v0.1.3 までは用紙ごと拡大していました）。
+- `--header-line` / `--footer-line` の線は、文字がある位置にかかわらず、左右の余白の内側いっぱいに引きます。
+- `<html lang="zh-CN">` などの中国語・韓国語の文書でも、フォントは `lang` を見ずに選ぶので、漢字がその言語に合った字形にならないことがあります。言語ごとに字形を変えたいときは `:lang(zh-CN) { font-family: "Noto Sans CJK SC" }` のように指定するか、`FUWAFUWAPDF_LANG_FONTS=1` を付けてください。
 - グラデーション（CSS の `linear-gradient` や、グラフの面の塗り）は、PDF の中では WeasyPrint の書き方で入ります。Chrome（pdfium）と macOS のプレビューでは表示されることを確かめていますが、**poppler を使うビューア（Linux の Evince・Okular、`pdftoppm` で作るサムネイル）では表示されないことがあります。**
 - 既定の用紙と余白は wkhtmltopdf に合わせて A4・10mm です。文書の `@page` があればそちらが優先され、コマンドラインのオプションはさらにそれより優先されます（wkhtmltopdf と同じ）。
 
@@ -211,7 +217,7 @@ docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench python3 bench/run.py
 | `FUWAFUWAPDF_CHART_FONT` | グラフだけのフォント。`--fuwafuwapdf-chart-font` と同じ |
 | `FUWAFUWAPDF_NODE` | Node.js のパス（既定は `node`） |
 | `FUWAFUWAPDF_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |
-| `FUWAFUWAPDF_NO_PATCHES` | `1` で Grid・Flexbox の補正を使わない |
+| `FUWAFUWAPDF_NO_PATCHES` | `1` で WeasyPrint への補正（Grid・Flexbox、フォントの選び方、行の高さ、幅のメディアクエリ、`--zoom`、疑似太字）をすべて使わない |
 
 ## ライセンス
 

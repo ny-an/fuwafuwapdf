@@ -384,3 +384,156 @@ def test_fallback_font_does_not_grow_fixed_line_height():
                       f'<style>p{{margin:0}}</style>{rows}</body></html>').render()
     body = doc.pages[0]._page_box.children[0].children[0]
     assert [round(p.height, 3) for p in body.children] == [24] * 10
+
+
+# --- second review: cases from real wkhtmltopdf templates -------------------
+
+def _image_pixel(tmp_path, html_text, args, xy=(2, 2), css=None):
+    from PIL import Image
+    from fuwafuwapdf import image
+    html, out = tmp_path / 'in.html', tmp_path / 'out.png'
+    html.write_text(html_text)
+    extra = []
+    if css is not None:
+        (tmp_path / 'u.css').write_text(css)
+        extra = ['--user-style-sheet', str(tmp_path / 'u.css')]
+    assert image.main([*extra, *args, str(html), str(out)]) == 0
+    with Image.open(out) as result:
+        return result.convert('RGB').getpixel(xy)
+
+
+MQ_PAGE = ('<style>body{margin:0;background:#00f}'
+           '@media (min-width: 768px) { body { background: #f00 } }'
+           '@media screen and (max-width: 767.98px) { body { background: #0f0 } }'
+           '</style>x')
+
+
+@pytest.mark.parametrize('args, color', [
+    (['--width', '1024', '--height', '20'], (255, 0, 0)),
+    (['--width', '500', '--height', '20'], (0, 255, 0)),
+    # --zoom narrows the CSS viewport: 1024 / 2 = 512 px
+    (['--width', '1024', '--height', '20', '--zoom', '2'], (0, 255, 0)),
+])
+def test_image_width_media_queries(tmp_path, args, color):
+    # Bootstrap's grid: wkhtmltoimage applies min-width rules by window width.
+    assert _image_pixel(tmp_path, MQ_PAGE, args) == color
+
+
+def test_image_link_media_attribute(tmp_path):
+    (tmp_path / 'wide.css').write_text('body { background: #f00 }')
+    page = ('<link rel="stylesheet" media="screen and (min-width: 768px)" href="wide.css">'
+            '<body style="margin:0">x</body>')
+    assert _image_pixel(tmp_path, page, ['--enable-local-file-access', '--width', '1024',
+                                         '--height', '20']) == (255, 0, 0)
+
+
+def test_image_user_style_sheet_is_screen_media(tmp_path):
+    css = '@media screen { body { background: #f00 !important } }'
+    assert _image_pixel(tmp_path, '<body>x</body>', ['--width', '40', '--height', '40'],
+                        css=css) == (255, 0, 0)
+
+
+def test_image_user_style_sheet_loses_to_document_css(tmp_path):
+    # wkhtmltoimage loads it as a user stylesheet: the document's rules win.
+    page = '<style>body{background:#00f}</style><body>x</body>'
+    assert _image_pixel(tmp_path, page, ['--width', '40', '--height', '40'],
+                        css='body { background: #f00 }') == (0, 0, 255)
+
+
+def test_pdf_ignores_width_media_queries(tmp_path):
+    # wkhtmltopdf matched no width condition in our tests: keep PDFs as they were.
+    from fuwafuwapdf.patches import apply
+    apply()
+    from weasyprint import HTML
+    doc = HTML(string='<style>@media (min-width: 1px) { p { display: none } }</style>'
+                      '<p>x</p>').render()
+    body = doc.pages[0]._page_box.children[0].children[0]
+    assert len(body.children) == 1
+
+
+def test_image_bottom_border_of_float_is_kept(tmp_path):
+    from PIL import Image
+    from fuwafuwapdf import image
+    html, out = tmp_path / 'in.html', tmp_path / 'out.png'
+    html.write_text('<body style="margin:0;background:#fff"><div>'
+                    '<div style="float:left;width:50px;height:20px;padding:10px;'
+                    'border:5px solid #f00"></div></div></body>')
+    assert image.main(['--width', '100', str(html), str(out)]) == 0
+    with Image.open(out) as result:
+        assert result.height == 50
+        assert result.convert('RGB').getpixel((30, 48)) == (255, 0, 0)
+
+
+def test_pdf_zoom_keeps_paper_size(tmp_path):
+    import pypdfium2
+    html, out = tmp_path / 'in.html', tmp_path / 'out.pdf'
+    html.write_text('<style>@page{size:A4;margin:10mm}body{margin:0}</style>'
+                    '<div style="width:50mm;height:10mm;background:#000"></div>')
+    assert cli.main(['-q', '--zoom', '2', str(html), str(out)]) == 0
+    page = pypdfium2.PdfDocument(str(out))[0]
+    assert [round(v) for v in page.get_size()] == [595, 842]
+    box = [o for o in page.get_objects() if o.type == 2][0].get_bounds()
+    assert round(box[0]) == 28  # the margin is not zoomed
+    assert round(box[2] - box[0]) == round(50 / 25.4 * 72 * 2)  # the content is
+
+
+def test_footer_line_spans_the_page():
+    css = cli.build_page_css({'footer-center': '[page]', 'footer-line': True}, '', print)
+    assert 'border-bottom: 0.5pt solid black' in css
+    assert '@bottom-left' not in css
+
+
+def test_body_font_skips_commented_rules():
+    source = '/* body { font-family: serif } */ body { font-family: "IPAexGothic" }'
+    assert cli.body_font(source) == '"IPAexGothic"'
+
+
+def test_line_height_patch_does_not_depend_on_lang_fonts():
+    code = '''
+from fuwafuwapdf.patches import apply
+print('|'.join(apply()))
+'''
+    r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True,
+                       timeout=60, env={**os.environ, 'FUWAFUWAPDF_LANG_FONTS': '1'})
+    assert r.returncode == 0, r.stderr
+    applied = r.stdout.strip().split('|')
+    assert 'primary-font line height' in applied and 'lang-fonts' not in applied
+
+
+def test_long_mixed_table_does_not_drift():
+    # 100 rows of Latin + kanji at 16px/1.5: row 100 starts at 99 * 24 px.
+    from fuwafuwapdf.patches import apply
+    apply()
+    from weasyprint import HTML
+    rows = ''.join(f'<tr><td>鑑定品 A-{1000 + i}</td><td>0.52ct</td><td>12,345円</td></tr>'
+                   for i in range(100))
+    doc = HTML(string='<style>@page{size:400px 3000px;margin:0}body{margin:0;'
+                      'font:16px/1.5 sans-serif}table{border-collapse:collapse;'
+                      f'border-spacing:0}}td{{padding:0}}</style><table>{rows}</table>'
+               ).render()
+    assert len(doc.pages) == 1
+    found = []
+
+    def walk(box):
+        if type(box).__name__ == 'TableRowBox':
+            found.append(box.position_y)
+        for child in getattr(box, 'children', ()):
+            walk(child)
+    walk(doc.pages[0]._page_box)
+    assert len(found) == 100
+    assert round(found[-1] - found[0], 3) == 99 * 24
+
+
+def test_pdf_zoom_keeps_footer_size(tmp_path):
+    import pypdfium2
+    html = tmp_path / 'in.html'
+    html.write_text('<p>x</p>')
+    bounds = []
+    for zoom in ('1', '2'):
+        out = tmp_path / f'z{zoom}.pdf'
+        assert cli.main(['-q', '--zoom', zoom, '--footer-center', '[page] / [topage]',
+                         '--footer-line', str(html), str(out)]) == 0
+        page = pypdfium2.PdfDocument(str(out))[0]
+        bounds.append(sorted(tuple(round(v, 1) for v in o.get_bounds())
+                             for o in page.get_objects() if o.get_bounds()[3] < 40))
+    assert bounds[0] == bounds[1]

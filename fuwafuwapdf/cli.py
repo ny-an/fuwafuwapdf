@@ -183,8 +183,19 @@ def header_content(text, title):
     return ' '.join(parts) or '""'
 
 
-def build_page_css(opts, title, warn):
-    """@page CSS from the command-line options."""
+def _unzoom(value, zoom):
+    """A CSS length divided by the zoom (page boxes are laid out zoomed)."""
+    m = re.fullmatch(r'(-?[\d.]+)([a-z%]*)', value.strip())
+    return f'{float(m[1]) / zoom:g}{m[2]}' if m and zoom != 1 else value
+
+
+def build_page_css(opts, title, warn, zoom=1):
+    """@page CSS from the command-line options.
+
+    With --zoom the page is laid out divided by the zoom and enlarged when
+    written, so the header and footer are divided here to keep their size,
+    as in wkhtmltopdf.
+    """
     rules = []
     size = None
     orientation = (opts.get('orientation') or '').lower()
@@ -210,22 +221,27 @@ def build_page_css(opts, title, warn):
     for where, vpos in (('header', 'top'), ('footer', 'bottom')):
         font = []
         if opts.get(f'{where}-font-size'):
-            font.append(f"font-size: {length(opts[f'{where}-font-size'], 'pt')}")
+            font.append('font-size: ' +
+                        _unzoom(length(opts[f'{where}-font-size'], 'pt'), zoom))
+        elif zoom != 1:
+            font.append(f'font-size: {12 / zoom:g}pt')
         if opts.get(f'{where}-font-name'):
             font.append(f"font-family: {css_string(opts[f'{where}-font-name'])}")
         line = opts.get(f'{where}-line') and not opts.get(f'no-{where}-line')
-        for hpos in ('left', 'center', 'right'):
-            text = opts.get(f'{where}-{hpos}')
+        texts = [opts.get(f'{where}-{hpos}') for hpos in ('left', 'center', 'right')]
+        if line and any(texts):
+            # wkhtmltopdf's line spans the page width, whichever boxes have
+            # text: draw it on the edge of the page area.
+            rules.append(f'border-{vpos}: {0.5 / zoom:g}pt solid black')
+        for hpos, text in zip(('left', 'center', 'right'), texts):
             if not text:
                 continue
             decl = [f'content: {header_content(text, title)}', *font]
-            if line:
-                edge = 'bottom' if vpos == 'top' else 'top'
-                decl.append(f'border-{edge}: 0.5pt solid black')
             decl.append('vertical-align: ' + ('bottom' if vpos == 'top' else 'top'))
             if opts.get(f'{where}-spacing'):
                 pad = 'bottom' if vpos == 'top' else 'top'
-                decl.append(f"padding-{pad}: {length(opts[f'{where}-spacing'])}")
+                decl.append(f'padding-{pad}: ' +
+                            _unzoom(length(opts[f'{where}-spacing']), zoom))
             boxes.append(f'@{vpos}-{hpos} {{ {imp(decl)} }}')
         if opts.get(f'{where}-html'):
             warn(f'--{where}-html is not supported; use @page margin boxes or '
@@ -369,6 +385,7 @@ def body_font(source):
     Used as the default font of charts and page margin boxes, so they match
     the text and no extra font file has to be loaded.
     """
+    source = re.sub(r'/\*.*?\*/', ' ', source, flags=re.S)  # commented-out rules
     m = re.search(r'(?:^|[\s},>])(?:html|body)\s*\{[^}]*?font-family\s*:\s*([^;}]+)',
                   source, re.I)
     return clean_font(m.group(1)) if m else None
@@ -470,19 +487,17 @@ def _main(argv):
     if quiet:
         logging.getLogger('weasyprint').setLevel(logging.ERROR)
     from weasyprint import CSS, HTML
+    from weasyprint.text.fonts import FontConfiguration
 
-    from .patches import apply as apply_patches
+    from .patches import apply as apply_patches, page_zoom
     apply_patches()
 
     title = opts.get('title') or (docs[0][2] if docs else '')
     fetcher = fetcher_for(opts, multi)
     stylesheets = []
-    page_css = build_page_css(opts, title, warn)
+    page_css = build_page_css(opts, title, warn, zoom)
     if page_css:
         stylesheets.append(CSS(string=page_css, url_fetcher=fetcher))
-    if opts.get('user-style-sheet'):
-        # The caller selects this file. Its @imports follow the document's rules.
-        stylesheets.append(CSS(filename=opts['user-style-sheet'], url_fetcher=fetcher))
     # HTML attributes such as <img width>, <td bgcolor align valign> count, as
     # in a browser: old wkhtmltopdf templates use them a lot.
     render_opts = {'stylesheets': stylesheets, 'presentational_hints': True}
@@ -493,8 +508,19 @@ def _main(argv):
         render_opts['jpeg_quality'] = int(opts['image-quality'])
         render_opts['optimize_images'] = True
 
-    rendered = [HTML(string=s, base_url=b, url_fetcher=fetcher).render(**render_opts)
-                for s, b, _ in docs]
+    rendered = []
+    for s, b, _ in docs:
+        font_config = FontConfiguration()
+        sheets = list(stylesheets)
+        if opts.get('user-style-sheet'):
+            # The caller selects this file. Its @imports follow the document's
+            # rules; its @font-face rules count.
+            sheets.append(CSS(filename=opts['user-style-sheet'], url_fetcher=fetcher,
+                              font_config=font_config))
+        # --zoom enlarges the content on paper of the same size.
+        with page_zoom(zoom):
+            rendered.append(HTML(string=s, base_url=b, url_fetcher=fetcher).render(
+                **{**render_opts, 'stylesheets': sheets}, font_config=font_config))
     document = rendered[0]
     if len(rendered) > 1:
         document = document.copy([p for d in rendered for p in d.pages])
