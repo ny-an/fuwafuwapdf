@@ -3,9 +3,11 @@
     fuwafuwapdf-image [OPTIONS] <input.html|URL|-> <output.png|jpg|bmp|->
 
 Accepts the options KnpLabs/snappy's Image class can pass, so its `binary`
-can point at this command. Like wkhtmltoimage, the page is laid out
-`--width` pixels wide (default 1024) and the image is as tall as the
-content, unless `--height` is given. Screen CSS is used, as in a browser.
+can point at this command. Like wkhtmltoimage, the image is `--width`
+pixels wide (default 1024) and as tall as the content, unless `--height` is
+given. `--zoom` enlarges the content inside that size: with `--width 900
+--zoom 3` the page is laid out 300 CSS px wide and the image is 900 px wide.
+Screen CSS is used, as in a browser.
 
 The HTML is laid out by WeasyPrint as a single PDF page and that page is
 rasterised with PDFium (pypdfium2).
@@ -30,6 +32,7 @@ IMAGE_BOOL = {'transparent', 'disable-smart-width', 'enable-smart-width'}
 IMAGE_SILENT = SILENT | {'disable-smart-width', 'enable-smart-width', 'quality',
                          'width', 'height', 'format', 'crop-h', 'crop-w', 'crop-x',
                          'crop-y', 'transparent', 'zoom', 'fuwafuwapdf-font', 'quiet',
+                         'user-style-sheet',
                          'allow'}
 
 
@@ -105,9 +108,13 @@ def _main(argv):
         print(f'fuwafuwapdf-image: error: unsupported format "{fmt}" '
               f'(use {", ".join(sorted(FORMATS))})', file=sys.stderr)
         return 1
-    width = _int(opts, 'width', 1024, minimum=1)
-    fixed_height = _int(opts, 'height', None, minimum=0) or None
     zoom = zoom_factor(opts)
+    # wkhtmltoimage's --width and --height are output pixels; the page is
+    # laid out at that size divided by the zoom.
+    out_width = _int(opts, 'width', 1024, minimum=1)
+    out_height = _int(opts, 'height', None, minimum=0) or None
+    width = out_width / zoom
+    fixed_height = out_height / zoom if out_height else None
     font = opts.get('fuwafuwapdf-font') or os.environ.get('FUWAFUWAPDF_FONT')
 
     # Phase 1: charts (Node runs and exits before WeasyPrint is imported).
@@ -131,15 +138,20 @@ def _main(argv):
                           'page-break-before: auto !important; '
                           'page-break-after: auto !important }')
 
+    fetcher = fetcher_for(opts, multi)
+    user_css = []
+    if opts.get('user-style-sheet'):
+        # As in wkhtmltoimage: the caller's stylesheet, after the document's.
+        user_css.append(CSS(filename=opts['user-style-sheet'], url_fetcher=fetcher))
     document = HTML(string=html, base_url=base_url, media_type='screen',
-                    url_fetcher=fetcher_for(opts, multi))
+                    url_fetcher=fetcher)
     if fixed_height:
-        rendered = document.render(stylesheets=[page_css(fixed_height)],
+        rendered = document.render(stylesheets=[page_css(fixed_height), *user_css],
                                    presentational_hints=True)
     else:
         # Lay out once on a very tall page, then shrink the page to the
         # content: no second layout pass.
-        rendered = document.render(stylesheets=[page_css(MEASURE_HEIGHT)],
+        rendered = document.render(stylesheets=[page_css(MEASURE_HEIGHT), *user_css],
                                    presentational_hints=True)
         if len(rendered.pages) > 1:
             raise UsageError(f'the content is taller than {MEASURE_HEIGHT}px; '
@@ -156,6 +168,13 @@ def _main(argv):
     fill = (0, 0, 0, 0) if opts.get('transparent') and fmt == 'png' else (255, 255, 255, 255)
     crop = _render_crop(page, scale, opts)
     image = page.render(scale=scale, fill_color=fill, crop=crop).to_pil()
+    # A fractional zoom can round the page up by a pixel: keep the image
+    # inside the requested size (and the crop inside that).
+    x, y = _int(opts, 'crop-x', 0), _int(opts, 'crop-y', 0)
+    limit_w = out_width - x
+    limit_h = (out_height - y) if out_height else image.height
+    image = image.crop((0, 0, max(1, min(image.width, limit_w)),
+                        max(1, min(image.height, limit_h))))
     if FORMATS[fmt] in ('JPEG', 'BMP') and image.mode != 'RGB':
         image = image.convert('RGB')
     save = {'quality': _int(opts, 'quality', 94)} if FORMATS[fmt] == 'JPEG' else {}

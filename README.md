@@ -63,7 +63,11 @@ fuwafuwapdf-image --width 800 --format jpg --quality 80 in.html out.jpg
 fuwafuwapdf-image --height 600 --crop-w 500 in.html out.png
 ```
 
-wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--crop-x/y/w/h` `--zoom` `--transparent`）です。画面用の CSS（`screen`）で組み、`@page` の指定や改ページは無視して 1 枚の長い画像にします。WeasyPrint で 1 ページの PDF に組んでから、PDFium で画像にしています。
+wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--crop-x/y/w/h` `--zoom` `--transparent` `--user-style-sheet`）です。画面用の CSS（`screen`）で組み、`@page` の指定や改ページは無視して 1 枚の長い画像にします。WeasyPrint で 1 ページの PDF に組んでから、PDFium で画像にしています。
+
+- `--width` と `--height` は、wkhtmltoimage と同じく**出来上がる画像の大きさ**です。`--zoom` は中身だけを拡大します。`--width 900 --zoom 3` なら、幅 300px として組んで、幅 900px の画像になります。
+- 透明な部分を黒 `(0,0,0,0)` で持つ PNG を縮小して貼ると、PDF のしくみ上、縁に灰色の線が出ます。fuwafuwapdf は読み込むときに透明な画素の色を隣の色で埋めて、線が出ないようにしています（見た目の透明さは変わりません）。
+- メモリと時間は wkhtmltoimage より多めです。ある実案件の画像（2541×1785）で、wkhtmltoimage の約 150MB に対して 170〜200MB、時間は約 2 倍でした。ヘッドレス Chromium よりは少なく済みます。
 
 ### Laravel（barryvdh/laravel-snappy）から使う
 
@@ -113,7 +117,9 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 | Noto Sans CJK（`fonts-noto-cjk` の .ttc） | 1 ウェイト約 19 MB | 約 135 MB |
 
 - 日本語だけなら、**日本語専用の小さいフォント**（IPAex ゴシックなど）を使ってください。
-- `FUWAFUWAPDF_FONT`（または `--fuwafuwapdf-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。
+- `FUWAFUWAPDF_FONT`（または `--fuwafuwapdf-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。文書の CSS が `body` などにフォントを指定しているときは、そちらが優先されます。
+- 文書のフォント指定を上書きしたいときは、`--user-style-sheet` で CSS を足してください（PDF・画像の両方で使えます）。例：`body { font-family: "DejaVu Sans", "IPAexGothic", sans-serif !important }`
+- `<html lang="ja">` の文書では、フォントを総称名（`sans-serif` など）で指定していると、数字や英字まで和文フォントで描かれます。ブラウザは欧文フォントを使うので、英数字の形が少し違って見えます。ブラウザに寄せたいときは、上の例のように欧文フォントを先に書いてください。行の高さが変わることがあるので、見た目を確かめてから使ってください。
 - **ページのフッター（`@page` の余白ボックス）は `body` のフォントを継承しません。** 何も指定しないと明朝体になり、別の大きなフォントを読み込んでメモリが増えます。fuwafuwapdf は `@page` に既定のフォントを付けていますが、自分で `@page { @bottom-center { ... } }` を書くときは `font-family` も書いてください。
 
 ## wkhtmltopdf との違い・制約

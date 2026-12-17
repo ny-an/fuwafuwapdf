@@ -311,3 +311,46 @@ def test_outside_crop_rejected_before_render(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(pypdfium2.PdfPage, 'render', lambda *a, **kw: pytest.fail('rendered'))
     assert image.main(['--width', '100', '--crop-x', '100', str(html), '-']) == 1
     assert 'outside the image' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('zoom', ['1', '3', '2.5'])
+def test_image_width_height_are_output_pixels(tmp_path, zoom):
+    # wkhtmltoimage: --width/--height are the image size; --zoom scales content.
+    from PIL import Image
+    from fuwafuwapdf import image
+    html = tmp_path / 'in.html'
+    html.write_text('<p>x</p>')
+    out = tmp_path / 'out.png'
+    assert image.main(['--width', '847', '--height', '595', '--zoom', zoom,
+                       str(html), str(out)]) == 0
+    with Image.open(out) as result:
+        assert result.size == (847, 595)
+
+
+def test_image_user_style_sheet(tmp_path):
+    from PIL import Image
+    from fuwafuwapdf import image
+    html, css, out = tmp_path / 'in.html', tmp_path / 'u.css', tmp_path / 'out.png'
+    html.write_text('<body style="background:#fff">x</body>')
+    css.write_text('body { background: #f00 !important }')
+    assert image.main(['--user-style-sheet', str(css), '--width', '40', '--height', '40',
+                       str(html), str(out)]) == 0
+    with Image.open(out) as result:
+        assert result.convert('RGB').getpixel((2, 2)) == (255, 0, 0)
+
+
+def test_transparent_black_pixels_do_not_darken_scaled_edges(tmp_path):
+    # PNGs often store transparent pixels as (0,0,0,0); scaled down, that
+    # black must not show as a grey line around the opaque part.
+    from PIL import Image, ImageDraw
+    from fuwafuwapdf import image
+    gem = Image.new('RGBA', (400, 400), (0, 0, 0, 0))
+    ImageDraw.Draw(gem).ellipse((40, 40, 360, 360), fill=(240, 245, 255, 255))
+    gem.save(tmp_path / 'gem.png')
+    html, out = tmp_path / 'in.html', tmp_path / 'out.png'
+    html.write_text('<body style="margin:0;background:#fff">'
+                    '<img src="gem.png" style="width:100px;height:100px;margin:10px">')
+    assert image.main(['--enable-local-file-access', '--width', '120', '--height', '120',
+                       str(html), str(out)]) == 0
+    with Image.open(out) as result:
+        assert result.convert('L').getextrema()[0] >= 235
