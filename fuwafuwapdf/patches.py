@@ -322,6 +322,11 @@ def apply():
     except Exception as e:  # noqa: BLE001
         LOGGER.warning('Media query patch not applied: %s', e)
     try:
+        _install_text_runs()
+        APPLIED.append('letter-spacing runs')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Letter spacing patch not applied: %s', e)
+    try:
         _install_fake_bold()
         APPLIED.append('fake-bold')
     except Exception as e:  # noqa: BLE001
@@ -658,3 +663,31 @@ def _install_page_zoom():
     if not done:
         raise RuntimeError('unexpected WeasyPrint version')
     page_module.make_page = ns['make_page']
+
+
+# Letter spacing between scripts. With letter-spacing, Pango starts each
+# font run (Latin after kanji, say) with an empty glyph that carries half of
+# the spacing. WeasyPrint writes it as an empty string `<>` followed by the
+# move in the TJ array, and PDFium (the image command's rasteriser, and
+# Chrome) skips that move when a run follows another font: "12時30分" came
+# out narrower than in wkhtmltopdf. The move is also in the wrong unit
+# (Pango units, not thousandths of an em). Write the move alone, converted.
+def _install_text_runs():
+    from weasyprint.draw import text
+    from weasyprint.pdf.stream import Stream
+    ns, done = _patch_module(text, [(
+        'empty-glyph',
+        "                string += f'>{-width / font_size}<'",
+        "                string += f'>{-width * 1000 * FROM_UNITS / font_size}<'")])
+    if not done:
+        raise RuntimeError('unexpected WeasyPrint version')
+    text.draw_first_line = ns['draw_first_line']
+    show_text = Stream.show_text
+
+    def patched_show_text(self, string):
+        # `<>` is an empty string of glyphs: keep only the moves around it.
+        string = string.replace('<>', ' ')
+        if string.strip():
+            show_text(self, string)
+
+    Stream.show_text = patched_show_text

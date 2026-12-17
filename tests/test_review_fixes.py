@@ -553,3 +553,22 @@ def test_pdf_viewport_size_enables_width_media_queries(tmp_path):
         image = pypdfium2.PdfDocument(str(out))[0].render(scale=0.2).to_pil()
         colors.append(image.convert('RGB').getpixel((50, 50)))
     assert colors == [(0, 0, 255), (255, 0, 0)]
+
+
+def test_letter_spacing_survives_font_changes(tmp_path):
+    # "12時30分" mixes a Latin and a Japanese font. PDFium skipped the
+    # spacing at the start of each font run, so the text came out narrower
+    # than in wkhtmltoimage.
+    from PIL import Image
+    from fuwafuwapdf import image
+    ends = []
+    for spacing in (0, 10):
+        html, out = tmp_path / f'{spacing}.html', tmp_path / f'{spacing}.png'
+        html.write_text('<body style="margin:0;background:#fff">'
+                        '<p style="margin:0;font:28px sans-serif;white-space:nowrap;'
+                        f'letter-spacing:{spacing}px">12時30分</p></body>')
+        assert image.main(['--width', '300', '--height', '40', str(html), str(out)]) == 0
+        with Image.open(out) as result:
+            ends.append(result.convert('L').point(lambda v: 255 if v < 128 else 0)
+                        .getbbox()[2])
+    assert abs(ends[1] - ends[0] - 50) <= 1  # 5 gaps of 10px
