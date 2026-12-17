@@ -1,8 +1,8 @@
-"""Render every layout case with pdflite and Chromium and compare pixels.
+"""Render every layout case with fuwafuwapdf and Chromium and compare pixels.
 
     python bench/layout/compare.py CASEDIR OUTDIR
 
-Writes OUTDIR/<case>-{pdflite,chromium,diff}.png and prints a score per case:
+Writes OUTDIR/<case>-{fuwafuwapdf,chromium,diff}.png and prints a score per case:
 the share of pixels that differ. 0 = identical layout.
 """
 import json
@@ -21,7 +21,7 @@ for html in sorted(cases.glob('*.html')):
     if only and name not in only:
         continue
     imgs = {}
-    for tool, cmd in (('pdflite', ['pdflite', '-q', '--enable-local-file-access', str(html)]),
+    for tool, cmd in (('fuwafuwapdf', ['fuwafuwapdf', '-q', '--enable-local-file-access', str(html)]),
                       ('chromium', ['node', '/app/bench/chromium_pdf.mjs', str(html.resolve())])):
         pdf = out / f'{name}-{tool}.pdf'
         subprocess.run(cmd + [str(pdf)], check=True, capture_output=True)
@@ -38,7 +38,7 @@ for html in sorted(cases.glob('*.html')):
             y += p.size[1]
         sheet.save(out / f'{name}-{tool}.png')
         imgs[tool] = sheet
-    a, b = imgs['pdflite'], imgs['chromium']
+    a, b = imgs['fuwafuwapdf'], imgs['chromium']
     if a.size != b.size:  # different page count: compare on the larger canvas
         size = (max(a.size[0], b.size[0]), max(a.size[1], b.size[1]))
         a2, b2 = Image.new('RGB', size, 'white'), Image.new('RGB', size, 'white')

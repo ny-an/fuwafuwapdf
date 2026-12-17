@@ -1,8 +1,8 @@
 # Run the layout comparison without and with the patches; writes bench/layout-scores.json.
 # Usage (from the repo root): sh bench/layout/before_after.sh
 set -e
-IMG=pdflite-bench
-docker run --rm --env PDFLITE_NO_PATCHES=1 --volume "$PWD/out:/out" "$IMG" sh /app/bench/layout/run.sh > /dev/null
+IMG=fuwafuwapdf-bench
+docker run --rm --env FUWAFUWAPDF_NO_PATCHES=1 --volume "$PWD/out:/out" "$IMG" sh /app/bench/layout/run.sh > /dev/null
 cp out/lcmp/scores.json out/scores-before.json
 docker run --rm --volume "$PWD/out:/out" "$IMG" sh /app/bench/layout/run.sh > /dev/null
 cp out/lcmp/scores.json out/scores-after.json

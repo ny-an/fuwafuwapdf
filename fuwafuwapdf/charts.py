@@ -25,7 +25,7 @@ CHART_RE = re.compile(
 ATTR_RE = re.compile(r'([\w-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))')
 
 RENDER_JS = Path(__file__).parent / 'js' / 'render.mjs'
-DEFAULT_FONT = os.environ.get('PDFLITE_CHART_FONT', 'sans-serif')
+DEFAULT_FONT = os.environ.get('FUWAFUWAPDF_CHART_FONT', 'sans-serif')
 MAX_SIZE = 20000          # px, per chart side
 MAX_REQUEST = 32 * 2**20  # bytes of chart JSON per document
 # Environment passed to Node: enough to run it, nothing else.
@@ -89,9 +89,9 @@ def render_charts(source, font_family=None, node=None):
     if len(request) > MAX_REQUEST:
         raise ChartError(f'chart data is larger than {MAX_REQUEST // 2**20} MB')
     env = {k: v for k, v in os.environ.items() if k in NODE_ENV}
-    if os.environ.get('PDFLITE_NODE_PATH'):
-        env['NODE_PATH'] = os.environ['PDFLITE_NODE_PATH']
-    node = node or os.environ.get('PDFLITE_NODE', 'node')
+    if os.environ.get('FUWAFUWAPDF_NODE_PATH'):
+        env['NODE_PATH'] = os.environ['FUWAFUWAPDF_NODE_PATH']
+    node = node or os.environ.get('FUWAFUWAPDF_NODE', 'node')
     # --lite-mode / small semi-space: chart rendering is tiny and short-lived,
     # so trade JIT speed for ~10-20 MB less peak memory.
     cmd = [node, '--lite-mode', '--max-semi-space-size=1', str(RENDER_JS)]
@@ -99,7 +99,7 @@ def render_charts(source, font_family=None, node=None):
         proc = subprocess.run(cmd, input=request.encode(), capture_output=True,
                               env=env, timeout=120)
     except FileNotFoundError as e:
-        raise ChartError(f'Node.js not found ({node}); set PDFLITE_NODE') from e
+        raise ChartError(f'Node.js not found ({node}); set FUWAFUWAPDF_NODE') from e
     except subprocess.TimeoutExpired as e:
         raise ChartError('chart rendering took more than 120 s') from e
     if proc.returncode != 0:
@@ -115,7 +115,7 @@ def render_charts(source, font_family=None, node=None):
     for m, c, svg in zip(matches, charts, svgs):
         parts.append(source[pos:m.start()])
         id_attr = f' id="{html.escape(c["id"])}"' if c['id'] else ''
-        cls = html.escape(('pdflite-chart ' + c['cls']).strip())
+        cls = html.escape(('fuwafuwapdf-chart ' + c['cls']).strip())
         # The SVG's own width/height keep its size; the wrapper takes classes/id.
         parts.append(f'<div class="{cls}"{id_attr}>{svg}</div>')
         pos = m.end()

@@ -1,10 +1,10 @@
-# pdflite
+# fuwafuwapdf
 
 **Laravel の snappy から wkhtmltopdf の代わりに呼び出せる、HTML を PDF と画像に変換するコマンド**（試作版）
 
 1. **snappy の `binary` を差し替えて使う**：引数は wkhtmltopdf と同じ形です。`PDF::loadView()` や `setOption('footer-center', '[page] / [topage]')` はそのまま通ります。対応していないオプション（`--header-html` など）は警告を出して無視します（[オプションの対応](#オプションの対応)）。
 2. **Grid・Flexbox・`:has()` が使える**：wkhtmltopdf で効かない CSS Grid、Flexbox の `gap`、`:has()`、表の見出しの繰り返し、CSS のページ番号（`counter(pages)`）が使えます。Grid・Flexbox は、WeasyPrint が崩れるところを補正し、47 例中 44 例で Chromium と画像の差が 3% 未満です（[Grid・Flexbox の補正](#gridflexbox-の補正)）。
-3. **PNG・JPG・BMP にも変換できる**：`pdflite-image` は wkhtmltoimage と同じ引数で PNG・JPG・BMP を作ります。snappy の `SnappyImage` も `binary` の差し替えで使えます（[画像にする](#画像にするwkhtmltoimage-の代わり)）。
+3. **PNG・JPG・BMP にも変換できる**：`fuwafuwapdf-image` は wkhtmltoimage と同じ引数で PNG・JPG・BMP を作ります。snappy の `SnappyImage` も `binary` の差し替えで使えます（[画像にする](#画像にするwkhtmltoimage-の代わり)）。
 
 しくみは、グラフを **サーバー側で SVG にしてから** 埋め込み（[ECharts](https://echarts.apache.org/) の SSR）、PDF 化はブラウザを使わない **[WeasyPrint](https://weasyprint.org/)** に任せる、というものです。文書の JavaScript は実行しません。ヘッドレス Chromium（Browsershot・Gotenberg など）より少ないメモリで動きます。
 
@@ -36,31 +36,31 @@ HTML ─┬─ <script type="application/x-echarts"> を探す
 # Debian / Ubuntu
 sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
 
-git clone https://github.com/<owner>/pdflite.git
-cd pdflite
+git clone https://github.com/<owner>/fuwafuwapdf.git
+cd fuwafuwapdf
 python3 -m venv .venv && .venv/bin/pip install .
 # グラフを使う場合（ECharts を入れる）
-(cd "$(.venv/bin/python -I -c 'import pdflite, os; print(os.path.dirname(pdflite.__file__))')/js" && npm ci --omit=dev)
+(cd "$(.venv/bin/python -I -c 'import fuwafuwapdf, os; print(os.path.dirname(fuwafuwapdf.__file__))')/js" && npm ci --omit=dev)
 
-.venv/bin/pdflite --version
+.venv/bin/fuwafuwapdf --version
 ```
 
 ## 使い方
 
 ```bash
-pdflite [wkhtmltopdf と同じオプション] input.html output.pdf
-pdflite --page-size A4 --orientation Landscape --margin-top 15 in.html out.pdf
-pdflite --footer-center "[page] / [topage]" --footer-font-size 8 in.html out.pdf
-cat in.html | pdflite - - > out.pdf      # 標準入力・標準出力
+fuwafuwapdf [wkhtmltopdf と同じオプション] input.html output.pdf
+fuwafuwapdf --page-size A4 --orientation Landscape --margin-top 15 in.html out.pdf
+fuwafuwapdf --footer-center "[page] / [topage]" --footer-font-size 8 in.html out.pdf
+cat in.html | fuwafuwapdf - - > out.pdf      # 標準入力・標準出力
 ```
 
 ### 画像にする（wkhtmltoimage の代わり）
 
 ```bash
 pip install ".[image]"          # 画像用に pypdfium2 を入れる
-pdflite-image in.html out.png                       # 幅 1024px、高さは中身に合わせる
-pdflite-image --width 800 --format jpg --quality 80 in.html out.jpg
-pdflite-image --height 600 --crop-w 500 in.html out.png
+fuwafuwapdf-image in.html out.png                       # 幅 1024px、高さは中身に合わせる
+fuwafuwapdf-image --width 800 --format jpg --quality 80 in.html out.jpg
+fuwafuwapdf-image --height 600 --crop-w 500 in.html out.png
 ```
 
 wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--crop-x/y/w/h` `--zoom` `--transparent`）です。画面用の CSS（`screen`）で組み、`@page` の指定や改ページは無視して 1 枚の長い画像にします。WeasyPrint で 1 ページの PDF に組んでから、PDFium で画像にしています。
@@ -72,14 +72,14 @@ wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--c
 ```php
 'pdf' => [
     'enabled' => true,
-    'binary'  => '/path/to/pdflite/.venv/bin/pdflite',
+    'binary'  => '/path/to/fuwafuwapdf/.venv/bin/fuwafuwapdf',
     'timeout' => false,
     'options' => [],
-    'env'     => ['PDFLITE_FONT' => '"IPAexGothic", sans-serif'],
+    'env'     => ['FUWAFUWAPDF_FONT' => '"IPAexGothic", sans-serif'],
 ],
 ```
 
-`PDF::loadView('invoice', $data)->setPaper('a4')->setOption('margin-top', 10)->download()` などは、そのまま動きます。画像（`SnappyImage`）は `'image'` の `binary` に `pdflite-image` を指定します。
+`PDF::loadView('invoice', $data)->setPaper('a4')->setOption('margin-top', 10)->download()` などは、そのまま動きます。画像（`SnappyImage`）は `'image'` の `binary` に `fuwafuwapdf-image` を指定します。
 
 ### グラフの書き方
 
@@ -99,7 +99,7 @@ ECharts の option を **JSON で** 書きます。幅と高さは px で指定�
 Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出せます。
 
 - option は JSON なので **関数は書けません**（`formatter: function...` は不可）。`"formatter": "{b}: {c}件"` のような文字列テンプレートを使ってください。
-- 変換後は `<div class="pdflite-chart">` で包まれた `<svg>` になります。`class` と `id` は引き継がれます。
+- 変換後は `<div class="fuwafuwapdf-chart">` で包まれた `<svg>` になります。`class` と `id` は引き継がれます。
 - アニメーションは自動で切ります（option に `animation: true` があっても切ります）。
 - 画面用に `echarts.init()` を JavaScript で呼んでいる既存のコードは、この書き方に直す必要があります。
 
@@ -113,8 +113,8 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 | Noto Sans CJK（`fonts-noto-cjk` の .ttc） | 1 ウェイト約 19 MB | 約 135 MB |
 
 - 日本語だけなら、**日本語専用の小さいフォント**（IPAex ゴシックなど）を使ってください。
-- `PDFLITE_FONT`（または `--pdflite-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。
-- **ページのフッター（`@page` の余白ボックス）は `body` のフォントを継承しません。** 何も指定しないと明朝体になり、別の大きなフォントを読み込んでメモリが増えます。pdflite は `@page` に既定のフォントを付けていますが、自分で `@page { @bottom-center { ... } }` を書くときは `font-family` も書いてください。
+- `FUWAFUWAPDF_FONT`（または `--fuwafuwapdf-font`）にフォント名を指定すると、ヘッダー・フッター・グラフ・フォント指定のない部分に使われます。
+- **ページのフッター（`@page` の余白ボックス）は `body` のフォントを継承しません。** 何も指定しないと明朝体になり、別の大きなフォントを読み込んでメモリが増えます。fuwafuwapdf は `@page` に既定のフォントを付けていますが、自分で `@page { @bottom-center { ... } }` を書くときは `font-family` も書いてください。
 
 ## wkhtmltopdf との違い・制約
 
@@ -122,14 +122,14 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 
 詳しくは [WeasyPrint の CSS 対応表](https://doc.courtbouillon.org/weasyprint/stable/api_reference.html#supported-features) を見てください。帳票で気をつける点：
 
-- **CSS Grid・Flexbox**：WeasyPrint の対応は「簡単な用途向け」です。pdflite は、帳票でよく使う並べ方で WeasyPrint が崩れるところに補正を当てています（下の「Grid・Flexbox の補正」）。それでも `subgrid`、`align-items: baseline` の細かい位置、ページの切れ目での `gap` の扱いなどは Chromium と異なります。迷ったら **`<table>` で組むと崩れにくい** です。
+- **CSS Grid・Flexbox**：WeasyPrint の対応は「簡単な用途向け」です。fuwafuwapdf は、帳票でよく使う並べ方で WeasyPrint が崩れるところに補正を当てています（下の「Grid・Flexbox の補正」）。それでも `subgrid`、`align-items: baseline` の細かい位置、ページの切れ目での `gap` の扱いなどは Chromium と異なります。迷ったら **`<table>` で組むと崩れにくい** です。
 - **縦書き（`writing-mode`）は未対応** です。
 - **JavaScript は一切実行しません**（グラフも上の書き方でサーバー側描画）。
 - 逆に、wkhtmltopdf（古い WebKit）より強いところ：`@page`、ページ番号（`counter(page)` / `counter(pages)`）、余白ボックス、`page-break-*` / `break-*`、表のヘッダーの繰り返し、`:has()`、Flexbox の `gap` など（CSS 変数と `calc()` は wkhtmltopdf でも使えます）。
 
 ### Grid・Flexbox の補正
 
-帳票でよく使う並べ方を 47 例（`bench/layout/`）用意し、Chromium の出力と画素単位で比べています。WeasyPrint で崩れたものは、実行時に WeasyPrint のレイアウト処理（`weasyprint.layout.grid` / `flex`）へ小さな補正を当てて直しています（`pdflite/patches.py`）。
+帳票でよく使う並べ方を 47 例（`bench/layout/`）用意し、Chromium の出力と画素単位で比べています。WeasyPrint で崩れたものは、実行時に WeasyPrint のレイアウト処理（`weasyprint.layout.grid` / `flex`）へ小さな補正を当てて直しています（`fuwafuwapdf/patches.py`）。
 
 | 直したもの | 素の WeasyPrint での症状 |
 |---|---|
@@ -140,7 +140,7 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 | 中身のない箱の Flexbox がページをまたぐ | 2 ページ目以降の箱が消える |
 | 幅をちょうど割り切ったカードの並び（`flex-wrap` と `width: calc((100% - 8mm) / 3)` など） | 端数の誤差で 3 枚目が次の行に落ちる |
 
-実務に近い帳票 14 種類（入れ子の表・float・絶対配置・フォーム部品・長い表など）とグラフ 16 種類も `bench/realworld/` に置き、Chromium と見比べられるようにしています（`docker run --rm -v "$PWD/out:/out" pdflite-bench sh /app/bench/realworld/run.sh`）。文字の多い帳票はフォントの字幅の差で画素がずれるので、こちらは数字より画像で見比べる用途です。
+実務に近い帳票 14 種類（入れ子の表・float・絶対配置・フォーム部品・長い表など）とグラフ 16 種類も `bench/realworld/` に置き、Chromium と見比べられるようにしています（`docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench sh /app/bench/realworld/run.sh`）。文字の多い帳票はフォントの字幅の差で画素がずれるので、こちらは数字より画像で見比べる用途です。
 
 古い帳票テンプレートで目立つ崩れも、既定の CSS と補正で直しています。
 
@@ -152,16 +152,16 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書き出
 | ルビ（`<ruby>`・`<rt>`） | ふりがなが横に並ぶ（1 つの `<ruby>` に複数の組があるときは組ごとに分けて組みます。`<rtc>` は未対応） |
 | `<img width>`・`<td bgcolor align valign>` などの HTML の属性 | 効かない |
 
-補正は WeasyPrint のソースの決まった箇所を書き換える方式です。WeasyPrint の版が変わって箇所が見つからないときは、その補正だけを外して警告を出し、WeasyPrint 本来の動きに戻ります。`PDFLITE_NO_PATCHES=1` で全部外せます。
+補正は WeasyPrint のソースの決まった箇所を書き換える方式です。WeasyPrint の版が変わって箇所が見つからないときは、その補正だけを外して警告を出し、WeasyPrint 本来の動きに戻ります。`FUWAFUWAPDF_NO_PATCHES=1` で全部外せます。
 
 ```bash
 # 比較を自分で回す（Docker）
-docker run --rm -v "$PWD/out:/out" pdflite-bench sh /app/bench/layout/run.sh
+docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench sh /app/bench/layout/run.sh
 ```
 
 ### 見た目の違い
 
-- wkhtmltopdf は既定で画面の CSS（`screen`）を使い、「smart shrinking」で縮小します。pdflite は印刷用の CSS（`print`）で、縮小はしません。**px で組んだレイアウトは大きさが同じにはなりません。** `mm` / `pt` で指定するのがおすすめです。
+- wkhtmltopdf は既定で画面の CSS（`screen`）を使い、「smart shrinking」で縮小します。fuwafuwapdf は印刷用の CSS（`print`）で、縮小はしません。**px で組んだレイアウトは大きさが同じにはなりません。** `mm` / `pt` で指定するのがおすすめです。
 - グラデーション（CSS の `linear-gradient` や、グラフの面の塗り）は、PDF の中では WeasyPrint の書き方で入ります。Chrome（pdfium）と macOS のプレビューでは表示されることを確かめていますが、**poppler を使うビューア（Linux の Evince・Okular、`pdftoppm` で作るサムネイル）では表示されないことがあります。**
 - 既定の用紙と余白は wkhtmltopdf に合わせて A4・10mm です。文書の `@page` があればそちらが優先され、コマンドラインのオプションはさらにそれより優先されます（wkhtmltopdf と同じ）。
 
@@ -189,23 +189,23 @@ WeasyPrint はすべてのページを組んでから PDF を書くので、**�
 
 <!-- BENCH -->
 
-`bench/` に計測用の一式があります（Docker で Debian 12 上の pdflite・wkhtmltopdf・Chromium を同じ条件で比べます）。
+`bench/` に計測用の一式があります（Docker で Debian 12 上の fuwafuwapdf・wkhtmltopdf・Chromium を同じ条件で比べます）。
 
 ```bash
-docker build -t pdflite-bench -f bench/Dockerfile .
-docker run --rm -v "$PWD/out:/out" pdflite-bench python3 bench/run.py
+docker build -t fuwafuwapdf-bench -f bench/Dockerfile .
+docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench python3 bench/run.py
 ```
 
 ## 環境変数
 
 | 変数 | 意味 |
 |---|---|
-| `PDFLITE_FONT` | 既定のフォント（CSS の font-family の書き方）。`--pdflite-font` と同じ |
-| `PDFLITE_CHART_FONT` | グラフだけのフォント。`--pdflite-chart-font` と同じ |
-| `PDFLITE_NODE` | Node.js のパス（既定は `node`） |
-| `PDFLITE_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |
-| `PDFLITE_NO_PATCHES` | `1` で Grid・Flexbox の補正を使わない |
+| `FUWAFUWAPDF_FONT` | 既定のフォント（CSS の font-family の書き方）。`--fuwafuwapdf-font` と同じ |
+| `FUWAFUWAPDF_CHART_FONT` | グラフだけのフォント。`--fuwafuwapdf-chart-font` と同じ |
+| `FUWAFUWAPDF_NODE` | Node.js のパス（既定は `node`） |
+| `FUWAFUWAPDF_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |
+| `FUWAFUWAPDF_NO_PATCHES` | `1` で Grid・Flexbox の補正を使わない |
 
 ## ライセンス
 
-<!-- LICENSE -->
+MIT ライセンスです（[LICENSE](LICENSE)）。WeasyPrint は BSD、Apache ECharts は Apache License 2.0 です。

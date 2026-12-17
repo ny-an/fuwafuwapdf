@@ -1,4 +1,4 @@
-# Generate the layout cases and compare pdflite with Chromium (inside the bench image).
+# Generate the layout cases and compare fuwafuwapdf with Chromium (inside the bench image).
 python3 /app/bench/layout/cases.py /out/lc > /dev/null
 python3 /app/bench/layout/compare.py /out/lc /out/lcmp "$@" > /dev/null
 python3 - <<'EOF'

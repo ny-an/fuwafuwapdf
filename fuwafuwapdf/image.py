@@ -1,6 +1,6 @@
 """wkhtmltoimage-compatible command line.
 
-    pdflite-image [OPTIONS] <input.html|URL|-> <output.png|jpg|bmp|->
+    fuwafuwapdf-image [OPTIONS] <input.html|URL|-> <output.png|jpg|bmp|->
 
 Accepts the options KnpLabs/snappy's Image class can pass, so its `binary`
 can point at this command. Like wkhtmltoimage, the page is laid out
@@ -29,7 +29,7 @@ IMAGE_BOOL = {'transparent', 'disable-smart-width', 'enable-smart-width'}
 # wkhtmltoimage options handled here or meaningless without a browser.
 IMAGE_SILENT = SILENT | {'disable-smart-width', 'enable-smart-width', 'quality',
                          'width', 'height', 'format', 'crop-h', 'crop-w', 'crop-x',
-                         'crop-y', 'transparent', 'zoom', 'pdflite-font', 'quiet',
+                         'crop-y', 'transparent', 'zoom', 'fuwafuwapdf-font', 'quiet',
                          'allow'}
 
 
@@ -52,7 +52,7 @@ def _content_height(page):
 
 
 def main(argv=None):
-    return run_cli('pdflite-image', _main, argv)
+    return run_cli('fuwafuwapdf-image', _main, argv)
 
 
 def _int(opts, name, default=None, minimum=0):
@@ -88,7 +88,7 @@ def _main(argv):
     if opts.get('extended-help'):
         opts['help'] = True
     if opts.get('version'):
-        print(f'pdflite-image {__version__} (wkhtmltoimage-compatible CLI)')
+        print(f'fuwafuwapdf-image {__version__} (wkhtmltoimage-compatible CLI)')
         return 0
     if opts.get('help') or len(pos) != 2:
         print(__doc__, file=sys.stdout if opts.get('help') else sys.stderr)
@@ -96,19 +96,19 @@ def _main(argv):
     quiet = bool(opts.get('quiet'))
     for name in list(opts) + list(multi):
         if name not in IMAGE_SILENT and not quiet:
-            print(f'pdflite-image: warning: --{name} is not supported (ignored)',
+            print(f'fuwafuwapdf-image: warning: --{name} is not supported (ignored)',
                   file=sys.stderr)
 
     src, output = pos
     fmt = (opts.get('format') or os.path.splitext(output)[1][1:] or 'png').lower()
     if fmt not in FORMATS:
-        print(f'pdflite-image: error: unsupported format "{fmt}" '
+        print(f'fuwafuwapdf-image: error: unsupported format "{fmt}" '
               f'(use {", ".join(sorted(FORMATS))})', file=sys.stderr)
         return 1
     width = _int(opts, 'width', 1024, minimum=1)
     fixed_height = _int(opts, 'height', None, minimum=0) or None
     zoom = zoom_factor(opts)
-    font = opts.get('pdflite-font') or os.environ.get('PDFLITE_FONT')
+    font = opts.get('fuwafuwapdf-font') or os.environ.get('FUWAFUWAPDF_FONT')
 
     # Phase 1: charts (Node runs and exits before WeasyPrint is imported).
     (html, base_url, _), = prepare_inputs([src], opts, font)

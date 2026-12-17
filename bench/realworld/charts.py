@@ -1,16 +1,16 @@
-"""いろいろな種類の ECharts を 1 種類 1 ファイルで書き出す（pdflite の書き方）。
+"""いろいろな種類の ECharts を 1 種類 1 ファイルで書き出す（fuwafuwapdf の書き方）。
 
     python make_charts.py OUTDIR
 
 出力：OUTDIR/src/<name>.html（x-echarts の原稿）と OUTDIR/<name>.html（Node で SVG にした後）。
-後者を Chromium と pdflite に渡し、「同じ SVG をどう描くか」を比べる。
+後者を Chromium と fuwafuwapdf に渡し、「同じ SVG をどう描くか」を比べる。
 """
 import json
 import random
 import sys
 from pathlib import Path
 
-from pdflite.charts import render_charts
+from fuwafuwapdf.charts import render_charts
 
 out = Path(sys.argv[1])
 (out / 'src').mkdir(parents=True, exist_ok=True)

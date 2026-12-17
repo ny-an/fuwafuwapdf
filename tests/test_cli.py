@@ -1,4 +1,4 @@
-from pdflite.cli import build_page_css, body_font, header_content, inject_defaults, parse_args
+from fuwafuwapdf.cli import build_page_css, body_font, header_content, inject_defaults, parse_args
 
 
 def test_parse_snappy_style_args():

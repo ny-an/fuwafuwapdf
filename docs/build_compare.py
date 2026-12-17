@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(sys.argv[1])
 IMG = ROOT / 'docs' / 'compare'
 IMG.mkdir(exist_ok=True)
-NAME = 'featherpdf'
+NAME = 'fuwafuwapdf'
 MATCH = 0.03
 MAX_PAGES = 3
 
@@ -73,10 +73,10 @@ src = (ROOT / 'bench' / 'layout' / 'cases.py').read_text()
 CSS = {m.group(1): m.group(2) for m in re.finditer(r"^    '([a-z-]+)': \(['\"](.*?)['\"],", src, re.M)}
 CSS['inline-grid'] = 'display:inline-grid;grid-template-columns:80px 80px;gap:6px（後ろに inline-block の箱）'
 groups, n_before, n_after = {'fixed': [], 'left': [], 'same': []}, 0, 0
-cases = sorted(p.name[:-len('-pdflite.pdf')] for p in (OUT / 'after' / 'lcmp').glob('*-pdflite.pdf'))
+cases = sorted(p.name[:-len('-fuwafuwapdf.pdf')] for p in (OUT / 'after' / 'lcmp').glob('*-fuwafuwapdf.pdf'))
 for name in cases:
-    before, _ = raster(OUT / 'before' / 'lcmp' / f'{name}-pdflite.pdf')
-    after, _ = raster(OUT / 'after' / 'lcmp' / f'{name}-pdflite.pdf')
+    before, _ = raster(OUT / 'before' / 'lcmp' / f'{name}-fuwafuwapdf.pdf')
+    after, _ = raster(OUT / 'after' / 'lcmp' / f'{name}-fuwafuwapdf.pdf')
     chrome, _ = raster(OUT / 'after' / 'lcmp' / f'{name}-chromium.pdf')
     sb, sa = score(before, chrome), score(after, chrome)
     n_before += sb < MATCH
@@ -84,7 +84,7 @@ for name in cases:
     changed = abs(sb - sa) > 0.001
     figs = ''.join([
         figure(save(before, f'layout-{name}-weasyprint', 640), '素の WeasyPrint') if changed else '',
-        figure(save(after, f'layout-{name}-featherpdf', 640), NAME),
+        figure(save(after, f'layout-{name}-fuwafuwapdf', 640), NAME),
         figure(save(chrome, f'layout-{name}-chromium', 640), 'Chromium'),
     ])
     note = f'素の WeasyPrint {badge(sb)} → ' if changed else ''
@@ -105,13 +105,13 @@ for m in re.finditer(r'^# ([0-9/]+)\. (.*)$', tsrc, re.M):
 def realworld(kind, width, title_of):
     rows = []
     d = OUT / 'rw' / 'rw' / f'{kind}-cmp'
-    for pdf in sorted(d.glob('*-pdflite.pdf')):
-        name = pdf.name[:-len('-pdflite.pdf')]
+    for pdf in sorted(d.glob('*-fuwafuwapdf.pdf')):
+        name = pdf.name[:-len('-fuwafuwapdf.pdf')]
         ours, pages = raster(pdf)
         chrome, cpages = raster(d / f'{name}-chromium.pdf')
         s = score(ours, chrome)
         page_note = '' if pages == cpages else f'（ページ数 {NAME} {pages}・Chromium {cpages}）'
-        figs = (figure(save(ours, f'{kind}-{name}-featherpdf', width), NAME, pages)
+        figs = (figure(save(ours, f'{kind}-{name}-fuwafuwapdf', width), NAME, pages)
                 + figure(save(chrome, f'{kind}-{name}-chromium', width), 'Chromium', cpages))
         rows.append(f'<div class="case"><h3>{html.escape(title_of(name))}</h3>'
                     f'<p>画素の差 {s * 100:.1f}%{page_note}</p><div class="figs two">{figs}</div></div>')

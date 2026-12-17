@@ -1,7 +1,7 @@
 [
  {
   "case": "invoice 1p (IPAex font)",
-  "tool": "pdflite",
+  "tool": "fuwafuwapdf",
   "pages": "1",
   "seconds": 0.484,
   "peak_tree_mb": 73.5,
@@ -35,7 +35,7 @@
  },
  {
   "case": "invoice 1p (Noto Sans CJK font)",
-  "tool": "pdflite",
+  "tool": "fuwafuwapdf",
   "pages": "1",
   "seconds": 0.565,
   "peak_tree_mb": 138.1,
@@ -69,7 +69,7 @@
  },
  {
   "case": "report 100 rows + 4 charts",
-  "tool": "pdflite",
+  "tool": "fuwafuwapdf",
   "pages": "4",
   "seconds": 1.054,
   "peak_tree_mb": 87.6,
@@ -103,7 +103,7 @@
  },
  {
   "case": "report 300 rows + 4 charts",
-  "tool": "pdflite",
+  "tool": "fuwafuwapdf",
   "pages": "8",
   "seconds": 1.554,
   "peak_tree_mb": 114.3,
@@ -137,7 +137,7 @@
  },
  {
   "case": "report 1000 rows + 4 charts",
-  "tool": "pdflite",
+  "tool": "fuwafuwapdf",
   "pages": "24",
   "seconds": 5.201,
   "peak_tree_mb": 210.0,
@@ -171,7 +171,7 @@
  },
  {
   "case": "PNG: invoice 1p (IPAex font)",
-  "tool": "pdflite",
+  "tool": "fuwafuwapdf",
   "pages": "-",
   "seconds": 0.468,
   "peak_tree_mb": 74.3,
@@ -201,7 +201,7 @@
  },
  {
   "case": "PNG: report 100 rows + 4 charts",
-  "tool": "pdflite",
+  "tool": "fuwafuwapdf",
   "pages": "-",
   "seconds": 1.24,
   "peak_tree_mb": 104.4,

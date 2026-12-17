@@ -3,7 +3,7 @@
     python bench/make_report.py ROWS > report.html
 
 Two variants of each chart are written:
-  - pdflite: <script type="application/x-echarts"> (rendered server-side)
+  - fuwafuwapdf: <script type="application/x-echarts"> (rendered server-side)
   - browser: ECharts loaded in the page and drawn by JavaScript
              (for wkhtmltopdf / Chromium comparisons)
 """
@@ -13,7 +13,7 @@ import random
 import sys
 
 rows = int(sys.argv[1]) if len(sys.argv) > 1 else 300
-mode = sys.argv[2] if len(sys.argv) > 2 else 'pdflite'
+mode = sys.argv[2] if len(sys.argv) > 2 else 'fuwafuwapdf'
 echarts_src = sys.argv[3] if len(sys.argv) > 3 else 'echarts.min.js'
 rnd = random.Random(42)
 FONT = os.environ.get('REPORT_FONT', '"IPAexGothic", "Noto Sans CJK JP", "Hiragino Kaku Gothic ProN", sans-serif')
@@ -41,7 +41,7 @@ charts = [
 
 
 def chart_html(i, w, h, opt):
-    if mode == 'pdflite':
+    if mode == 'fuwafuwapdf':
         return (f'<script type="application/x-echarts" data-width="{w}" data-height="{h}">'
                 f'{json.dumps(opt, ensure_ascii=False)}</script>')
     return (f'<div id="c{i}" style="width:{w}px;height:{h}px"></div><script>'
@@ -49,7 +49,7 @@ def chart_html(i, w, h, opt):
             f'.setOption(Object.assign({{animation:false}},{json.dumps(opt, ensure_ascii=False)}));</script>')
 
 
-head_js = '' if mode == 'pdflite' else f'<script src="{echarts_src}"></script>'
+head_js = '' if mode == 'fuwafuwapdf' else f'<script src="{echarts_src}"></script>'
 out = [f'''<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>月次売上レポート</title>{head_js}
 <style>
 @page {{ size: A4; margin: 12mm; @bottom-center {{ content: counter(page) " / " counter(pages); font-size: 8pt; font-family: {FONT}; }} }}

@@ -3,10 +3,12 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pdflite"
+name = "fuwafuwapdf"
 version = "0.1.0"
 description = "Lightweight wkhtmltopdf replacement: server-side ECharts SVG + WeasyPrint, drop-in for snappy"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["weasyprint>=70,<71"]  # the grid/flex patches target 70
 
@@ -14,11 +16,11 @@ dependencies = ["weasyprint>=70,<71"]  # the grid/flex patches target 70
 image = ["pypdfium2>=4", "pillow>=10"]
 
 [project.scripts]
-pdflite = "pdflite.cli:main"
-pdflite-image = "pdflite.image:main"
+fuwafuwapdf = "fuwafuwapdf.cli:main"
+fuwafuwapdf-image = "fuwafuwapdf.image:main"
 
 [tool.setuptools]
-packages = ["pdflite"]
+packages = ["fuwafuwapdf"]
 
 [tool.setuptools.package-data]
-pdflite = ["js/render.mjs", "js/package.json", "js/package-lock.json"]
+fuwafuwapdf = ["js/render.mjs", "js/package.json", "js/package-lock.json"]

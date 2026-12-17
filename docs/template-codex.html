@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>featherpdf | Laravel の帳票を PDF と画像に</title>
+<title>fuwafuwapdf | Laravel の帳票を PDF と画像に</title>
 <meta name="description" content="Laravel の snappy から使える HTML 変換ツール。ブラウザを起動せず、CSS Grid やグラフを使った帳票を PDF・PNG・JPG・BMP に出力します。">
 <style>
   :root { --ink:#222339; --sub:#55596e; --accent:#c83250; --line:#e7e5e9; --soft:#faf8f6; }
@@ -128,7 +128,7 @@
 <body id="top">
 <header>
   <nav class="wrap" aria-label="ページ内メニュー">
-    <a class="brand" href="#top"><img src="icon.svg" alt="" width="38" height="38">featherpdf <small>試作版 v0.1</small></a>
+    <a class="brand" href="#top"><img src="icon.svg" alt="" width="38" height="38">fuwafuwapdf <small>試作版 v0.1</small></a>
     <div class="links">
       <a href="#laravel">導入手順</a><a href="#css">CSS 対応表</a><a href="#image">画像出力</a>
       <a href="#perf">性能比較</a><a href="{{REPO_URL}}">GitHub ↗</a><a href="#fit">移行前の確認</a>
@@ -148,7 +148,7 @@
         </div>
       </div>
       <figure class="preview">
-        <img src="sample-report.png" width="910" height="1287" alt="featherpdf で出力した月次売上レポート。棒グラフ、円グラフ、折れ線グラフ、横棒グラフを掲載">
+        <img src="sample-report.png" width="910" height="1287" alt="fuwafuwapdf で出力した月次売上レポート。棒グラフ、円グラフ、折れ線グラフ、横棒グラフを掲載">
         <figcaption>
           <svg viewBox="0 0 36 42" aria-hidden="true"><path d="M6 1h16l11 11v26a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3" fill="#ffe2df"/><path d="M22 1v11h11" fill="#fa9183"/><rect y="17" width="32" height="17" rx="3" fill="#c83250"/><text x="4" y="29" fill="white" font-family="Arial,sans-serif" font-weight="bold" font-size="11">PDF</text></svg>
           <div><b>月次売上レポート</b><span>出力サンプル　1 / 4</span></div>
@@ -216,21 +216,21 @@
 <section>
   <div class="wrap">
     <h2 id="laravel">Laravel の snappy で使う</h2>
-    <p>試作版のコマンド名は <code>pdflite</code> と <code>pdflite-image</code> です。以下ではソースを <code>/opt/featherpdf</code> に置いた例を示します。<a href="{{REPO_URL}}">GitHub でソースを見る ↗</a></p>
+    <p>試作版のコマンド名は <code>fuwafuwapdf</code> と <code>fuwafuwapdf-image</code> です。以下ではソースを <code>/opt/fuwafuwapdf</code> に置いた例を示します。<a href="{{REPO_URL}}">GitHub でソースを見る ↗</a></p>
     <h3>インストール</h3>
     <p>Python 3.10 以上と Pango が必要です。Debian / Ubuntu で画像出力も使う場合は、次のようにインストールします。</p>
 <pre><code>sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
-cd /opt/featherpdf
+cd /opt/fuwafuwapdf
 python3 -m venv .venv &amp;&amp; .venv/bin/pip install ".[image]"
-.venv/bin/pdflite --version</code></pre>
+.venv/bin/fuwafuwapdf --version</code></pre>
     <p>PDF だけなら <code>".[image]"</code> の代わりに <code>.</code> を指定します。グラフを使う場合は Node.js 18 以上を用意し、README の手順で ECharts を追加します。</p>
     <h3>config/snappy.php の設定</h3>
     <p>既存の <code>pdf</code> 設定のうち <code>binary</code> を変更します。<code>env</code> は日本語フォントを指定する場合の例です。既存のオプションや環境変数は残してください。</p>
 <pre><code>'pdf' => [
     'enabled' => true,
-    'binary'  => '/opt/featherpdf/.venv/bin/pdflite',
+    'binary'  => '/opt/fuwafuwapdf/.venv/bin/fuwafuwapdf',
     'options' => [],
-    'env'     => ['PDFLITE_FONT' => '"IPAexGothic", sans-serif'],
+    'env'     => ['FUWAFUWAPDF_FONT' => '"IPAexGothic", sans-serif'],
 ],</code></pre>
 
 <pre><code>return PDF::loadView('invoice', $data)
@@ -256,15 +256,15 @@ python3 -m venv .venv &amp;&amp; .venv/bin/pip install ".[image]"
 <section>
   <div class="wrap">
     <h2 id="image">画像出力（wkhtmltoimage の代わり）</h2>
-    <p><code>pdflite-image</code> は wkhtmltoimage と同じ引数で、PNG・JPG・BMP を作ります（追加の依存 <code>.[image]</code> が必要）。snappy の画像用設定（<code>'image'</code>）の <code>binary</code> に指定すれば、<code>SnappyImage::loadView()</code> も使えます。幅は既定で 1024px、高さは中身に合わせて 30000px まで伸びます。</p>
+    <p><code>fuwafuwapdf-image</code> は wkhtmltoimage と同じ引数で、PNG・JPG・BMP を作ります（追加の依存 <code>.[image]</code> が必要）。snappy の画像用設定（<code>'image'</code>）の <code>binary</code> に指定すれば、<code>SnappyImage::loadView()</code> も使えます。幅は既定で 1024px、高さは中身に合わせて 30000px まで伸びます。</p>
 <pre><code>'image' => [
     'enabled' => true,
-    'binary'  => '/opt/featherpdf/.venv/bin/pdflite-image',
-    'env'     => ['PDFLITE_FONT' => '"IPAexGothic", sans-serif'],
+    'binary'  => '/opt/fuwafuwapdf/.venv/bin/fuwafuwapdf-image',
+    'env'     => ['FUWAFUWAPDF_FONT' => '"IPAexGothic", sans-serif'],
 ],</code></pre>
     <p>仮想環境を有効にした場合のコマンド例です。</p>
-<pre><code>pdflite-image --width 800 --format jpg --quality 80 invoice.html invoice.jpg
-pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
+<pre><code>fuwafuwapdf-image --width 800 --format jpg --quality 80 invoice.html invoice.jpg
+fuwafuwapdf-image --height 600 --crop-w 500 report.html report.png</code></pre>
     <p>画面用の CSS（<code>screen</code>）で組み、<code>@page</code> の指定や改ページは無視して 1 枚の長い画像にします（ブラウザのスクリーンショットと同じ考え方）。メモリと時間は下の性能比較にあります。</p>
   </div>
 </section>
@@ -276,12 +276,12 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
     <p class="note">○＝期待どおり、△＝条件つき・代わりの手段あり、×＝効かない、－＝未検証。wkhtmltopdf は Debian 12 のパッケージ（0.12.6、Qt 非パッチ版）です。公式サイトの「patched Qt」版では、表の見出しの繰り返しやヘッダー・フッターの扱いが一部異なります。</p>
     <div class="scroll" tabindex="0">
     <table class="cmp">
-      <thead><tr><th>機能</th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>補足</th></tr></thead>
+      <thead><tr><th>機能</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>補足</th></tr></thead>
       <tbody>
 <tr><td>Flexbox（左右配置・折り返し）</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td>Flexbox の <code>gap</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td>CSS Grid（<code>1fr 2fr</code>・領域指定）</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf は Grid 自体を知らない</td></tr>
-<tr><td>CSS Grid の <code>repeat(auto-fill)</code>・負の線番号（<code>grid-column: 1 / -1</code>）・大きさを指定した項目・<code>margin:auto</code></td><td class="c y">○ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では崩れる。featherpdf の補正で対応</td></tr>
+<tr><td>CSS Grid の <code>repeat(auto-fill)</code>・負の線番号（<code>grid-column: 1 / -1</code>）・大きさを指定した項目・<code>margin:auto</code></td><td class="c y">○ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では崩れる。fuwafuwapdf の補正で対応</td></tr>
 <tr><td>CSS Grid の <code>repeat(auto-fit)</code></td><td class="c p">△ ※</td><td class="c x">×</td><td class="c y">○</td><td class="note">※ 項目が 1 列ずつなら補正で対応。列をまたぐ項目があると空の列が詰まらない</td></tr>
 <tr><td>空の要素（高さだけ指定した箱）を含む Flexbox の改ページ</td><td class="c y">○ ※</td><td class="c x">－</td><td class="c y">○</td><td class="note">※ 素の WeasyPrint では 2 ページ目以降の箱が消える。補正で対応。wkhtmltopdf は未検証</td></tr>
 <tr><td>CSS 変数・<code>calc()</code></td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
@@ -293,7 +293,7 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
 <tr><td>ブロックを途中で切らない（<code>break-inside</code>）</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf はテストでは自動縮小で 1 ページに収まり、改ページの確認にならなかった</td></tr>
 <tr><td>縦書き（<code>writing-mode</code>）</td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
 <tr><td>インライン SVG</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">featherpdf は実行しない（設計上）</td></tr>
+<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">fuwafuwapdf は実行しない（設計上）</td></tr>
 <tr><td>グラフ（ECharts）</td><td class="c p">△ ※</td><td class="c y">○</td><td class="c y">○</td><td class="note">※ JavaScript ではなく JSON で書いてサーバー側で SVG にする。<code>formatter</code> などに関数は書けない。Chart.js など ECharts 以外は使えない</td></tr>
       </tbody>
     </table>
@@ -307,7 +307,7 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
     <p>WeasyPrint の Grid と Flexbox は「簡単な用途向け」です。そこで、帳票でよく使う並べ方を <b>{{LAYOUT_TOTAL}} 例</b>（<code>bench/layout/</code>）用意し、Chromium の出力と画像で自動比較しました。ずれたものは、WeasyPrint のレイアウト処理に小さな補正を当てて直しています。</p>
     <div class="kpis">
       <div class="kpi"><small>素の WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
-      <div class="kpi"><small>featherpdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
+      <div class="kpi"><small>fuwafuwapdf（補正あり）</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>例で Chromium との差が 3% 未満</small></div>
       <div class="kpi"><small>補正の数</small><b>6 か所</b><small>WeasyPrint 70 系が対象。書き換える箇所が見つからない補正は、警告を出して当てない。版を上げるときは確かめ直しが必要</small></div>
     </div>
     <div class="scroll" tabindex="0">
@@ -330,7 +330,7 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
 <section>
   <div class="wrap">
     <h2 id="perf">性能比較</h2>
-    <p>同じ内容の帳票を 3 つの方法で PDF（と画像）にして、ピークメモリと処理時間を測りました。グラフの部分だけは、それぞれの方法に合った書き方です（featherpdf は JSON、ほかの 2 つは JavaScript）。画像は wkhtmltoimage・Chromium のスクリーンショットと比べています。</p>
+    <p>同じ内容の帳票を 3 つの方法で PDF（と画像）にして、ピークメモリと処理時間を測りました。グラフの部分だけは、それぞれの方法に合った書き方です（fuwafuwapdf は JSON、ほかの 2 つは JavaScript）。画像は wkhtmltoimage・Chromium のスクリーンショットと比べています。</p>
 
     <p class="note">グラフと表は横にスクロールできます。メモリの赤い破線は目標の 100MB です。</p>
     <div class="chart" tabindex="0" role="img" aria-label="ピークメモリの比較。数値は下の表に掲載">{{MEM_CHART}}</div>
@@ -349,8 +349,8 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
     <h3>結果のまとめ</h3>
     <ul>
       <li><b>Chromium の数分の 1 のメモリ</b>で済みます。Chromium はプロセスが複数立ち上がるため、合計すると数百 MB になります。</li>
-      <li><b>IPAex フォントで 8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（IPAex フォントの場合。請求書 1 枚で約 1 割、グラフ入りのレポートは 4 ページで約 4 割、8 ページで約 2 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 150MB・1.0 秒、featherpdf は約 200MB・5.2 秒でした。</li>
-      <li><b>速さは wkhtmltopdf が上</b>です。JavaScript のない請求書 1 枚なら wkhtmltopdf は 0.1 秒弱（待ち時間 0 の設定）、featherpdf は約 0.5 秒です（Python と WeasyPrint の起動に時間がかかる）。時間は参考値で、マシンの混み具合で変わります。</li>
+      <li><b>IPAex フォントで 8 ページくらいまでなら、wkhtmltopdf と同程度か少なめ</b>です（IPAex フォントの場合。請求書 1 枚で約 1 割、グラフ入りのレポートは 4 ページで約 4 割、8 ページで約 2 割少ない）。ただし<b>長い帳票では逆転します</b>。明細 1000 行（24 ページ）では wkhtmltopdf が約 150MB・1.0 秒、fuwafuwapdf は約 200MB・5.2 秒でした。</li>
+      <li><b>速さは wkhtmltopdf が上</b>です。JavaScript のない請求書 1 枚なら wkhtmltopdf は 0.1 秒弱（待ち時間 0 の設定）、fuwafuwapdf は約 0.5 秒です（Python と WeasyPrint の起動に時間がかかる）。時間は参考値で、マシンの混み具合で変わります。</li>
       <li><b>メモリへの影響がいちばん大きいのはフォントです。</b>Noto Sans CJK（中日韓の全文字入り、1 ウェイト約 19MB）を使うと、請求書 1 枚でも 130MB を超え、wkhtmltopdf（約 80MB）より多くなります。日本語専用の IPAex ゴシック（約 4MB）なら 70MB 前後です。</li>
       <li>WeasyPrint は全ページを組んでから書き出すので、<b>明細がぎっしりの A4 で 1 ページあたり約 6.5MB</b> 増えます。100MB に収まるのはおよそ 6 ページまでです。</li>
     </ul>
@@ -367,7 +367,7 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
     <h2>使い勝手の比較</h2>
     <div class="scroll" tabindex="0">
     <table class="cmp">
-      <thead><tr><th></th><th>featherpdf</th><th>wkhtmltopdf</th><th>Chromium（Browsershot）</th></tr></thead>
+      <thead><tr><th></th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium（Browsershot）</th></tr></thead>
       <tbody>
 <tr><th>Laravel への組み込み</th><td>snappy の <code>binary</code> を差し替える（対応オプションの範囲で）</td><td>snappy（定番）</td><td>Browsershot（PHP から Node と Chromium を呼ぶ）</td></tr>
 <tr><th>サーバーに入れるもの</th><td>Python＋Pango。グラフを使うなら Node.js も</td><td>wkhtmltopdf（Qt WebKit）</td><td>Node.js＋puppeteer＋Chromium</td></tr>
@@ -381,14 +381,14 @@ pdflite-image --height 600 --crop-w 500 report.html report.png</code></pre>
       </tbody>
     </table>
     </div>
-    <p class="note">インストールの大きさは、計測用の Docker イメージ（Debian 12）で測った目安です。信頼できない HTML（利用者が書いたものなど）を変換するときは、どの方法でも、ネットワーク・CPU・メモリを絞った隔離環境で動かしてください。featherpdf も http(s) のアクセスは止めません。</p>
+    <p class="note">インストールの大きさは、計測用の Docker イメージ（Debian 12）で測った目安です。信頼できない HTML（利用者が書いたものなど）を変換するときは、どの方法でも、ネットワーク・CPU・メモリを絞った隔離環境で動かしてください。fuwafuwapdf も http(s) のアクセスは止めません。</p>
 
   </div>
 </section>
 
 </main>
 <footer>
-  <div class="wrap">featherpdf　/　WeasyPrint ＋ Apache ECharts　　<a href="#top">ページ上部へ ↑</a></div>
+  <div class="wrap">fuwafuwapdf　/　WeasyPrint ＋ Apache ECharts　　<a href="#top">ページ上部へ ↑</a></div>
 </footer>
 </body>
 </html>

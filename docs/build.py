@@ -2,7 +2,7 @@
 
     python docs/build.py bench-results.json > docs/index.html
 
-The comparison charts are drawn with pdflite's own server-side ECharts
+The comparison charts are drawn with fuwafuwapdf's own server-side ECharts
 renderer, so the page has no JavaScript at all.
 """
 import html
@@ -11,13 +11,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from pdflite.charts import render_charts  # noqa: E402
+from fuwafuwapdf.charts import render_charts  # noqa: E402
 
 results = json.load(open(sys.argv[1]))
-TOOLS = ['pdflite', 'wkhtmltopdf', 'chromium (puppeteer)']
-NAME = 'featherpdf'
-LABEL = {'pdflite': NAME, 'wkhtmltopdf': 'wkhtmltopdf', 'chromium (puppeteer)': 'Chromium（Browsershot 相当）'}
-COLOR = {'pdflite': '#2a9d8f', 'wkhtmltopdf': '#e9a23b', 'chromium (puppeteer)': '#9aa5b1'}
+TOOLS = ['fuwafuwapdf', 'wkhtmltopdf', 'chromium (puppeteer)']
+NAME = 'fuwafuwapdf'
+LABEL = {'fuwafuwapdf': NAME, 'wkhtmltopdf': 'wkhtmltopdf', 'chromium (puppeteer)': 'Chromium（Browsershot 相当）'}
+COLOR = {'fuwafuwapdf': '#2a9d8f', 'wkhtmltopdf': '#e9a23b', 'chromium (puppeteer)': '#9aa5b1'}
 CASE_JA = {
     'invoice 1p (IPAex font)': '請求書 1枚（IPAex）',
     'invoice 1p (Noto Sans CJK font)': '請求書 1枚（Noto CJK）',
@@ -64,7 +64,7 @@ def table():
         for i, t in enumerate(TOOLS):
             r = get[(c, t)]
             first = f'<th rowspan="3">{html.escape(CASE_JA.get(c, c))}</th>' if i == 0 else ''
-            cls = ' class="me"' if t == 'pdflite' else ''
+            cls = ' class="me"' if t == 'fuwafuwapdf' else ''
             name = 'wkhtmltoimage' if t == 'wkhtmltopdf' and c.startswith('PNG') else LABEL[t]
             rows.append(f'<tr{cls}>{first}<td>{name}</td><td class="n">{r["pages"]}</td>'
                         f'<td class="n">{r["peak_pss_mb"]:.0f}</td><td class="n">{r["peak_single_mb"]:.0f}</td>'
@@ -81,10 +81,10 @@ def mb(case, tool):
 
 
 for key, case in (('INVOICE', 'invoice 1p (IPAex font)'), ('REPORT', 'report 100 rows + 4 charts')):
-    page = page.replace('{{KPI_%s}}' % key, mb(case, 'pdflite'))
+    page = page.replace('{{KPI_%s}}' % key, mb(case, 'fuwafuwapdf'))
     page = page.replace('{{KPI_%s_WK}}' % key, mb(case, 'wkhtmltopdf'))
     top = get[(case, 'chromium (puppeteer)')]['peak_pss_mb']
-    for suffix, tool in (('', 'pdflite'), ('_WK', 'wkhtmltopdf')):
+    for suffix, tool in (('', 'fuwafuwapdf'), ('_WK', 'wkhtmltopdf')):
         page = page.replace('{{KPI_%s%s_PCT}}' % (key, suffix), f"{get[(case, tool)]['peak_pss_mb'] / top * 100:.1f}")
     page = page.replace('{{KPI_%s_CR}}' % key, mb(case, 'chromium (puppeteer)'))
 # Grid / Flexbox comparison with Chromium (bench/layout), before/after patches.
@@ -96,7 +96,7 @@ page = page.replace('{{LAYOUT_AFTER}}', str(sum(v < MATCH for v in layout['after
 
 # Repository link: filled in once the repository is public.
 import os  # noqa: E402
-page = page.replace('{{REPO_URL}}', os.environ.get('REPO_URL', 'https://github.com/OWNER/featherpdf'))
+page = page.replace('{{REPO_URL}}', os.environ.get('REPO_URL', 'https://github.com/OWNER/fuwafuwapdf'))
 
 # Inline the sample image so index.html is a single self-contained file.
 import base64  # noqa: E402

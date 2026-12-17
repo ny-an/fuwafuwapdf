@@ -2,7 +2,7 @@
 import pytest
 
 weasyprint = pytest.importorskip('weasyprint')
-from pdflite.patches import apply  # noqa: E402
+from fuwafuwapdf.patches import apply  # noqa: E402
 
 apply()
 

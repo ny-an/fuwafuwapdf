@@ -23,14 +23,14 @@ pyproject.toml). If a replacement no longer matches, that patch is skipped
 with a warning. If anything else goes wrong while patching, no patch at all
 is applied and WeasyPrint's own behaviour is kept. Matching text does not
 prove that the surrounding code still behaves the same, so test before
-moving to another WeasyPrint version. PDFLITE_NO_PATCHES=1 disables them.
+moving to another WeasyPrint version. FUWAFUWAPDF_NO_PATCHES=1 disables them.
 """
 
 import inspect
 import logging
 import math
 
-LOGGER = logging.getLogger('pdflite')
+LOGGER = logging.getLogger('fuwafuwapdf')
 APPLIED = []
 _TRIED = False
 
@@ -137,13 +137,13 @@ REPLACEMENTS = [
                         '"auto-fit" and "auto-fill" are unsupported in repeat()')
                     repeat_number = 1''',
      '''                if not isinstance(repeat_number, int):
-                    repeat_number = _pdflite_auto_repeat_count(
+                    repeat_number = _fuwafuwapdf_auto_repeat_count(
                         repeat_number, repeat_track_list, _avail, _gap, _box, tracks)'''),
     ('auto-fill / auto-fit',
      "    columns = _get_template_tracks(box.style['grid_template_columns'])",
      "    columns = _get_template_tracks(\n"
      "        box.style['grid_template_columns'],\n"
-     "        _pdflite_available_width(box, containing_block), column_gap, box)"),
+     "        _fuwafuwapdf_available_width(box, containing_block), column_gap, box)"),
     # --- 2. negative line numbers ----------------------------------------
     ('negative line numbers',
      '''        if ident is None:
@@ -277,14 +277,14 @@ def apply():
         return APPLIED
     _TRIED = True
     import os
-    if os.environ.get('PDFLITE_NO_PATCHES'):
+    if os.environ.get('FUWAFUWAPDF_NO_PATCHES'):
         return APPLIED
     from weasyprint.layout import absolute, block, flex, float as float_, grid, inline
 
     try:
         grid_ns, grid_done = _patch_module(grid, REPLACEMENTS, {
-            '_pdflite_auto_repeat_count': _auto_repeat_count,
-            '_pdflite_available_width': _available_width})
+            '_fuwafuwapdf_auto_repeat_count': _auto_repeat_count,
+            '_fuwafuwapdf_available_width': _available_width})
         flex_ns, flex_done = _patch_module(flex, FLEX_REPLACEMENTS)
     except Exception as e:  # noqa: BLE001 (any failure: keep WeasyPrint as is)
         LOGGER.warning('WeasyPrint patches not applied: %s', e)
@@ -310,7 +310,7 @@ def apply():
 
 def _real_weight(font):
     """Weight of the font file itself (OS/2 usWeightClass), cached per font."""
-    weight = getattr(font, '_pdflite_real_weight', None)
+    weight = getattr(font, '_fuwafuwapdf_real_weight', None)
     if weight is None:
         from io import BytesIO
         from fontTools.ttLib import TTFont
@@ -323,7 +323,7 @@ def _real_weight(font):
                 weight = ttfont['OS/2'].usWeightClass
         except Exception:  # noqa: BLE001 (unreadable: do not synthesize)
             weight = 1000
-        font._pdflite_real_weight = weight
+        font._fuwafuwapdf_real_weight = weight
     return weight
 
 
@@ -338,12 +338,12 @@ def _install_fake_bold():
 
     def patched_add_font(self, pango_font):
         font, size = add_font(self, pango_font)
-        self._pdflite_font = font
+        self._fuwafuwapdf_font = font
         return font, size
 
     def patched_set_font_size(self, font, size):
-        bold = getattr(self, '_pdflite_bold', None)
-        current = getattr(self, '_pdflite_font', None)
+        bold = getattr(self, '_fuwafuwapdf_bold', None)
+        current = getattr(self, '_fuwafuwapdf_font', None)
         if bold is not None and current is not None and current.hash == font:
             if _real_weight(current) < 600:
                 color, width = bold
@@ -361,11 +361,11 @@ def _install_fake_bold():
         # q ... Q so that the stroke settings do not leak into what follows.
         with stream.stacked():
             stream.set_line_join(1)
-            stream._pdflite_bold = (style['color'], style['font_size'] / 28)
+            stream._fuwafuwapdf_bold = (style['color'], style['font_size'] / 28)
             try:
                 return draw_text(stream, textbox, *args, **kwargs)
             finally:
-                stream._pdflite_bold = None
+                stream._fuwafuwapdf_bold = None
 
     Stream.add_font = patched_add_font
     Stream.set_font_size = patched_set_font_size

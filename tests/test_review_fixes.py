@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from pdflite import cli
-from pdflite.image import IMAGE_BOOL
+from fuwafuwapdf import cli
+from fuwafuwapdf.image import IMAGE_BOOL
 
 weasyprint = pytest.importorskip('weasyprint')
 
@@ -74,7 +74,7 @@ def test_bom_is_removed():
 def test_errors_are_one_line(tmp_path, capsys):
     status = cli.main([str(tmp_path / 'missing.html'), str(tmp_path / 'out.pdf')])
     err = capsys.readouterr().err
-    assert status == 1 and err.startswith('pdflite: error:') and 'Traceback' not in err
+    assert status == 1 and err.startswith('fuwafuwapdf: error:') and 'Traceback' not in err
 
 
 # --- local files (wkhtmltopdf 0.12.6 rules) -------------------------------
@@ -116,7 +116,7 @@ def test_flex_item_taller_than_a_page_terminates():
     # An empty flex item taller than the page must not loop or vanish.
     code = '''
 import weasyprint
-from pdflite.patches import apply
+from fuwafuwapdf.patches import apply
 apply()
 html = ('<style>@page{size:300px 300px;margin:0}</style>'
         '<div style="display:flex;flex-wrap:wrap">'
@@ -131,7 +131,7 @@ print(len(weasyprint.HTML(string=html).render().pages))
 
 
 def test_auto_fill_leaves_room_for_fixed_tracks():
-    from pdflite.patches import apply
+    from fuwafuwapdf.patches import apply
     apply()
     html = ('<style>@page{size:640px 300px;margin:0} body{margin:0}</style>'
             '<div style="width:600px;display:grid;'
@@ -219,7 +219,7 @@ def test_bold_is_synthesized_for_a_font_without_bold(tmp_path):
 
 def test_three_cards_that_fill_the_line_stay_on_one_row():
     import weasyprint
-    from pdflite.patches import apply
+    from fuwafuwapdf.patches import apply
     apply()
     cards = '<div class="c"></div>' * 3
     doc = weasyprint.HTML(string=(
@@ -270,7 +270,7 @@ def test_local_access_flags_are_unambiguous():
 
 
 def test_only_chart_type_triggers_renderer():
-    from pdflite.charts import has_charts, render_charts
+    from fuwafuwapdf.charts import has_charts, render_charts
     ordinary = '<script data-type="application/x-echarts">ignore()</script>'
     assert not has_charts(ordinary)
     assert render_charts(ordinary) == ordinary
@@ -279,7 +279,7 @@ def test_only_chart_type_triggers_renderer():
 
 @pytest.mark.parametrize('value', ['0', '-1', 'nan', 'inf', 'bad'])
 def test_bad_zoom_fails_before_reading_input(value, capsys):
-    from pdflite import image
+    from fuwafuwapdf import image
     for main in (cli.main, image.main):
         assert main(['--zoom', value, 'missing.html', '-']) == 1
         assert '--zoom' in capsys.readouterr().err
@@ -288,7 +288,7 @@ def test_bad_zoom_fails_before_reading_input(value, capsys):
 @pytest.mark.parametrize('zoom, w, h', [('1', 42, 31), ('1.3', 0, 200), ('1.7', 53, 29)])
 def test_image_render_crop_matches_full_pixels(tmp_path, zoom, w, h):
     from PIL import Image
-    from pdflite import image
+    from fuwafuwapdf import image
     html = tmp_path / 'in.html'
     html.write_text('<div style="width:41px;height:32px;background:red"></div>')
     full, cropped = tmp_path / 'full.png', tmp_path / 'cropped.png'
@@ -305,7 +305,7 @@ def test_image_render_crop_matches_full_pixels(tmp_path, zoom, w, h):
 
 def test_outside_crop_rejected_before_render(tmp_path, monkeypatch, capsys):
     import pypdfium2
-    from pdflite import image
+    from fuwafuwapdf import image
     html = tmp_path / 'in.html'
     html.write_text('<p>test</p>')
     monkeypatch.setattr(pypdfium2.PdfPage, 'render', lambda *a, **kw: pytest.fail('rendered'))

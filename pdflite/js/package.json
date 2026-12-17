@@ -1,9 +1,0 @@
-{
-  "name": "pdflite-chart-renderer",
-  "private": true,
-  "description": "Server-side ECharts -> SVG renderer used by pdflite",
-  "type": "module",
-  "dependencies": {
-    "echarts": "^6.1.0"
-  }
-}

@@ -1,6 +1,6 @@
 """wkhtmltopdf-compatible command line.
 
-    pdflite [OPTIONS] <input.html|URL|-> [more inputs...] <output.pdf|->
+    fuwafuwapdf [OPTIONS] <input.html|URL|-> [more inputs...] <output.pdf|->
 
 Accepts the options KnpLabs/snappy (and so barryvdh/laravel-snappy) can pass,
 so the snappy `binary` can point at this command. Options that have a
@@ -53,12 +53,12 @@ disable-smart-shrinking enable-smart-shrinking use-xserver quiet
 images enable-external-links enable-internal-links outline background
 no-pdf-compression lowquality collate no-collate encoding log-level
 enable-plugins disable-plugins viewport-size outline-depth
-pdflite-chart-font pdflite-font pdflite-timing
+fuwafuwapdf-chart-font fuwafuwapdf-font fuwafuwapdf-timing
 '''.split())
 
 # Our own extras (not in wkhtmltopdf).
-EXTRA_VALUE_OPTS = {'pdflite-chart-font', 'pdflite-font'}
-EXTRA_BOOL_OPTS = {'pdflite-timing'}
+EXTRA_VALUE_OPTS = {'fuwafuwapdf-chart-font', 'fuwafuwapdf-font'}
+EXTRA_BOOL_OPTS = {'fuwafuwapdf-timing'}
 
 USAGE = __doc__
 
@@ -70,7 +70,7 @@ class UsageError(Exception):
 def parse_args(argv, extra_bool=()):
     """Split argv into (options, repeatable options, positional arguments).
 
-    `extra_bool` names more options without a value (pdflite-image uses it
+    `extra_bool` names more options without a value (fuwafuwapdf-image uses it
     for wkhtmltoimage's own flags).
     """
     opts, multi, positional = {}, {}, []
@@ -262,7 +262,7 @@ def imp(decls):
 # Page margin boxes (footers) inherit their font from @page, not from <body>:
 # without a font-family they fall back to *serif*, which on a typical Linux
 # server pulls in a second large CJK font (+tens of MB). Default to the
-# --pdflite-font list, or sans-serif.
+# --fuwafuwapdf-font list, or sans-serif.
 def clean_font(font):
     """A font-family list safe to put into a <style> or an SVG attribute."""
     if not font:
@@ -276,7 +276,7 @@ def default_css(font):
     font = clean_font(font) or 'sans-serif'
     return (f'<style>@page{{size:A4;margin:10mm;font-family:{font}}}'
             f'html{{font-family:{font}}}'
-            '.pdflite-chart svg{display:block}'
+            '.fuwafuwapdf-chart svg{display:block}'
             # WeasyPrint 70 shows hidden inputs (a CSRF token would be printed)
             # and puts each radio button / checkbox on its own line.
             'input{display:inline-block}input[type=hidden i]{display:none}'
@@ -389,21 +389,21 @@ def prepare_inputs(inputs, opts, font):
         source, base_url = read_input(src, opts.get('encoding'))
         doc_font = font or body_font(source)
         if has_charts(source):
-            source = render_charts(source, opts.get('pdflite-chart-font') or doc_font)
+            source = render_charts(source, opts.get('fuwafuwapdf-chart-font') or doc_font)
         source = split_ruby(source)
         docs.append((inject_defaults(source, doc_font), base_url, title_of(source)))
     return docs
 
 
 def main(argv=None):
-    return run_cli('pdflite', _main, argv)
+    return run_cli('fuwafuwapdf', _main, argv)
 
 
 def run_cli(prog, func, argv=None):
     """Run `func(argv)`; report failures as one `prog: error:` line, exit 1.
 
     snappy shows the command's stderr in its exception, so a short message
-    is more useful there than a Python traceback (PDFLITE_DEBUG=1 keeps it).
+    is more useful there than a Python traceback (FUWAFUWAPDF_DEBUG=1 keeps it).
     """
     argv = sys.argv[1:] if argv is None else argv
     try:
@@ -414,7 +414,7 @@ def run_cli(prog, func, argv=None):
         print(f'{prog}: error: {e.filename or ""}: {e.strerror or e}'.replace(': : ', ': '),
               file=sys.stderr)
     except Exception as e:  # noqa: BLE001
-        if os.environ.get('PDFLITE_DEBUG'):
+        if os.environ.get('FUWAFUWAPDF_DEBUG'):
             raise
         print(f'{prog}: error: {type(e).__name__}: {e}', file=sys.stderr)
     return 1
@@ -431,7 +431,7 @@ def _main(argv):
     if opts.get('extended-help'):
         opts['help'] = True
     if opts.get('version'):
-        print(f'pdflite {__version__} (wkhtmltopdf-compatible CLI, WeasyPrint backend)')
+        print(f'fuwafuwapdf {__version__} (wkhtmltopdf-compatible CLI, WeasyPrint backend)')
         return 0
     if opts.get('help') or opts.get('extended-help') or len(pos) < 2:
         print(USAGE, file=sys.stderr if len(pos) < 2 and not opts.get('help') else sys.stdout)
@@ -441,7 +441,7 @@ def _main(argv):
 
     def warn(msg):
         if not quiet:
-            print(f'pdflite: warning: {msg}', file=sys.stderr)
+            print(f'fuwafuwapdf: warning: {msg}', file=sys.stderr)
 
     for name in list(opts) + list(multi):
         if name in SILENT:
@@ -457,8 +457,8 @@ def _main(argv):
     *inputs, output = pos
     zoom = zoom_factor(opts)
     # Font list used for page margin boxes, unstyled text and charts.
-    font = opts.get('pdflite-font') or os.environ.get('PDFLITE_FONT')
-    timing = opts.get('pdflite-timing')
+    font = opts.get('fuwafuwapdf-font') or os.environ.get('FUWAFUWAPDF_FONT')
+    timing = opts.get('fuwafuwapdf-timing')
     t0 = time.perf_counter()
 
     # Phase 1: read inputs and render charts (Node runs, then exits).
@@ -504,7 +504,7 @@ def _main(argv):
         target = sys.stdout.buffer
     else:
         # Write next to the output, then rename: no half-written PDF on failure.
-        target = output + '.pdflite-tmp'
+        target = output + '.fuwafuwapdf-tmp'
     try:
         document.write_pdf(target, zoom=zoom, **{k: v for k, v in render_opts.items()
                                                   if k != 'stylesheets'})
@@ -515,7 +515,7 @@ def _main(argv):
             os.remove(target)
     t2 = time.perf_counter()
     if timing:
-        print(f'pdflite: charts {t1 - t0:.3f}s, pdf {t2 - t1:.3f}s, '
+        print(f'fuwafuwapdf: charts {t1 - t0:.3f}s, pdf {t2 - t1:.3f}s, '
               f'pages {len(document.pages)}', file=sys.stderr)
     return 0
 
