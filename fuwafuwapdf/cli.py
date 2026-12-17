@@ -473,6 +473,12 @@ def _main(argv):
 
     *inputs, output = pos
     zoom = zoom_factor(opts)
+    viewport = (None, None)
+    if opts.get('viewport-size'):
+        m = re.fullmatch(r'\s*(\d+)\s*(?:[xX]\s*(\d+))?\s*', str(opts['viewport-size']))
+        if not m:
+            raise UsageError('--viewport-size needs WIDTHxHEIGHT, e.g. 1280x1024')
+        viewport = (int(m[1]), int(m[2]) if m[2] else None)
     # Font list used for page margin boxes, unstyled text and charts.
     font = opts.get('fuwafuwapdf-font') or os.environ.get('FUWAFUWAPDF_FONT')
     timing = opts.get('fuwafuwapdf-timing')
@@ -489,7 +495,7 @@ def _main(argv):
     from weasyprint import CSS, HTML
     from weasyprint.text.fonts import FontConfiguration
 
-    from .patches import apply as apply_patches, page_zoom
+    from .patches import apply as apply_patches, media_viewport, page_zoom
     apply_patches()
 
     title = opts.get('title') or (docs[0][2] if docs else '')
@@ -517,8 +523,9 @@ def _main(argv):
             # rules; its @font-face rules count.
             sheets.append(CSS(filename=opts['user-style-sheet'], url_fetcher=fetcher,
                               font_config=font_config))
-        # --zoom enlarges the content on paper of the same size.
-        with page_zoom(zoom):
+        # --zoom enlarges the content on paper of the same size. Width media
+        # queries match only with --viewport-size, as in wkhtmltopdf.
+        with page_zoom(zoom), media_viewport(*viewport):
             rendered.append(HTML(string=s, base_url=b, url_fetcher=fetcher).render(
                 **{**render_opts, 'stylesheets': sheets}, font_config=font_config))
     document = rendered[0]

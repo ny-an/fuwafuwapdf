@@ -66,7 +66,7 @@ fuwafuwapdf-image --height 600 --crop-w 500 in.html out.png
 wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--crop-x/y/w/h` `--zoom` `--transparent` `--user-style-sheet`）です。画面用の CSS（`screen`）で組み、`@page` の指定や改ページは無視して 1 枚の長い画像にします。WeasyPrint で 1 ページの PDF に組んでから、PDFium で画像にしています。
 
 - `--width` と `--height` は、wkhtmltoimage と同じく**出来上がる画像の大きさ**です。`--zoom` は中身だけを拡大します。`--width 900 --zoom 3` なら、幅 300px として組んで、幅 900px の画像になります。
-- `@media (min-width: 768px)` のような幅の条件は、wkhtmltoimage と同じく画像の幅で判定します。Bootstrap の `col-sm-*` や `hidden-xs` もそのまま効きます。`--zoom` があるときは、ブラウザと同じくその倍率で割った幅で判定します（この点は wkhtmltoimage で確かめられていません）。
+- `@media (min-width: 768px)` のような幅の条件は、wkhtmltoimage と同じく画像の幅で判定します。Bootstrap の `col-sm-*` や `hidden-xs` もそのまま効きます。`--zoom` があっても、判定に使うのは画像の幅です（公式版 wkhtmltoimage 0.12.6.1 で確かめた動きです）。
 - `--user-style-sheet` の CSS は、wkhtmltoimage と同じく文書の CSS より弱い扱いです。文書の指定を上書きしたいときは `!important` を付けてください。
 - 透明な部分を黒 `(0,0,0,0)` で持つ PNG を縮小して貼ると、PDF のしくみ上、縁に灰色の線が出ます。fuwafuwapdf は読み込むときに透明な画素の色を隣の色で埋めて、線が出ないようにしています（見た目の透明さは変わりません）。
 - 時間は wkhtmltoimage の 2〜5 倍かかります（ベンチマークの請求書で 0.47 秒と 0.09 秒）。メモリは画像によって前後し、ベンチマークの請求書では少なめ（64MB と 79MB）、ある実案件の大きな画像（2541×1785）では多め（170〜200MB と約 150MB）でした。ヘッドレス Chromium よりはどちらも少なく済みます。
@@ -170,7 +170,7 @@ docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench sh /app/bench/layout/run.sh
 ### 見た目の違い
 
 - wkhtmltopdf は既定で画面の CSS（`screen`）を使い、「smart shrinking」で縮小します。fuwafuwapdf は印刷用の CSS（`print`）で、縮小はしません。**px で組んだレイアウトは大きさが同じにはなりません。** `mm` / `pt` で指定するのがおすすめです。
-- PDF では `@media (min-width: …)` のような幅の条件は効きません。Debian 版の wkhtmltopdf 0.12.6 でも効かなかったので、それに合わせています。
+- PDF では、`@media (min-width: …)` のような幅の条件は効きません。`--viewport-size 1280x1024` を付けたときだけ、その幅で判定します。公式版 wkhtmltopdf 0.12.6.1 と同じ動きです。
 - `--zoom` は中身だけを拡大し、用紙の大きさと余白、ヘッダー・フッターの大きさは変えません（v0.1.3 までは用紙ごと拡大していました）。
 - `--header-line` / `--footer-line` の線は、文字がある位置にかかわらず、左右の余白の内側いっぱいに引きます。
 - `<html lang="zh-CN">` などの中国語・韓国語の文書でも、フォントは `lang` を見ずに選ぶので、漢字がその言語に合った字形にならないことがあります。言語ごとに字形を変えたいときは `:lang(zh-CN) { font-family: "Noto Sans CJK SC" }` のように指定するか、`FUWAFUWAPDF_LANG_FONTS=1` を付けてください。
@@ -183,7 +183,7 @@ snappy が渡すオプションは受け付けます（知らないオプショ�
 
 | 対応 | オプション |
 |---|---|
-| 使える | `--page-size` `--page-width` `--page-height` `--orientation` `--margin-*` `--header-left/center/right` `--footer-left/center/right`（`[page]` `[topage]` `[date]` `[time]` `[title]`）`--header-font-size/name` `--footer-font-size/name` `--header-line` `--footer-line` `--header-spacing` `--footer-spacing` `--title` `--encoding` `--zoom` `--dpi` `--image-dpi` `--image-quality` `--user-style-sheet` `--quiet` `--enable-local-file-access` `--allow` `cover` 複数の入力ファイルの連結（ページ番号は入力ごとに数えます） |
+| 使える | `--page-size` `--page-width` `--page-height` `--orientation` `--margin-*` `--header-left/center/right` `--footer-left/center/right`（`[page]` `[topage]` `[date]` `[time]` `[title]`）`--header-font-size/name` `--footer-font-size/name` `--header-line` `--footer-line` `--header-spacing` `--footer-spacing` `--title` `--encoding` `--zoom` `--viewport-size`（幅のメディアクエリだけに使う） `--dpi` `--image-dpi` `--image-quality` `--user-style-sheet` `--quiet` `--enable-local-file-access` `--allow` `cover` 複数の入力ファイルの連結（ページ番号は入力ごとに数えます） |
 | 黙って無視（意味がない） | `--javascript-delay` `--enable-javascript` `--no-stop-slow-scripts` `--print-media-type` `--disable-smart-shrinking` など |
 | 警告を出して無視 | `--header-html` `--footer-html`（代わりに CSS の [running elements](https://www.w3.org/TR/css-gcpm-3/#running-elements) か上の `--footer-*` を使う）`--toc` `--grayscale` `--cookie` `--custom-header` など |
 

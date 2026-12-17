@@ -144,9 +144,9 @@ def _main(argv):
 
     fetcher = fetcher_for(opts, multi)
     font_config = FontConfiguration()
-    # Width media queries (Bootstrap's grid) see the window width, as in
-    # wkhtmltoimage; the zoom makes the CSS viewport narrower, as in a browser.
-    with media_viewport(width, fixed_height):
+    # Width media queries (Bootstrap's grid) see the image width, zoom or
+    # not: measured with the official wkhtmltoimage 0.12.6.1 (patched Qt).
+    with media_viewport(out_width, out_height):
         user_css = []
         if opts.get('user-style-sheet'):
             # As in wkhtmltoimage: a user stylesheet, so the document's own

@@ -411,8 +411,9 @@ MQ_PAGE = ('<style>body{margin:0;background:#00f}'
 @pytest.mark.parametrize('args, color', [
     (['--width', '1024', '--height', '20'], (255, 0, 0)),
     (['--width', '500', '--height', '20'], (0, 255, 0)),
-    # --zoom narrows the CSS viewport: 1024 / 2 = 512 px
-    (['--width', '1024', '--height', '20', '--zoom', '2'], (0, 255, 0)),
+    # The official wkhtmltoimage compares with the image width, zoom or not.
+    (['--width', '1024', '--height', '20', '--zoom', '2'], (255, 0, 0)),
+    (['--width', '847', '--height', '20', '--zoom', '3'], (255, 0, 0)),
 ])
 def test_image_width_media_queries(tmp_path, args, color):
     # Bootstrap's grid: wkhtmltoimage applies min-width rules by window width.
@@ -537,3 +538,18 @@ def test_pdf_zoom_keeps_footer_size(tmp_path):
         bounds.append(sorted(tuple(round(v, 1) for v in o.get_bounds())
                              for o in page.get_objects() if o.get_bounds()[3] < 40))
     assert bounds[0] == bounds[1]
+
+
+def test_pdf_viewport_size_enables_width_media_queries(tmp_path):
+    # wkhtmltopdf matches width conditions only with --viewport-size.
+    import pypdfium2
+    html = tmp_path / 'in.html'
+    html.write_text('<style>@page{margin:0}body{margin:0;background:#00f}'
+                    '@media (min-width: 1200px) { body { background: #f00 } }</style>x')
+    colors = []
+    for extra in ([], ['--viewport-size', '1280x1024']):
+        out = tmp_path / f'o{len(extra)}.pdf'
+        assert cli.main(['-q', *extra, str(html), str(out)]) == 0
+        image = pypdfium2.PdfDocument(str(out))[0].render(scale=0.2).to_pil()
+        colors.append(image.convert('RGB').getpixel((50, 50)))
+    assert colors == [(0, 0, 255), (255, 0, 0)]

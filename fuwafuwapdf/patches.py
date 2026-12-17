@@ -463,8 +463,8 @@ def _install_fake_bold():
 # and drops `@media (min-width: 768px)` and `screen and (...)` rules, so
 # Bootstrap's grid and its hidden-*/visible-* classes collapse in
 # screenshots. wkhtmltoimage evaluates them against its window width.
-# Only the image command sets a viewport; PDFs keep WeasyPrint's behaviour
-# (wkhtmltopdf matched no width condition in our tests either).
+# The image command uses the image width; PDFs only with --viewport-size,
+# as the official wkhtmltopdf 0.12.6.1 (patched Qt) does.
 _VIEWPORT = None  # (width, height or None) in CSS px while a screenshot renders
 
 
@@ -472,7 +472,7 @@ class media_viewport:
     """Evaluate width/height media features against this viewport."""
 
     def __init__(self, width, height=None):
-        self.size = (width, height)
+        self.size = (width, height) if width else None  # None: media types only
 
     def __enter__(self):
         global _VIEWPORT
