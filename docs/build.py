@@ -122,7 +122,7 @@ page = re.sub(r'\{\{X:(\w+):(\w+):(\w+)\}\}', lambda m: f"{get[(CKEY[m[1]], TKEY
 
 # Repository link: filled in once the repository is public.
 import os  # noqa: E402
-page = page.replace('{{REPO_URL}}', os.environ.get('REPO_URL', 'https://github.com/OWNER/fuwafuwapdf'))
+page = page.replace('{{REPO_URL}}', os.environ.get('REPO_URL', 'https://github.com/ny-an/fuwafuwapdf'))
 
 # Inline the sample image so index.html is a single self-contained file.
 import base64  # noqa: E402

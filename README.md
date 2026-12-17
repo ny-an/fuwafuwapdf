@@ -1,6 +1,6 @@
 # fuwafuwapdf
 
-**Laravel の snappy から wkhtmltopdf の代わりに呼び出せる、HTML を PDF と画像に変換するコマンド**（試作版）
+**Laravel の snappy から wkhtmltopdf の代わりに呼び出せる、HTML を PDF と画像に変換するコマンド**
 
 1. **snappy の `binary` を差し替えて使う**：引数は wkhtmltopdf と同じ形です。`PDF::loadView()` や `setOption('footer-center', '[page] / [topage]')` はそのまま通ります。対応していないオプション（`--header-html` など）は警告を出して無視します（[オプションの対応](#オプションの対応)）。
 2. **Grid・Flexbox・`:has()` が使える**：wkhtmltopdf で効かない CSS Grid、Flexbox の `gap`、`:has()`、表の見出しの繰り返し、CSS のページ番号（`counter(pages)`）が使えます。Grid・Flexbox は、WeasyPrint が崩れるところを補正し、47 例中 44 例で Chromium と画像の差が 3% 未満です（[Grid・Flexbox の補正](#gridflexbox-の補正)）。
@@ -36,7 +36,7 @@ HTML ─┬─ <script type="application/x-echarts"> を探す
 # Debian / Ubuntu
 sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
 
-git clone https://github.com/<owner>/fuwafuwapdf.git
+git clone https://github.com/ny-an/fuwafuwapdf.git
 cd fuwafuwapdf
 python3 -m venv .venv && .venv/bin/pip install .
 # グラフを使う場合（ECharts を入れる）

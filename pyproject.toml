@@ -24,3 +24,7 @@ packages = ["fuwafuwapdf"]
 
 [tool.setuptools.package-data]
 fuwafuwapdf = ["js/render.mjs", "js/package.json", "js/package-lock.json"]
+
+[project.urls]
+Homepage = "https://ny-an.github.io/fuwafuwapdf/"
+Repository = "https://github.com/ny-an/fuwafuwapdf"
