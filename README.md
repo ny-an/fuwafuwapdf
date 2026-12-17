@@ -217,7 +217,7 @@ docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench python3 bench/run.py
 | `FUWAFUWAPDF_CHART_FONT` | グラフだけのフォント。`--fuwafuwapdf-chart-font` と同じ |
 | `FUWAFUWAPDF_NODE` | Node.js のパス（既定は `node`） |
 | `FUWAFUWAPDF_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |
-| `FUWAFUWAPDF_NO_PATCHES` | `1` で WeasyPrint への補正（Grid・Flexbox、フォントの選び方、行の高さ、幅のメディアクエリ、`--zoom`、文字間隔、疑似太字）をすべて使わない |
+| `FUWAFUWAPDF_NO_PATCHES` | `1` で WeasyPrint への補正（Grid・Flexbox、フォントの選び方、行の高さ、幅のメディアクエリ、`--zoom`、文字間隔、空白のフォント、疑似太字）をすべて使わない |
 
 ## ライセンス
 

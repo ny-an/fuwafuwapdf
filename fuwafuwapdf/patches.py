@@ -29,6 +29,7 @@ moving to another WeasyPrint version. FUWAFUWAPDF_NO_PATCHES=1 disables them.
 import inspect
 import logging
 import math
+import re
 
 LOGGER = logging.getLogger('fuwafuwapdf')
 APPLIED = []
@@ -321,6 +322,11 @@ def apply():
         APPLIED.append('media-queries')
     except Exception as e:  # noqa: BLE001
         LOGGER.warning('Media query patch not applied: %s', e)
+    try:
+        _install_primary_spaces()
+        APPLIED.append('primary-font spaces')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Space font patch not applied: %s', e)
     try:
         _install_text_runs()
         APPLIED.append('letter-spacing runs')
@@ -691,3 +697,54 @@ def _install_text_runs():
             show_text(self, string)
 
     Stream.show_text = patched_show_text
+
+
+# Spaces in the first available font, as in WebKit. Pango keeps the font of
+# the previous character for a space when that font has one, so a space
+# that ends a text box after kana ("さま <span> </span>(女)") came out in the
+# Japanese font. With IPAGothic, whose space is half an em, the line grew
+# by about 0.2 em per such space. Disabling font fallback on spaces makes
+# Pango take them from the first font, like WebKit does.
+_SPACES = re.compile('[  ]+')
+
+
+def _install_primary_spaces():
+    from weasyprint.text import line_break
+    from weasyprint.text.ffi import ffi, pango
+    for name, declaration in (
+            ('pango_attr_fallback_new',
+             'PangoAttribute * pango_attr_fallback_new (gboolean enable_fallback);'),
+            ('pango_attr_list_copy',
+             'PangoAttrList * pango_attr_list_copy (PangoAttrList *list);')):
+        try:
+            getattr(pango, name)
+        except AttributeError:
+            ffi.cdef(declaration)
+        getattr(pango, name)  # fail now if Pango lacks it
+    set_text = line_break.Layout.set_text
+
+    def patched_set_text(self, text, justify=False):
+        # Start from the attributes as they were without ours: the layout
+        # is reused for other text, and our ranges would cover other
+        # characters (kanji without fallback would become boxes).
+        clean = getattr(self, '_fuwafuwapdf_clean_attrs', False)
+        if clean is not False:
+            pango.pango_layout_set_attributes(
+                self.layout, ffi.NULL if clean is None else clean)
+        set_text(self, text, justify)
+        current = pango.pango_layout_get_attributes(self.layout)
+        self._fuwafuwapdf_clean_attrs = None if current == ffi.NULL else ffi.gc(
+            pango.pango_attr_list_copy(current), pango.pango_attr_list_unref)
+        if ' ' not in self.text and ' ' not in self.text:
+            return
+        attrs = ffi.gc(pango.pango_attr_list_copy(current) if current != ffi.NULL
+                       else pango.pango_attr_list_new(), pango.pango_attr_list_unref)
+        for match in _SPACES.finditer(self.text):
+            start = len(self.text[:match.start()].encode())
+            end = start + len(match.group().encode())
+            attr = pango.pango_attr_fallback_new(False)
+            attr.start_index, attr.end_index = start, end
+            pango.pango_attr_list_insert(attrs, attr)
+        pango.pango_layout_set_attributes(self.layout, attrs)
+
+    line_break.Layout.set_text = patched_set_text

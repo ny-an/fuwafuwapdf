@@ -572,3 +572,39 @@ def test_letter_spacing_survives_font_changes(tmp_path):
             ends.append(result.convert('L').point(lambda v: 255 if v < 128 else 0)
                         .getbbox()[2])
     assert abs(ends[1] - ends[0] - 50) <= 1  # 5 gaps of 10px
+
+
+def test_space_at_element_boundary_uses_first_font():
+    # Pango kept the Japanese font for a space after kana when the space
+    # ended a text box; WebKit takes spaces from the first font. With
+    # IPAGothic (half-em space) the name line of a certificate grew by
+    # 0.2 em per boundary.
+    from fuwafuwapdf.patches import apply
+    apply()
+    from weasyprint import HTML
+
+    def right(inner):
+        doc = HTML(string='<p style="margin:0;font:40px sans-serif;white-space:nowrap">'
+                          f'{inner}</p>').render()
+        return max(b.position_x + b.width for b in doc.pages[0]._page_box.descendants()
+                   if type(b).__name__ == 'TextBox')
+
+    plain = right('さま (女)')
+    for inner in ('さま <span> </span> (女)', 'さま <span></span> (女)', 'さま <b> </b> (女)'):
+        assert abs(right(inner) - plain) < 0.01, inner
+
+
+def test_spaces_do_not_leak_onto_other_text():
+    # The no-fallback ranges are per text: a reused layout must not apply
+    # them to the kanji of the next text (they would become boxes).
+    from fuwafuwapdf.patches import apply
+    apply()
+    from weasyprint import HTML
+    doc = HTML(string='<p style="font:20px sans-serif">a b c d e f</p>'
+                      '<p style="font:20px sans-serif">鑑定評価証明書</p>').render()
+    widths = [b.width for b in doc.pages[0]._page_box.descendants()
+              if type(b).__name__ == 'TextBox']
+    alone = HTML(string='<p style="font:20px sans-serif">鑑定評価証明書</p>').render()
+    expected = [b.width for b in alone.pages[0]._page_box.descendants()
+                if type(b).__name__ == 'TextBox']
+    assert widths[-1] == expected[-1]
