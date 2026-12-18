@@ -110,6 +110,9 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let source = fuwafuwapdf::with_charts(source, opts.value("fuwafuwapdf-chart-font"))?;
     let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
     let title = title_of(&source);
+    if let Some(why) = fuwafuwapdf::missing_fonts() {
+        warn(why);
+    }
     fuwafuwapdf::set_local_file_access(&opts);
     fuwafuwapdf::set_image_media(out_width as f32 / zoom, out_height as f32 / zoom);
     let font_css = fuwafuwapdf::default_font_css(&opts);

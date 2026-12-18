@@ -37,6 +37,16 @@ pub fn with_charts(source: String, font: Option<&str>) -> Result<String, Box<dyn
     Ok(charts::render_charts(&source, &font)?)
 }
 
+/// Why system fonts are missing, when they are: on Linux they come from
+/// fontconfig, loaded at run time.
+pub fn missing_fonts() -> Option<&'static str> {
+    #[cfg(target_os = "linux")]
+    if fontconfig_sys::statics::LIB_RESULT.is_err() {
+        return Some("fontconfig (libfontconfig.so.1) is not installed, so no system font can be used; install fontconfig and fonts (e.g. apt install fontconfig fonts-ipaexfont)");
+    }
+    None
+}
+
 /// Print warnings unless --quiet.
 pub fn warner(quiet: bool, prog: &'static str) -> impl Fn(&str) {
     move |msg: &str| {

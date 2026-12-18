@@ -48,6 +48,9 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 
     let (inputs, output) = opts.positional.split_at(opts.positional.len() - 1);
     let scale = page_css::print_scale(&opts);
+    if let Some(why) = fuwafuwapdf::missing_fonts() {
+        warn(why);
+    }
     fuwafuwapdf::set_local_file_access(&opts);
     fuwafuwapdf::set_pdf_media(&opts)?;
     let font_css = fuwafuwapdf::default_font_css(&opts);

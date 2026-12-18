@@ -823,6 +823,7 @@ version = "0.2.0-dev"
 dependencies = [
  "chrono",
  "encoding_rs",
+ "fontique",
  "fulgur-core",
  "fulgur-raikiri",
  "hayro",
@@ -834,6 +835,7 @@ dependencies = [
  "regex-lite",
  "rquickjs",
  "shodo",
+ "yeslogic-fontconfig-sys",
 ]
 
 [[package]]

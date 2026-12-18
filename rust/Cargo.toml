@@ -31,6 +31,13 @@ rquickjs = "0.15"
 regex-lite = "0.1.9"
 encoding_rs = "0.8"
 
+# Load fontconfig at run time (dlopen "libfontconfig.so.1"), so the Linux
+# binary links nothing but glibc and runs on any distribution (manylinux).
+[target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.11.1", default-features = false, features = ["fontconfig-dlopen"] }
+# Only to tell whether it loaded.
+yeslogic-fontconfig-sys = { version = "6.0.2", features = ["dlopen"] }
+
 [profile.release]
 lto = "thin"
 codegen-units = 4
