@@ -199,7 +199,9 @@ def test_bold_is_synthesized_for_a_font_without_bold(tmp_path):
     html.write_text(f'<style>@font-face{{font-family:OnlyRegular;src:url("file://{font}")}}'
                     'p{font-family:OnlyRegular}</style><p>thin <b>bold</b> thin</p>')
     pdf = tmp_path / 'out.pdf'
-    assert cli.main(['-q', '--enable-local-file-access', str(html), str(pdf)]) == 0
+    # At full size (no 0.8 shrinking), as the thresholds below were set.
+    assert cli.main(['-q', '--enable-local-file-access', '--disable-smart-shrinking',
+                     str(html), str(pdf)]) == 0
     import pypdfium2
     image = pypdfium2.PdfDocument(str(pdf))[0].render(scale=3).to_pil().convert('L')
     dark = [x for x in range(image.width) if min(image.getpixel((x, y)) for y in range(0, 150)) < 128]
