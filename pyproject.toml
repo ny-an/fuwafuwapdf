@@ -31,6 +31,6 @@ Repository = "https://github.com/ny-an/fuwafuwapdf"
 # wheel; no Python code.
 bindings = "bin"
 manifest-path = "rust/Cargo.toml"
-# Not the folder of the old Python version (fuwafuwapdf/), so none of it
-# goes into the wheel.
-python-source = "rust"
+# Not the name of the old Python version's folder (fuwafuwapdf/), so none
+# of it goes into the wheel.
+module-name = "fuwafuwapdf_bin"
