@@ -43,10 +43,22 @@ pub enum Response {
     },
 }
 
+type Cached = (Vec<u8>, Option<String>, Url);
+
+/// Responses already fetched in this run: the image command lays a page
+/// out more than once, and each layout asks for the same resources.
+fn cache() -> &'static std::sync::Mutex<std::collections::HashMap<Url, Cached>> {
+    static CACHE: OnceLock<std::sync::Mutex<std::collections::HashMap<Url, Cached>>> = OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
 /// GET `url`, one hop.
 pub fn get(url: &Url) -> Result<Response, NetworkError> {
     if !matches!(url.scheme(), "http" | "https") {
         return Err(NetworkError::Other(format!("not an HTTP URL: {url}")));
+    }
+    if let Some((bytes, content_type, url)) = cache().lock().ok().and_then(|c| c.get(url).cloned()) {
+        return Ok(Response::Body { bytes, content_type, url });
     }
     let mut response = agent()
         .get(url.as_str())
@@ -76,6 +88,9 @@ pub fn get(url: &Url) -> Result<Response, NetworkError> {
         .limit(MAX_BODY)
         .read_to_vec()
         .map_err(|e| NetworkError::Other(format!("{url}: {e}")))?;
+    if let Ok(mut c) = cache().lock() {
+        c.insert(url.clone(), (bytes.clone(), content_type.clone(), url.clone()));
+    }
     Ok(Response::Body {
         bytes,
         content_type,
