@@ -18,3 +18,8 @@ changes, to be proposed upstream:
   table with `border-collapse: collapse` are centred on the cell's edges
   (its grid lines) instead of painted inside the cell, so the border between
   two cells is one width, not two, as in WebKit.
+
+`../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
+`LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
+run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`
+charts as SVG, as the Python version does with Node.js.

@@ -104,6 +104,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let transparent = opts.flag("transparent") && format == "png";
 
     let (source, base_dir) = read_input(input)?;
+    let source = fuwafuwapdf::with_charts(source)?;
     let title = title_of(&source);
     if let Some(path) = opts.value("user-style-sheet") {
         warn(&format!("--user-style-sheet {path} is not supported yet (ignored)"));

@@ -46,6 +46,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let mut pdfs = Vec::new();
     for input in inputs {
         let (source, base_dir) = read_input(input)?;
+        let source = fuwafuwapdf::with_charts(source)?;
         let title = opts.value("title").map(str::to_owned).or_else(|| title_of(&source));
         let css = page_css::build(&opts, title.as_deref().unwrap_or(""), &warn);
         let html = inject_head(&source, &format!("<style>{}{}</style>", page_css::DEFAULT_CSS, css));

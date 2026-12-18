@@ -1,5 +1,6 @@
 //! Shared parts of the `fuwafuwapdf` and `fuwafuwapdf-image` commands.
 
+pub mod charts;
 pub mod merge;
 pub mod options;
 pub mod page_css;
@@ -20,6 +21,15 @@ pub fn config(title: Option<&str>) -> fulgur_core::config::Config {
     config.margin = fulgur_core::config::Margin::uniform_mm(10.0);
     config.producer = Some(format!("fuwafuwapdf {}", env!("CARGO_PKG_VERSION")));
     config
+}
+
+/// The document with its ECharts charts drawn as inline SVG.
+pub fn with_charts(source: String) -> Result<String, Box<dyn std::error::Error>> {
+    if !charts::has_charts(&source) {
+        return Ok(source);
+    }
+    let font = std::env::var("FUWAFUWAPDF_CHART_FONT").unwrap_or_else(|_| "sans-serif".into());
+    Ok(charts::render_charts(&source, &font)?)
 }
 
 /// Print warnings unless --quiet.
