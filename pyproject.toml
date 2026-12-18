@@ -1,30 +1,36 @@
 [build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
 
 [project]
 name = "fuwafuwapdf"
-version = "0.1.9"
-description = "Lightweight wkhtmltopdf replacement: server-side ECharts SVG + WeasyPrint, drop-in for snappy"
+dynamic = ["version"]
+description = "Lightweight wkhtmltopdf/wkhtmltoimage replacement in one binary: drop-in for snappy"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
-requires-python = ">=3.10"
-dependencies = ["weasyprint>=70,<71"]  # the grid/flex patches target 70
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
+requires-python = ">=3.8"
+classifiers = [
+    "Programming Language :: Rust",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Topic :: Printing",
+]
 
 [project.optional-dependencies]
-image = ["pypdfium2>=4", "pillow>=10"]
-
-[project.scripts]
-fuwafuwapdf = "fuwafuwapdf.cli:main"
-fuwafuwapdf-image = "fuwafuwapdf.image:main"
-
-[tool.setuptools]
-packages = ["fuwafuwapdf"]
-
-[tool.setuptools.package-data]
-fuwafuwapdf = ["js/render.mjs", "js/package.json", "js/package-lock.json"]
+# Kept so that `pip install "fuwafuwapdf[image]"` still works: the image
+# command is always included now.
+image = []
 
 [project.urls]
 Homepage = "https://ny-an.github.io/fuwafuwapdf/"
 Repository = "https://github.com/ny-an/fuwafuwapdf"
+
+[tool.maturin]
+# The two commands (fuwafuwapdf, fuwafuwapdf-image) as executables in the
+# wheel; no Python code.
+bindings = "bin"
+manifest-path = "rust/Cargo.toml"
+# Not the folder of the old Python version (fuwafuwapdf/), so none of it
+# goes into the wheel.
+python-source = "rust"
