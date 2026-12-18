@@ -470,18 +470,39 @@ def test_pdf_zoom_keeps_paper_size(tmp_path):
     html, out = tmp_path / 'in.html', tmp_path / 'out.pdf'
     html.write_text('<style>@page{size:A4;margin:10mm}body{margin:0}</style>'
                     '<div style="width:50mm;height:10mm;background:#000"></div>')
-    assert cli.main(['-q', '--zoom', '2', str(html), str(out)]) == 0
+    for args, scale in (([], 2 * 0.8), (['--disable-smart-shrinking'], 2)):
+        assert cli.main(['-q', '--zoom', '2', *args, str(html), str(out)]) == 0
+        page = pypdfium2.PdfDocument(str(out))[0]
+        assert [round(v) for v in page.get_size()] == [595, 842]
+        box = [o for o in page.get_objects() if o.type == 2][0].get_bounds()
+        assert round(box[0]) == 28  # the margin is not zoomed
+        # The content is, and shrunk by 0.8 as wkhtmltopdf prints it.
+        assert round(box[2] - box[0]) == round(50 / 25.4 * 72 * scale)
+
+
+def test_pdf_ignores_the_documents_page_size_and_margins(tmp_path):
+    # As wkhtmltopdf: the paper and margins come from the options only.
+    import pypdfium2
+    html, out = tmp_path / 'in.html', tmp_path / 'out.pdf'
+    html.write_text('<style>@page{size:A5 landscape;margin:30mm}body{margin:0}</style>'
+                    '<div style="width:100px;height:10px;background:#000"></div>')
+    assert cli.main(['-q', str(html), str(out)]) == 0
     page = pypdfium2.PdfDocument(str(out))[0]
     assert [round(v) for v in page.get_size()] == [595, 842]
     box = [o for o in page.get_objects() if o.type == 2][0].get_bounds()
-    assert round(box[0]) == 28  # the margin is not zoomed
-    assert round(box[2] - box[0]) == round(50 / 25.4 * 72 * 2)  # the content is
+    assert round(box[0]) == 28
+    assert round(box[2] - box[0]) == 60  # 100px at 0.6pt
 
 
 def test_footer_line_spans_the_page():
-    css = cli.build_page_css({'footer-center': '[page]', 'footer-line': True}, '', print)
-    assert 'border-bottom: 0.5pt solid black' in css
-    assert '@bottom-left' not in css
+    # The three boxes draw it side by side, over the footer's spacing.
+    css = cli.build_page_css({'footer-center': '[page]', 'footer-line': True,
+                              'footer-spacing': '3'}, '', print)
+    for hpos in ('left', 'center', 'right'):
+        box = css.split(f'@bottom-{hpos} {{')[1].split('}')[0]
+        assert 'border-top: 0.5pt solid black' in box
+        assert 'margin-top: 3mm' in box
+    assert 'content: ""' in css.split('@bottom-left {')[1]
 
 
 def test_body_font_skips_commented_rules():
