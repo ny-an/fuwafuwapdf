@@ -141,7 +141,7 @@ impl FontCollection {
     /// built-in face and unknown identities use the documented stub metrics.
     pub fn metrics(&self, id: FontId, size: f32) -> FontMetrics {
         self.metrics_with_coords(id, size, &[])
-            .unwrap_or_else(|| self.rounded(stub_metrics(valid_size(size).unwrap_or(0.))))
+            .unwrap_or_else(|| self.rounded(size, stub_metrics(valid_size(size).unwrap_or(0.))))
     }
 
     /// Actual horizontal metrics at normalized variation coordinates, with
@@ -156,12 +156,12 @@ impl FontCollection {
         let size = valid_size(size)?;
         let data = self.font_data(id)?;
         if id.layer == self.root().layer.id && id.index == 0 {
-            return Some(self.rounded(stub_metrics(size)));
+            return Some(self.rounded(size, stub_metrics(size)));
         }
         #[cfg(test)]
         super::record_metric_font_ref_open();
         let font = FontRef::from_index(data.data.as_ref(), data.index).ok()?;
-        Some(self.rounded(self.overridden(
+        Some(self.rounded(size, self.overridden(
             id,
             size,
             horizontal_metrics_from_font(&font, size, coords),
@@ -187,10 +187,17 @@ impl FontCollection {
 
     /// `metrics` with the ascent, descent and line gap rounded to whole pixels
     /// when `FontOptions::whole_pixel_metrics` asks for it.
-    fn rounded(&self, mut metrics: FontMetrics) -> FontMetrics {
+    fn rounded(&self, size: f32, mut metrics: FontMetrics) -> FontMetrics {
         if self.layer.whole_pixel_metrics {
-            // fuwafuwapdf: up, as WebKit (and so wkhtmltopdf) rounds them;
-            // Blink rounds to the nearest. IPAexGothic at 8pt: 12px lines.
+            // fuwafuwapdf: as WebKit in wkhtmltopdf (Qt) measures them: the
+            // font at a whole pixel size, its ascent and descent rounded up.
+            // IPAexGothic at 8pt (10.67px, measured at 11px): 10 + 2 = 12px
+            // lines; at 13pt (17.33px, at 17px): 15 + 3 = 18px.
+            if size >= 1.0 && size.is_finite() {
+                let whole = size.round() / size;
+                metrics.ascent *= whole;
+                metrics.descent *= whole;
+            }
             metrics.ascent = (metrics.ascent - 1e-3).ceil();
             metrics.descent = (metrics.descent - 1e-3).ceil();
             metrics.line_gap = metrics.line_gap.round();
@@ -234,10 +241,10 @@ impl FontCollection {
         super::record_metric_font_ref_open();
         let font = FontRef::from_index(data.data.as_ref(), data.index).ok();
         let horizontal = if id.layer == self.root().layer.id && id.index == 0 {
-            Some(self.rounded(stub_metrics(size)))
+            Some(self.rounded(size, stub_metrics(size)))
         } else {
             font.as_ref().map(|font| {
-                self.rounded(self.overridden(
+                self.rounded(size, self.overridden(
                     id,
                     size,
                     horizontal_metrics_from_font(font, size, coords),

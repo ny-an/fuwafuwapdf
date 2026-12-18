@@ -10,5 +10,11 @@ changes, to be proposed upstream:
 
 `shodo/` is shodo 0.0.50 from crates.io, with this change:
 
-- `src/font/metrics.rs` `rounded`: whole-pixel ascent and descent round up,
-  as WebKit does (Blink rounds to the nearest).
+- `src/font/metrics.rs` `rounded`: whole-pixel ascent and descent are
+  measured at the nearest whole font size and rounded up, as WebKit in
+  wkhtmltopdf (Qt) does (Blink rounds to the nearest at the exact size).
+
+- `fulgur-raikiri/src/paint/mod.rs` `paint_box`: the borders of a cell of a
+  table with `border-collapse: collapse` are centred on the cell's edges
+  (its grid lines) instead of painted inside the cell, so the border between
+  two cells is one width, not two, as in WebKit.

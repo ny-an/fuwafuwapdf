@@ -1171,8 +1171,20 @@ fn paint_box(
     box_shadow::paint_inset(surface, &padding_box, slice, style, &mut raster.box_shadows);
     // CSS Backgrounds 3 §6: `border-image` does not apply to internal table
     // boxes in the collapsing border model.
-    if collapse == Collapse::Internal || !border_image::paint(surface, raster, rect, slice, style)?
-    {
+    if collapse == Collapse::Internal {
+        // fuwafuwapdf: the box of a cell runs to the grid lines, and a
+        // collapsed border is centred on its grid line (CSS 2.1 17.6.2), as
+        // WebKit paints it. Painting it inside the box doubled the borders
+        // between cells and moved the table's outer ones half a width in.
+        let w = slice.edges(border::widths(style));
+        let centred = border_box.inset(Edges {
+            top: -w.top / 2.0,
+            right: -w.right / 2.0,
+            bottom: -w.bottom / 2.0,
+            left: -w.left / 2.0,
+        });
+        border::paint_borders(surface, &centred, style, slice);
+    } else if !border_image::paint(surface, raster, rect, slice, style)? {
         border::paint_borders(surface, &border_box, style, slice);
     }
     Ok(())

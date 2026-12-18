@@ -30,6 +30,8 @@ const BOOL_OPTS: &[&str] = &[
     "no-stop-slow-scripts", "disable-toc-back-links", "enable-toc-back-links", "footer-line",
     "no-footer-line", "header-line", "no-header-line", "disable-dotted-lines",
     "disable-toc-links", "lowquality", "toc",
+    // wkhtmltoimage
+    "transparent", "disable-smart-width", "enable-smart-width",
 ];
 /// Options taking two values (`--name key value`).
 const PAIR_OPTS: &[&str] = &["cookie", "custom-header", "replace", "post", "post-file"];
@@ -89,10 +91,15 @@ impl Opts {
 
     /// Options given that this version neither handles nor ignores silently.
     pub fn unsupported(&self) -> Vec<&str> {
+        self.unsupported_except(&[])
+    }
+
+    /// As [`Opts::unsupported`], also accepting `extra` (the image command's own).
+    pub fn unsupported_except(&self, extra: &[&str]) -> Vec<&str> {
         self.order
             .iter()
             .map(String::as_str)
-            .filter(|n| !SILENT.contains(n) && !HANDLED.contains(n))
+            .filter(|n| !SILENT.contains(n) && !HANDLED.contains(n) && !extra.contains(n))
             .collect()
     }
 }
