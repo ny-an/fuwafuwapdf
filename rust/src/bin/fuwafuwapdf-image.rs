@@ -106,7 +106,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let out_height = int(&opts, "height", 0, 0)?;
     let transparent = opts.flag("transparent") && format == "png";
 
-    let (source, base_dir) = read_input(input)?;
+    let (source, base) = read_input(input)?;
     let source = fuwafuwapdf::with_charts(source)?;
     let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
     let title = title_of(&source);
@@ -116,16 +116,21 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let layout_height = if out_height > 0 { out_height as f32 / zoom } else { MEASURE_HEIGHT };
     // `fix`: a second try for documents in quirks mode, where the root box
     // fills the page and the marker after it goes to the page's foot.
-    let layout = |fix: bool| -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    // `shown`: whether the marker is painted. A marker that starts partway
+    // down a pixel row tints that row, so the image is painted again from a
+    // layout with the marker in place but not shown.
+    let layout = |fix: bool, shown: bool| -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         let mark = if out_height > 0 {
             String::new()
         } else {
+            let color = if shown {
+                format!("rgb({},{},{})", MARK[0], MARK[1], MARK[2])
+            } else {
+                "transparent".to_owned()
+            };
             format!(
                 "html::after{{content:\"\";display:block;clear:both;height:{MARK_PX}px;\
-                 background:rgb({},{},{})}}{}",
-                MARK[0],
-                MARK[1],
-                MARK[2],
+                 background:{color}}}{}",
                 if fix { "html{height:0 !important}" } else { "" }
             )
         };
@@ -140,18 +145,23 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             layout_height,
         );
         let html = inject_head(&source, &format!("<style>{css}</style>"));
-        Ok(fulgur_raikiri::render_html(&html, base_dir.as_deref(), &config(title.as_deref()))?)
+        Ok(fuwafuwapdf::render(&html, &base, &config(title.as_deref()))?)
     };
 
     let scale = zoom * 96.0 / 72.0; // PDF points -> output px
     let bg = if transparent { TRANSPARENT } else { WHITE };
-    let mut bytes = layout(false)?;
+    let mut fix = false;
+    let mut bytes = layout(fix, true)?;
     let mut end = None;
     if out_height == 0 {
         end = content_end(bytes.clone(), scale, out_width)?;
         if end.is_none() {
-            bytes = layout(true)?;
+            fix = true;
+            bytes = layout(fix, true)?;
             end = content_end(bytes.clone(), scale, out_width)?;
+        }
+        if let Some((_, true)) = end {
+            bytes = layout(fix, false)?;
         }
         if end.is_none() {
             // The marker went to a later page.
@@ -167,7 +177,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let cache = RenderCache::new();
     let (pw, ph) = page.render_dimensions();
     let full_w = ((pw * scale).round() as u32).min(out_width).max(1);
-    let height = end.unwrap_or_else(|| ((ph * scale).round() as u32).min(out_height).max(1));
+    let height = end.map(|(y, _)| y).unwrap_or_else(|| ((ph * scale).round() as u32).min(out_height).max(1));
     let image = raster(page, &cache, scale, full_w, height, bg);
     let (cx, cy) = (int(&opts, "crop-x", 0, 0)?, int(&opts, "crop-y", 0, 0)?);
     let (cw, ch) = (int(&opts, "crop-w", 0, 0)?, int(&opts, "crop-h", 0, 0)?);
@@ -210,7 +220,8 @@ fn raster<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, s: f32, w: u32, h: u3
 
 /// Where the end marker starts on the first page, in output px: a coarse
 /// raster finds it roughly, a full-size one of the strip above it exactly.
-fn content_end(pdf: Vec<u8>, scale: f32, out_width: u32) -> Result<Option<u32>, Box<dyn std::error::Error>> {
+/// Also whether the row above it is tinted by the marker.
+fn content_end(pdf: Vec<u8>, scale: f32, out_width: u32) -> Result<Option<(u32, bool)>, Box<dyn std::error::Error>> {
     let pdf = Pdf::new(pdf).map_err(|e| format!("cannot read the laid-out page: {e:?}"))?;
     let pages = pdf.pages();
     let page = &pages[0];
@@ -235,7 +246,14 @@ fn content_end(pdf: Vec<u8>, scale: f32, out_width: u32) -> Result<Option<u32>, 
     while y > 0 && exact(pixel(&probe, xm, y - 1)) {
         y -= 1;
     }
-    Ok(Some(y.max(1)))
+    let y = y.max(1);
+    // Green over red and blue, unlike the row above it: some of the marker.
+    let greenish = |p: [u8; 4]| p[1] > p[0].saturating_add(60) && p[1] > p[2].saturating_add(60);
+    let tinted = (0..8).map(|i| (full_w * (2 * i + 1) / 16).min(full_w - 1)).any(|x| {
+        let p = pixel(&probe, x, y - 1);
+        greenish(p) && (y < 2 || pixel(&probe, x, y - 2) != p)
+    });
+    Ok(Some((y, tinted)))
 }
 
 /// Unpremultiplied RGBA of one pixel.

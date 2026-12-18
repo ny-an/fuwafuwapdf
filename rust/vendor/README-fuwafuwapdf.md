@@ -8,6 +8,12 @@ changes, to be proposed upstream:
 - `src/paint/mod.rs` `paint_glyph_run`: draw synthetic bold (stroke the
   outlines) when Raikiri reports `synthesis.embolden`.
 
+- `src/web.rs` (new, with `ureq`), `src/bundle.rs` `Sandbox::fetch_one_hop`
+  and `Source::Remote` / `render_html_at_url` in `src/lib.rs`: `http:` and
+  `https:` resources are fetched (30 s, 64 MiB each, redirects one hop at a
+  time through Raikiri), and a document fetched from a URL resolves its
+  references against it with no local file readable, as in wkhtmltopdf.
+
 `shodo/` is shodo 0.0.50 from crates.io, with this change:
 
 - `src/font/metrics.rs` `rounded`: whole-pixel ascent and descent are

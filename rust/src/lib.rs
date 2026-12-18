@@ -43,19 +43,72 @@ pub fn warner(quiet: bool, prog: &'static str) -> impl Fn(&str) {
     }
 }
 
-pub fn read_input(src: &str) -> Result<(String, Option<PathBuf>), Box<dyn std::error::Error>> {
+/// Where a document's relative references resolve.
+pub enum Base {
+    /// A local directory (or none: `about:blank`).
+    Dir(Option<PathBuf>),
+    /// The URL the document came from.
+    Url(fulgur_raikiri::Url),
+}
+
+/// Lay out and paint `html` with its references resolving against `base`.
+pub fn render(html: &str, base: &Base, config: &fulgur_core::config::Config) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    Ok(match base {
+        Base::Dir(dir) => fulgur_raikiri::render_html(html, dir.as_deref(), config)?,
+        Base::Url(url) => fulgur_raikiri::render_html_at_url(html, url, config)?,
+    })
+}
+
+pub fn read_input(src: &str) -> Result<(String, Base), Box<dyn std::error::Error>> {
     if src == "-" {
         let mut data = Vec::new();
         std::io::stdin().read_to_end(&mut data)?;
-        return Ok((decode(data), std::env::current_dir().ok()));
+        return Ok((decode(data), Base::Dir(std::env::current_dir().ok())));
     }
     if src.starts_with("http://") || src.starts_with("https://") {
-        return Err(UsageError(format!("{src}: URLs are not supported yet")).into());
+        let mut url = fulgur_raikiri::Url::parse(src).map_err(|e| UsageError(format!("{src}: {e}")))?;
+        // Follow redirects here: the document's URL is where it ends up.
+        for _ in 0..10 {
+            match fulgur_raikiri::web::get(&url).map_err(|e| UsageError(format!("{src}: {e}")))? {
+                fulgur_raikiri::web::Response::Redirect { location, .. } => url = location,
+                fulgur_raikiri::web::Response::Body { bytes, content_type, url } => {
+                    return Ok((decode_with_charset(bytes, content_type.as_deref()), Base::Url(url)));
+                }
+            }
+        }
+        return Err(UsageError(format!("{src}: too many redirects")).into());
     }
     let path = Path::new(src);
     let data = std::fs::read(path).map_err(|e| UsageError(format!("{src}: {e}")))?;
     let dir = path.parent().map(|p| if p.as_os_str().is_empty() { PathBuf::from(".") } else { p.to_path_buf() });
-    Ok((decode(data), dir))
+    Ok((decode(data), Base::Dir(dir)))
+}
+
+/// A fetched page as text: in the charset its `Content-Type` names, or else
+/// the one a `<meta>` in its first 1024 bytes names, or else UTF-8.
+pub fn decode_with_charset(data: Vec<u8>, content_type: Option<&str>) -> String {
+    let label = content_type
+        .and_then(|t| charset_in(t))
+        .or_else(|| {
+            let head = String::from_utf8_lossy(&data[..data.len().min(1024)]).to_ascii_lowercase();
+            charset_in(&head)
+        });
+    match label.and_then(|l| encoding_rs::Encoding::for_label(l.as_bytes())) {
+        Some(enc) if enc != encoding_rs::UTF_8 => enc.decode(&data).0.into_owned(),
+        _ => decode(data),
+    }
+}
+
+/// The value of the first `charset=` in `text`.
+fn charset_in(text: &str) -> Option<String> {
+    let lower = text.to_ascii_lowercase();
+    let at = lower.find("charset=")? + 8;
+    let value: String = lower[at..]
+        .trim_start_matches(['"', '\''])
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':' | '.'))
+        .collect();
+    (!value.is_empty()).then_some(value)
 }
 
 pub fn decode(mut data: Vec<u8>) -> String {
@@ -63,6 +116,19 @@ pub fn decode(mut data: Vec<u8>) -> String {
         data.drain(..3);
     }
     String::from_utf8(data).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn charsets() {
+        let sjis = encoding_rs::SHIFT_JIS.encode("請求書").0.into_owned();
+        assert_eq!(super::decode_with_charset(sjis.clone(), Some("text/html; charset=Shift_JIS")), "請求書");
+        let mut page = b"<meta charset=\"shift_jis\">".to_vec();
+        page.extend(&sjis);
+        assert!(super::decode_with_charset(page, None).ends_with("請求書"));
+        assert_eq!(super::decode_with_charset("請求書".as_bytes().to_vec(), None), "請求書");
+    }
 }
 
 pub fn find_ci(haystack: &str, needle: &str) -> Option<usize> {

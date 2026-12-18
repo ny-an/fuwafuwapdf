@@ -7,6 +7,7 @@
 use fulgur_core::units::F32Units;
 use fulgur_core::{AssetBundle, Config, Error, Result};
 pub use raikiri_html::SvgRendering;
+pub use url::Url;
 use raikiri_html::{
     LayoutConfig, LayoutOptions, LayoutStatus, PageDefaults, RenderResources, layout,
     parse_html_with_resources,
@@ -132,6 +133,21 @@ pub fn render_with_options(
     render_source(Source::File(input), config, &Renderer::new(*options)?)
 }
 
+/// fuwafuwapdf: lay out and paint HTML fetched from `url`. Its references
+/// resolve against `url`; `http:` and `https:` resources are fetched, local
+/// files are not readable.
+///
+/// # Errors
+/// As [`render_html`].
+pub fn render_html_at_url(html: &str, url: &url::Url, config: &Config) -> Result<Vec<u8>> {
+    validate_render(config)?;
+    render_source(
+        Source::Remote { html, url },
+        config,
+        &Renderer::new(RenderOptions::default())?,
+    )
+}
+
 /// Lay out and paint an HTML string using default rendering resources.
 ///
 /// Relative URLs resolve against `base_dir`, and local resources are limited
@@ -187,6 +203,9 @@ enum Source<'a> {
         html: &'a str,
         base_dir: Option<&'a Path>,
     },
+    /// fuwafuwapdf: HTML fetched from `url`, which its relative references
+    /// resolve against; no local file is readable.
+    Remote { html: &'a str, url: &'a url::Url },
 }
 
 impl<'a> Source<'a> {
@@ -194,7 +213,7 @@ impl<'a> Source<'a> {
     fn html(self) -> Result<Cow<'a, [u8]>> {
         Ok(match self {
             Self::File(input) => Cow::Owned(std::fs::read(input)?),
-            Self::Html { html, .. } => Cow::Borrowed(html.as_bytes()),
+            Self::Html { html, .. } | Self::Remote { html, .. } => Cow::Borrowed(html.as_bytes()),
         })
     }
 
@@ -206,6 +225,7 @@ impl<'a> Source<'a> {
                 let document_url = files.document_url(input)?;
                 Ok((files, document_url))
             }
+            Self::Remote { url, .. } => Ok((files::BaseDirectoryProvider::none(), url.clone())),
             Self::Html { base_dir, .. } => {
                 let files = match base_dir {
                     Some(dir) => files::BaseDirectoryProvider::for_directory(dir)?,
@@ -417,6 +437,9 @@ fn important(set: bool) -> &'static str {
 
 #[cfg(test)]
 mod tests;
+
+/// fuwafuwapdf: HTTP(S) fetching.
+pub mod web;
 
 mod bundle;
 mod files;

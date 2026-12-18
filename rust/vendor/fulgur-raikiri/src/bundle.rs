@@ -91,6 +91,10 @@ impl NetworkProvider for Sandbox {
                     .content_type(file.content_type.map(str::to_string)),
             ));
         }
+        // fuwafuwapdf: http(s) resources are fetched, as wkhtmltopdf does.
+        if matches!(request.url.scheme(), "http" | "https") {
+            return crate::web::fetch_one_hop(request);
+        }
         self.files.fetch_one_hop(request)
     }
 }

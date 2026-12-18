@@ -50,13 +50,13 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let scale = page_css::print_scale(&opts);
     let mut pdfs = Vec::new();
     for input in inputs {
-        let (source, base_dir) = read_input(input)?;
+        let (source, base) = read_input(input)?;
         let source = fuwafuwapdf::with_charts(source)?;
         let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
         let title = opts.value("title").map(str::to_owned).or_else(|| title_of(&source));
         let css = page_css::build(&opts, title.as_deref().unwrap_or(""), &warn, scale);
         let html = inject_head(&source, &format!("<style>{}{legacy}{}</style>", page_css::DEFAULT_CSS, css));
-        let pdf = fulgur_raikiri::render_html(&html, base_dir.as_deref(), &config(title.as_deref()))?;
+        let pdf = fuwafuwapdf::render(&html, &base, &config(title.as_deref()))?;
         pdfs.push(fuwafuwapdf::scale::scale_pages(&pdf, scale)?);
     }
     let pdf = if pdfs.len() == 1 { pdfs.pop().unwrap() } else { fuwafuwapdf::merge::merge(&pdfs)? };
