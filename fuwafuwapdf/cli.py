@@ -129,6 +129,11 @@ def parse_args(argv, extra_bool=()):
     return opts, multi, positional
 
 
+# How much wkhtmltopdf shrinks the page when printing (WebKit's
+# printingMinimumShrinkFactor), unless --disable-smart-shrinking.
+SMART_SHRINK = 0.8
+
+
 def zoom_factor(opts):
     try:
         zoom = float(opts.get('zoom', 1))
@@ -211,11 +216,13 @@ def build_page_css(opts, title, warn, zoom=1):
             size = opts['page-size']
         if orientation:
             size = f"{size or 'A4'} {orientation}"
-    if size:
-        rules.append(f'size: {size}')
+    # wkhtmltopdf takes the paper and its margins from the options alone (A4
+    # and 10mm unless given): the document's own @page size and margins do
+    # not count. Its @page margin boxes do.
+    rules.append(f"size: {size or 'A4'}")
     for side in ('top', 'right', 'bottom', 'left'):
-        if opts.get(f'margin-{side}') is not None:
-            rules.append(f"margin-{side}: {length(opts[f'margin-{side}'])}")
+        value = opts.get(f'margin-{side}')
+        rules.append(f"margin-{side}: {length(value) if value is not None else '10mm'}")
 
     boxes = []
     for where, vpos in (('header', 'top'), ('footer', 'bottom')):
@@ -229,25 +236,26 @@ def build_page_css(opts, title, warn, zoom=1):
             font.append(f"font-family: {css_string(opts[f'{where}-font-name'])}")
         line = opts.get(f'{where}-line') and not opts.get(f'no-{where}-line')
         texts = [opts.get(f'{where}-{hpos}') for hpos in ('left', 'center', 'right')]
-        if line and any(texts):
-            # wkhtmltopdf's line spans the page width, whichever boxes have
-            # text: draw it on the edge of the page area.
-            rules.append(f'border-{vpos}: {0.5 / zoom:g}pt solid black')
+        # wkhtmltopdf's line runs under the header (over the footer) across
+        # the page area, --*-spacing away from it, whichever boxes have text:
+        # the three boxes side by side draw it.
+        line = line and any(texts)
+        inner = 'bottom' if vpos == 'top' else 'top'
         for hpos, text in zip(('left', 'center', 'right'), texts):
-            if not text:
+            if not text and not line:
                 continue
-            decl = [f'content: {header_content(text, title)}', *font]
-            decl.append('vertical-align: ' + ('bottom' if vpos == 'top' else 'top'))
+            content = header_content(text, title) if text else '""'
+            decl = [f'content: {content}', *font, f'vertical-align: {inner}']
             if opts.get(f'{where}-spacing'):
-                pad = 'bottom' if vpos == 'top' else 'top'
-                decl.append(f'padding-{pad}: ' +
+                decl.append(f'margin-{inner}: ' +
                             _unzoom(length(opts[f'{where}-spacing']), zoom))
+            if line:
+                # Each a third, so that the three meet whatever their text.
+                decl += [f'border-{inner}: {0.5 / zoom:g}pt solid black', 'width: 33.3333%']
             boxes.append(f'@{vpos}-{hpos} {{ {imp(decl)} }}')
         if opts.get(f'{where}-html'):
             warn(f'--{where}-html is not supported; use @page margin boxes or '
                  f'--{where}-left/center/right instead (ignored)')
-    if not rules and not boxes:
-        return None
     return '@page { ' + imp(rules) + ' ' + ' '.join(boxes) + ' }'
 
 
@@ -473,6 +481,10 @@ def _main(argv):
 
     *inputs, output = pos
     zoom = zoom_factor(opts)
+    # wkhtmltopdf prints the page at 0.8 times its size (WebKit's smart
+    # shrinking: 1 CSS px is 0.6 pt, not 0.75), unless told not to. The pages
+    # are laid out 1.25 times larger and shrunk on writing, as for --zoom.
+    pdf_zoom = zoom * (1 if opts.get('disable-smart-shrinking') else SMART_SHRINK)
     viewport = (None, None)
     if opts.get('viewport-size'):
         m = re.fullmatch(r'\s*(\d+)\s*(?:[xX]\s*(\d+))?\s*', str(opts['viewport-size']))
@@ -501,7 +513,7 @@ def _main(argv):
     title = opts.get('title') or (docs[0][2] if docs else '')
     fetcher = fetcher_for(opts, multi)
     stylesheets = []
-    page_css = build_page_css(opts, title, warn, zoom)
+    page_css = build_page_css(opts, title, warn, pdf_zoom)
     if page_css:
         stylesheets.append(CSS(string=page_css, url_fetcher=fetcher))
     # HTML attributes such as <img width>, <td bgcolor align valign> count, as
@@ -525,7 +537,7 @@ def _main(argv):
                               font_config=font_config))
         # --zoom enlarges the content on paper of the same size. Width media
         # queries match only with --viewport-size, as in wkhtmltopdf.
-        with page_zoom(zoom), media_viewport(*viewport), metric_scale(zoom):
+        with page_zoom(pdf_zoom), media_viewport(*viewport), metric_scale(zoom):
             rendered.append(HTML(string=s, base_url=b, url_fetcher=fetcher).render(
                 **{**render_opts, 'stylesheets': sheets}, font_config=font_config))
     document = rendered[0]
@@ -539,7 +551,7 @@ def _main(argv):
         # Write next to the output, then rename: no half-written PDF on failure.
         target = output + '.fuwafuwapdf-tmp'
     try:
-        document.write_pdf(target, zoom=zoom, **{k: v for k, v in render_opts.items()
+        document.write_pdf(target, zoom=pdf_zoom, **{k: v for k, v in render_opts.items()
                                                   if k != 'stylesheets'})
         if output != '-':
             os.replace(target, output)
