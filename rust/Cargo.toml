@@ -15,6 +15,10 @@ path = "src/main.rs"
 [dependencies]
 # Raikiri (fulgur's new layout backend). Pinned: the backend is still moving.
 fulgur-raikiri = { git = "https://github.com/fulgur-rs/fulgur", rev = "66336b11e023e6be10082b1280fad951430c1d00" }
+# Only to switch on wkhtmltopdf layout rules (vendor/raikiri-dom).
+raikiri-dom = "0.0.11"
+# Only to switch on wkhtmltopdf line heights (vendor/shodo).
+shodo = { path = "vendor/shodo", default-features = false }
 fulgur-core = { git = "https://github.com/fulgur-rs/fulgur", rev = "66336b11e023e6be10082b1280fad951430c1d00" }
 lopdf = "0.45"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -34,3 +38,4 @@ fulgur-raikiri = { path = "vendor/fulgur-raikiri" }
 
 [patch.crates-io]
 shodo = { path = "vendor/shodo" }
+raikiri-dom = { path = "vendor/raikiri-dom" }

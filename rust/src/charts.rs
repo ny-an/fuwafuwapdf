@@ -2,9 +2,11 @@
 //!
 //! Charts are declared in the HTML as
 //!
-//!     <script type="application/x-echarts" data-width="600" data-height="300">
-//!       { ...ECharts option as JSON... }
-//!     </script>
+//! ```html
+//! <script type="application/x-echarts" data-width="600" data-height="300">
+//!   { ...ECharts option as JSON... }
+//! </script>
+//! ```
 //!
 //! ECharts runs in QuickJS inside this binary (no Node.js): the same
 //! `echarts.min.js` as the Python version's Node renderer, with the same

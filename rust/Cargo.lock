@@ -788,8 +788,10 @@ dependencies = [
  "jpeg-encoder",
  "lopdf",
  "png 0.18.1",
+ "raikiri-dom",
  "regex-lite",
  "rquickjs",
+ "shodo",
 ]
 
 [[package]]
@@ -1903,8 +1905,6 @@ checksum = "dc33ff2d4973d518d823d61aa239014831e521c75da58e3df4840d3f47749d09"
 [[package]]
 name = "raikiri-dom"
 version = "0.0.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "920a374da7433f242e11c549356fbf65c7bdd660b28a6824fd59953e79715e69"
 dependencies = [
  "bitflags 2.13.2",
  "cssparser",

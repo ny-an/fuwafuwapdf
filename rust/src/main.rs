@@ -15,6 +15,10 @@ use fuwafuwapdf::{config, inject_head, page_css, read_input, title_of, warner};
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // Margins at the top of a page are truncated, as in wkhtmltopdf.
+    raikiri_dom::WK_PAGE_TOP_MARGINS.store(true, std::sync::atomic::Ordering::Relaxed);
+    raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(true, std::sync::atomic::Ordering::Relaxed);
+    shodo::WK_INTEGER_LINE_HEIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
     match run(&argv) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -43,14 +47,17 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let (inputs, output) = opts.positional.split_at(opts.positional.len() - 1);
+    let scale = page_css::print_scale(&opts);
     let mut pdfs = Vec::new();
     for input in inputs {
         let (source, base_dir) = read_input(input)?;
         let source = fuwafuwapdf::with_charts(source)?;
+        let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
         let title = opts.value("title").map(str::to_owned).or_else(|| title_of(&source));
-        let css = page_css::build(&opts, title.as_deref().unwrap_or(""), &warn);
-        let html = inject_head(&source, &format!("<style>{}{}</style>", page_css::DEFAULT_CSS, css));
-        pdfs.push(fulgur_raikiri::render_html(&html, base_dir.as_deref(), &config(title.as_deref()))?);
+        let css = page_css::build(&opts, title.as_deref().unwrap_or(""), &warn, scale);
+        let html = inject_head(&source, &format!("<style>{}{legacy}{}</style>", page_css::DEFAULT_CSS, css));
+        let pdf = fulgur_raikiri::render_html(&html, base_dir.as_deref(), &config(title.as_deref()))?;
+        pdfs.push(fuwafuwapdf::scale::scale_pages(&pdf, scale)?);
     }
     let pdf = if pdfs.len() == 1 { pdfs.pop().unwrap() } else { fuwafuwapdf::merge::merge(&pdfs)? };
     if output[0] == "-" {

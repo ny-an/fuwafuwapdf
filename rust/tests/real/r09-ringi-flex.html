@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>稟議書</title>
+<style>
+body { font-family: "IPAexGothic", "IPAGothic", sans-serif; font-size: 10pt; margin: 0; }
+.top { display: -webkit-box; display: flex; -webkit-box-pack: justify; justify-content: space-between; align-items: flex-start; }
+h1 { font-size: 20pt; margin: 0; }
+.stamps { display: -webkit-box; display: flex; }
+.stamps div { width: 18mm; border: 1px solid #333; margin-left: -1px; text-align: center; }
+.stamps div span { display: block; border-bottom: 1px solid #333; font-size: 8pt; background: #eee; }
+.stamps div i { display: block; height: 16mm; }
+.box { border: 1px solid #aaa; border-radius: 4px; padding: 3mm 4mm; margin-top: 4mm; }
+.box h3 { margin: 0 0 2mm; font-size: 10pt; color: #1f4e79; }
+dl { display: flex; flex-wrap: wrap; margin: 0; }
+dt { width: 28%; font-weight: bold; padding: 1.5mm 0; border-bottom: 1px dotted #ccc; }
+dd { width: 72%; margin: 0; padding: 1.5mm 0; border-bottom: 1px dotted #ccc; }
+.cb { margin-right: 6mm; }
+.cost { display: flex; } .cost div { flex: 1; text-align: center; border-right: 1px solid #ddd; }
+.cost div:last-child { border-right: 0; } .cost b { display: block; font-size: 14pt; }
+</style></head><body>
+<div class="top"><div><h1>稟議書</h1><div>起案日 2026年12月18日　起案者 開発部 試作</div></div>
+<div class="stamps"><div><span>社長</span><i></i></div><div><span>部長</span><i></i></div><div><span>課長</span><i></i></div><div><span>起案</span><i></i></div></div></div>
+<div class="box"><h3>件名</h3>帳票出力基盤の更新について</div>
+<div class="box"><h3>概要</h3><dl><dt>区分</dt><dd><label class="cb"><input type="checkbox" checked> 新規</label>
+<label class="cb"><input type="checkbox"> 更新</label><label class="cb"><input type="checkbox"> 廃止</label></dd>
+<dt>目的</dt><dd>PDF 出力に使う wkhtmltopdf の後継を導入し、保守が止まった部品をなくす。</dd>
+<dt>期間</dt><dd>2027年1月〜2027年3月</dd><dt>関係部署</dt><dd>開発部、情報システム部、経理部</dd></dl></div>
+<div class="box"><h3>費用</h3><div class="cost"><div>初期費用<b>¥0</b></div><div>月額<b>¥0</b></div><div>工数<b>12人日</b></div></div></div>
+<div class="box"><h3>理由</h3>現行の wkhtmltopdf は 2023 年に開発が終了しており、脆弱性の修正が出ない。互換の後継に切り替え、帳票の見た目を変えずに移行する。</div>
+</body></html>

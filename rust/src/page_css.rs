@@ -8,6 +8,8 @@ pub const DEFAULT_CSS: &str = concat!(
     "@page{size:A4;margin:10mm}",
     // WebKit 2012 put no space between Latin letters or digits and kana.
     "html{text-autospace:no-autospace}",
+    // Nor did it squeeze the blank half of adjacent full-width punctuation.
+    "html{text-spacing-trim:space-all}",
     // Old HTML alignment attributes (Raikiri maps none of them).
     ":where(:is(p,div,td,th,tr,tbody,thead,tfoot,h1,h2,h3,h4,h5,h6)[align=right i]){text-align:right}",
     ":where(:is(p,div,td,th,tr,tbody,thead,tfoot,h1,h2,h3,h4,h5,h6)[align=center i]){text-align:center}",
@@ -38,14 +40,98 @@ pub const DEFAULT_CSS: &str = concat!(
     "{display:inline-block;border:1px solid #767676;background:#efefef;padding:1px 6px;text-align:center}",
 );
 
-/// wkhtmltopdf lengths default to millimetres when no unit is given.
-fn length(value: &str, default_unit: &str) -> String {
-    let v = value.trim();
-    if !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-') {
-        format!("{v}{default_unit}")
-    } else {
-        v.to_owned()
+/// A length option in millimetres (`10`, `10mm`, `1in`, `0.5cm`, `20pt`...).
+fn mm(value: &str) -> Option<f32> {
+    let v = value.trim().to_ascii_lowercase();
+    let split = v.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-')).unwrap_or(v.len());
+    let n: f32 = v[..split].parse().ok()?;
+    let factor = match v[split..].trim() {
+        "" | "mm" => 1.0,
+        "cm" => 10.0,
+        "in" => 25.4,
+        "pt" => 25.4 / 72.0,
+        "pc" => 25.4 / 6.0,
+        "px" => 25.4 / 96.0,
+        _ => return None,
+    };
+    Some(n * factor)
+}
+
+/// Paper sizes wkhtmltopdf (Qt's QPrinter) knows, in millimetres.
+fn paper(name: &str) -> Option<(f32, f32)> {
+    let n = name.trim().to_ascii_lowercase();
+    let iso = |series: f32, k: i32| {
+        // A0 = 841 x 1189, B0 = 1000 x 1414; each next size halves the long side.
+        let (mut w, mut h) = if series == 0.0 { (841.0_f32, 1189.0_f32) } else { (1000.0, 1414.0) };
+        for _ in 0..k {
+            let half = (h / 2.0).floor();
+            h = w;
+            w = half;
+        }
+        (w, h)
+    };
+    Some(match n.as_str() {
+        "letter" => (215.9, 279.4),
+        "legal" => (215.9, 355.6),
+        "executive" => (190.5, 254.0),
+        "ledger" => (431.8, 279.4),
+        "tabloid" => (279.4, 431.8),
+        "folio" => (210.0, 330.0),
+        "c5e" => (163.0, 229.0),
+        "comm10e" => (105.0, 241.0),
+        "dle" => (110.0, 220.0),
+        _ => {
+            let (series, k) = n.split_at(1);
+            let k: i32 = k.parse().ok().filter(|k| (0..=10).contains(k))?;
+            match series {
+                "a" => iso(0.0, k),
+                "b" => iso(1.0, k),
+                _ => return None,
+            }
+        }
+    })
+}
+
+/// The paper and margins of the options, in mm, as wkhtmltopdf uses them:
+/// A4 portrait with 10 mm margins unless given. The document's own @page
+/// size and margins are ignored, as wkhtmltopdf ignores them.
+fn page_box(opts: &Opts, warn: &dyn Fn(&str)) -> ((f32, f32), [f32; 4]) {
+    let orientation = opts.value("orientation").unwrap_or("").to_ascii_lowercase();
+    let mut size = match (opts.value("page-width").and_then(mm), opts.value("page-height").and_then(mm)) {
+        (Some(w), Some(h)) => (w, h),
+        _ => {
+            let name = opts.value("page-size").unwrap_or("A4");
+            paper(name).unwrap_or_else(|| {
+                warn(&format!("unknown page size \"{name}\", using A4"));
+                (210.0, 297.0)
+            })
+        }
+    };
+    let long = size.0.max(size.1);
+    let short = size.0.min(size.1);
+    if orientation == "landscape" {
+        size = (long, short);
+    } else if orientation == "portrait" {
+        size = (short, long);
     }
+    let mut margins = [10.0; 4];
+    for (i, side) in ["top", "right", "bottom", "left"].iter().enumerate() {
+        if let Some(v) = opts.value(&format!("margin-{side}")) {
+            match mm(v) {
+                Some(m) => margins[i] = m,
+                None => warn(&format!("--margin-{side} {v} is not a length (ignored)")),
+            }
+        }
+    }
+    (size, margins)
+}
+
+/// How much smaller than CSS (0.75 pt per px) the PDF is printed: 0.8 for
+/// wkhtmltopdf's smart shrinking, times `--zoom`.
+pub fn print_scale(opts: &Opts) -> f32 {
+    let zoom = opts.value("zoom").and_then(|z| z.trim().parse::<f32>().ok()).filter(|z| z.is_finite() && *z > 0.0);
+    let smart = if opts.flag("disable-smart-shrinking") { 1.0 } else { crate::scale::SMART_SHRINK };
+    zoom.unwrap_or(1.0) * smart
 }
 
 fn css_string(s: &str) -> String {
@@ -107,57 +193,50 @@ fn imp(decls: &[String]) -> String {
     decls.iter().map(|d| format!("{d} !important; ")).collect()
 }
 
-pub fn build(opts: &Opts, title: &str, warn: &dyn Fn(&str)) -> String {
-    let mut rules = Vec::new();
-    let orientation = opts.value("orientation").unwrap_or("").to_ascii_lowercase();
-    let size = match (opts.value("page-width"), opts.value("page-height")) {
-        (Some(w), Some(h)) => {
-            let (w, h) = (length(w, "mm"), length(h, "mm"));
-            Some(format!("{w} {h}"))
-        }
-        _ => {
-            let base = opts.value("page-size").map(str::to_owned);
-            if orientation.is_empty() {
-                base
-            } else {
-                Some(format!("{} {orientation}", base.unwrap_or_else(|| "A4".into())))
-            }
-        }
-    };
-    if let Some(size) = size {
-        rules.push(format!("size: {size}"));
-    }
-    for side in ["top", "right", "bottom", "left"] {
-        if let Some(v) = opts.value(&format!("margin-{side}")) {
-            rules.push(format!("margin-{side}: {}", length(v, "mm")));
-        }
-    }
+/// The @page rule for the options. The page is laid out `1 / scale` times
+/// larger than the paper (scale::scale_pages shrinks it back), so all
+/// physical sizes here are divided by `scale`.
+pub fn build(opts: &Opts, title: &str, warn: &dyn Fn(&str), scale: f32) -> String {
+    let k = 1.0 / scale;
+    let ((w, h), [mt, mr, mb, ml]) = page_box(opts, warn);
+    let mut rules = vec![
+        format!("size: {}mm {}mm", w * k, h * k),
+        page_margins((w, h), [mt, mr, mb, ml], k),
+    ];
 
     let mut boxes = Vec::new();
     for (place, vpos) in [("header", "top"), ("footer", "bottom")] {
         let mut font = Vec::new();
-        if let Some(v) = opts.value(&format!("{place}-font-size")) {
-            font.push(format!("font-size: {}", length(v, "pt")));
-        } else {
-            font.push("font-size: 12pt".to_owned());
-        }
+        let pt = opts
+            .value(&format!("{place}-font-size"))
+            .and_then(|v| v.trim().trim_end_matches("pt").parse::<f32>().ok())
+            .unwrap_or(12.0);
+        font.push(format!("font-size: {}pt", pt * k));
         if let Some(v) = opts.value(&format!("{place}-font-name")) {
             font.push(format!("font-family: {}", css_string(v)));
         }
         let line = opts.flag(&format!("{place}-line")) && !opts.flag(&format!("no-{place}-line"));
         let texts: Vec<Option<&str>> =
             ["left", "center", "right"].iter().map(|h| opts.value(&format!("{place}-{h}"))).collect();
-        if line && texts.iter().any(Option::is_some) {
-            rules.push(format!("border-{vpos}: 0.5pt solid black"));
-        }
+        // The line runs under the header (over the footer) across the page
+        // area, `--*-spacing` away from it: the three boxes side by side draw
+        // it, so a line asks for all three.
+        let line = line && texts.iter().any(Option::is_some);
+        let inner = if vpos == "top" { "bottom" } else { "top" };
         for (hpos, text) in ["left", "center", "right"].iter().zip(&texts) {
-            let Some(text) = text else { continue };
-            let mut decl = vec![format!("content: {}", header_content(text, title))];
+            let content = match text {
+                Some(text) => header_content(text, title),
+                None if line => "\"\"".to_owned(),
+                None => continue,
+            };
+            let mut decl = vec![format!("content: {content}")];
             decl.extend(font.iter().cloned());
-            decl.push(format!("vertical-align: {}", if vpos == "top" { "bottom" } else { "top" }));
-            if let Some(sp) = opts.value(&format!("{place}-spacing")) {
-                let pad = if vpos == "top" { "bottom" } else { "top" };
-                decl.push(format!("padding-{pad}: {}", length(sp, "mm")));
+            decl.push(format!("vertical-align: {inner}"));
+            if let Some(sp) = opts.value(&format!("{place}-spacing")).and_then(mm) {
+                decl.push(format!("margin-{inner}: {}mm", sp * k));
+            }
+            if line {
+                decl.push(format!("border-{inner}: {}pt solid black", 0.5 * k));
             }
             boxes.push(format!("@{vpos}-{hpos} {{ {} }}", imp(&decl)));
         }
@@ -165,10 +244,20 @@ pub fn build(opts: &Opts, title: &str, warn: &dyn Fn(&str)) -> String {
             warn(&format!("--{place}-html is not supported; use @page margin boxes or --{place}-left/center/right instead (ignored)"));
         }
     }
-    if rules.is_empty() && boxes.is_empty() {
-        return String::new();
-    }
     format!("@page {{ {} {} }}", imp(&rules), boxes.join(" "))
+}
+
+/// The `margin` of the page, `k` times the paper's: WebKit lays the page
+/// area out in whole CSS pixels, so the right and bottom margins take what
+/// is left over from a page area rounded to whole pixels (a line that just
+/// fits the width breaks as in wkhtmltopdf).
+fn page_margins((w, h): (f32, f32), [mt, mr, mb, ml]: [f32; 4], k: f32) -> String {
+    let px = |mm: f32| mm * k * 96.0 / 25.4;
+    let area_w = px(w - ml - mr).round();
+    let area_h = px(h - mt - mb).round();
+    let right = (px(w) - px(ml) - area_w).max(0.0);
+    let bottom = (px(h) - px(mt) - area_h).max(0.0);
+    format!("margin: {}px {}px {}px {}px", px(mt), right, bottom, px(ml))
 }
 
 #[cfg(test)]
@@ -182,8 +271,22 @@ mod tests {
     }
 
     #[test]
-    fn lengths_default_to_mm() {
-        assert_eq!(length("10", "mm"), "10mm");
-        assert_eq!(length("1in", "mm"), "1in");
+    fn page_area_in_whole_pixels() {
+        // A4, 25mm left and right: 160mm is 604.72px at 0.8, laid out 755.9px.
+        let css = page_margins((210.0, 297.0), [25.0, 25.0, 20.0, 25.0], 1.25);
+        let v: Vec<f32> = css[8..].split("px").filter_map(|x| x.trim().parse().ok()).collect();
+        let width = 210.0 * 1.25 * 96.0 / 25.4 - v[1] - v[3];
+        assert!((width - 756.0).abs() < 0.01, "{css}");
     }
+
+    #[test]
+    fn paper_sizes() {
+        assert_eq!(paper("A4"), Some((210.0, 297.0)));
+        assert_eq!(paper("a5"), Some((148.0, 210.0)));
+        assert_eq!(paper("B5"), Some((176.0, 250.0)));
+        assert_eq!(paper("Letter"), Some((215.9, 279.4)));
+        assert_eq!(mm("1in"), Some(25.4));
+        assert_eq!(mm("15"), Some(15.0));
+    }
+
 }

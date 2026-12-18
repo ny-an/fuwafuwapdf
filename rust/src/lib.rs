@@ -1,9 +1,11 @@
 //! Shared parts of the `fuwafuwapdf` and `fuwafuwapdf-image` commands.
 
 pub mod charts;
+pub mod legacy;
 pub mod merge;
 pub mod options;
 pub mod page_css;
+pub mod scale;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};

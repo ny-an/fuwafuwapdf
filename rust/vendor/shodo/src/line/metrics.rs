@@ -157,6 +157,14 @@ fn font_extents(
         LineHeight::Px(v) => v,
         LineHeight::Number(n) => n * s.font_size,
     };
+    let h = if !matches!(s.line_height, LineHeight::Normal)
+        && crate::WK_INTEGER_LINE_HEIGHT.load(std::sync::atomic::Ordering::Relaxed)
+    {
+        // The small allowance keeps 1.2 * 15 (17.999...) at 18.
+        (h + 1e-3).floor()
+    } else {
+        h
+    };
     let lead = (h - a - d) / 2.0;
     (a, d, lead)
 }

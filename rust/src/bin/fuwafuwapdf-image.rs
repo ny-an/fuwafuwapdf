@@ -41,6 +41,9 @@ const IMAGE_OPTS: &[&str] = &[
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // Fixed table columns as wkhtmltoimage sizes them.
+    raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(true, std::sync::atomic::Ordering::Relaxed);
+    shodo::WK_INTEGER_LINE_HEIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
     match run(&argv) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -105,6 +108,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 
     let (source, base_dir) = read_input(input)?;
     let source = fuwafuwapdf::with_charts(source)?;
+    let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
     let title = title_of(&source);
     if let Some(path) = opts.value("user-style-sheet") {
         warn(&format!("--user-style-sheet {path} is not supported yet (ignored)"));
@@ -128,7 +132,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         // Screenshots ignore the document's @page rules and forced breaks,
         // as browsers do: a screenshot is one long page.
         let css = format!(
-            "{}@page{{size:{}px {}px !important;margin:0 !important}}\
+            "{}{legacy}@page{{size:{}px {}px !important;margin:0 !important}}\
              *{{break-before:auto !important;break-after:auto !important;\
              page-break-before:auto !important;page-break-after:auto !important}}{mark}",
             page_css::DEFAULT_CSS,

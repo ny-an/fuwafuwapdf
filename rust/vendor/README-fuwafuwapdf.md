@@ -19,6 +19,24 @@ changes, to be proposed upstream:
   (its grid lines) instead of painted inside the cell, so the border between
   two cells is one width, not two, as in WebKit.
 
+- `src/lib.rs` `WK_INTEGER_LINE_HEIGHT`, read in `src/line/metrics.rs`
+  `font_extents`: a `line-height` other than `normal` is cut to whole CSS
+  pixels, as WebKit 2012 did (`1.8` at 14px gives 25px lines). Off unless
+  the binary turns it on.
+
+`raikiri-dom/` is raikiri-dom 0.0.11 from crates.io (MIT OR Apache-2.0),
+without its tests, benches and examples, with these changes, each behind a
+switch in `src/lib.rs` that only fuwafuwapdf's binaries turn on:
+
+- `WK_PAGE_TOP_MARGINS` (PDF only): the block-start margins that touch the
+  top of a page are truncated at the start of the document
+  (`layout/page_pipeline/leading_margins.rs`) and after a forced break
+  (`layout/page_pipeline/pagination_state.rs`, `landing_top` and the
+  `TransitionLanding`), not only after an unforced break, as wkhtmltopdf does.
+- `WK_FIXED_TABLE_WIDTHS` (PDF and image): in a `table-layout: fixed` table a
+  cell's `width` is its whole width, padding and border included
+  (`layout/table.rs` `normalize_fixed_cells`), as in WebKit 2012.
+
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
 run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`

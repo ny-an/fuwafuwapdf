@@ -119,6 +119,12 @@
 #![cfg_attr(not(test), forbid(unsafe_code))]
 #![cfg_attr(test, deny(unsafe_code))]
 
+/// fuwafuwapdf: resolve a `line-height` other than `normal` to whole CSS
+/// pixels, cutting off the fraction, as WebKit 2012 (wkhtmltopdf) did:
+/// `line-height: 1.8` at 14px gives lines of 25px, not 25.2px.
+pub static WK_INTEGER_LINE_HEIGHT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 pub mod accessibility;
 pub mod font;
 pub mod geometry;

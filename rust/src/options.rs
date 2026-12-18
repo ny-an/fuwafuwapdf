@@ -60,7 +60,7 @@ const HANDLED: &[&str] = &[
     "margin-bottom", "margin-left", "header-left", "header-center", "header-right",
     "footer-left", "footer-center", "footer-right", "header-font-size", "header-font-name",
     "footer-font-size", "footer-font-name", "header-line", "footer-line", "no-header-line",
-    "no-footer-line", "header-spacing", "footer-spacing", "title", "allow",
+    "no-footer-line", "header-spacing", "footer-spacing", "title", "allow", "zoom",
 ];
 
 #[derive(Debug, Clone, PartialEq)]

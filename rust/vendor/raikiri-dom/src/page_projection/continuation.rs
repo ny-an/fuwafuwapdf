@@ -1,0 +1,552 @@
+//! Where a page's content begins in source order.
+//!
+//! The paginator lays the whole document out once at one inline size. When a
+//! later page has a different content width, a caller lays a copy of the
+//! document out again at that width and resumes from the source position at
+//! which the page began in the first layout. This module finds that position
+//! on a projected page, measures it in another layout, and prepares the
+//! cascade of the relayout so that nothing before the position adds a break.
+
+use super::records::{PageFragmentItem, PageFragmentKind};
+use crate::Document;
+use crate::layout::is_floating_box_for_pagination;
+use raikiri_style::CascadeResult;
+use raikiri_style::property::{BreakBetween, BreakInside, DisplayValue, PageValue, PositionValue};
+use raikiri_traits::{NodeId, NodeKind};
+
+/// Prepare from the final layout, before publishing the page snapshot.
+pub(super) fn prepare_lines(
+    document: &Document,
+    pages: &[super::records::PageFragment],
+    work: &mut crate::layout::ProjectionWork<'_, '_>,
+) -> Result<
+    Option<std::sync::Arc<crate::layout::ifc::text_lines::TextLineIndex>>,
+    raikiri_traits::LayoutError,
+> {
+    let mut lines = crate::layout::ifc::text_lines::TextLineIndex::default();
+    for page in pages {
+        for item in &page.items {
+            work.check()?;
+            if item.kind == PageFragmentKind::Text {
+                lines.prepare_for(document, item.node_id.0 as usize, || work.check())?;
+            }
+        }
+    }
+    Ok((!lines.is_empty()).then(|| std::sync::Arc::new(lines)))
+}
+
+/// A box that crosses the start of a page: it began on an earlier page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct CrossingBox {
+    /// The box's node.
+    pub node: NodeId,
+    /// How many fragments the box has on the pages before the page.
+    pub earlier_fragments: u32,
+    /// Offset of the box's top from the page's content origin; negative,
+    /// as the box began above the page.
+    pub top: f32,
+}
+
+/// The first content of a page, in source order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PageStartToken {
+    /// The page begins with the first fragment of this node: a block-level
+    /// box, or a text node whose paragraph starts on the page.
+    Node(usize),
+    /// The page begins inside a paragraph, with the line whose first source
+    /// text is byte `offset` of text node `text`.
+    Line {
+        /// Text node holding the first character of the line.
+        text: usize,
+        /// UTF-8 byte offset of that character within the text node.
+        offset: u32,
+    },
+}
+
+impl PageStartToken {
+    /// The node the token belongs to.
+    pub fn node(self) -> usize {
+        match self {
+            Self::Node(node) | Self::Line { text: node, .. } => node,
+        }
+    }
+}
+
+/// Where a page's content begins, and how far below the page's content
+/// origin that content starts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct PageStart {
+    /// The first content of the page.
+    pub token: PageStartToken,
+    /// Block offset of the token's top edge from the page's content origin,
+    /// in CSS px. Non-zero when a repeated header or a preserved margin comes
+    /// first.
+    pub offset: f32,
+}
+
+/// The tree-order position of every node reachable from the document root,
+/// indexed by node id; `u32::MAX` for the others.
+fn tree_positions(document: &Document) -> Vec<u32> {
+    let mut order = vec![u32::MAX; document.nodes.len()];
+    for (position, id) in document.preorder(document.root).enumerate() {
+        order[id] = u32::try_from(position).unwrap_or(u32::MAX);
+    }
+    order
+}
+
+/// Whether `node` or one of its ancestors is laid out outside the normal
+/// flow, so its start does not mark where the flow of a page begins. A box
+/// the painter moves down by a relative offset layout left to it, such as a
+/// relatively positioned table cell, is printed on the pages its painted
+/// position reaches, away from where layout put it in the flow.
+fn outside_normal_flow(document: &Document, cascade: &CascadeResult, node: usize) -> bool {
+    document.inclusive_ancestors(node).any(|id| {
+        document.nodes[id].kind() == NodeKind::Element
+            && cascade.computed.get(id).is_some_and(|_| {
+                is_floating_box_for_pagination(document, cascade, id)
+                    || matches!(
+                        document.nodes[id].position(),
+                        PositionValue::Absolute | PositionValue::Fixed | PositionValue::Running(_)
+                    )
+                    || crate::layout::painter_relative_shift_y(document, cascade, id) != 0.0
+            })
+    })
+}
+
+/// The first DOM text of paragraph line `line` of the inline formatting
+/// root `root`, as a text node and a byte offset in it.
+pub(crate) fn line_start(document: &Document, root: usize, line: usize) -> Option<(usize, u32)> {
+    let lines = document
+        .ifc_layout_node(root)?
+        .ifc
+        .as_ref()?
+        .lines
+        .as_ref()?;
+    let (node, range) = lines.lines.get(line)?.owners().next()?;
+    Some((node.0 as usize, range.start))
+}
+
+impl Document {
+    /// Where projected page `page_index` begins in source order.
+    ///
+    /// Reads the projection of the most recent
+    /// `Document::project_pages_with_control`. Repeated content, boxes
+    /// outside the normal flow and inline-level boxes are skipped. Returns
+    /// `None` when the page has no starting content this function can name,
+    /// for example a page that only continues one tall box, or one that
+    /// starts inside a multicolumn container.
+    pub fn page_start(&self, cascade: &CascadeResult, page_index: u32) -> Option<PageStart> {
+        self.first_page_start(cascade, [page_index])
+            .map(|(_, start)| start)
+    }
+
+    /// The first of the projected pages `page_indices`, in the order given,
+    /// whose start [`Document::page_start`] can name, with that start.
+    ///
+    /// Walks the document's source order once for all the pages.
+    pub fn first_page_start(
+        &self,
+        cascade: &CascadeResult,
+        page_indices: impl IntoIterator<Item = u32>,
+    ) -> Option<(u32, PageStart)> {
+        let order = tree_positions(self);
+        page_indices.into_iter().find_map(|page_index| {
+            Some((page_index, self.page_start_in(cascade, page_index, &order)?))
+        })
+    }
+
+    /// [`Document::page_start`], given the source order `order` of
+    /// [`tree_positions`].
+    fn page_start_in(
+        &self,
+        cascade: &CascadeResult,
+        page_index: u32,
+        order: &[u32],
+    ) -> Option<PageStart> {
+        let page = self.page_projection.page(page_index)?;
+        let mut start = page
+            .items
+            .iter()
+            .filter(|item| !item.is_repeat && !item.is_table_header_repeat)
+            .filter_map(|item| Some((item, self.item_start(item)?)))
+            .filter(|(item, _)| !outside_normal_flow(self, cascade, item.node_id.0 as usize))
+            .min_by_key(|(item, _)| order[item.node_id.0 as usize])?
+            .1;
+        let target = start.token.node();
+        // Columns are balanced over their whole container, so content
+        // inside one cannot resume from a single page start.
+        let in_columns = self
+            .ancestors(target)
+            .any(|id| self.nodes[id].multicol.is_some());
+        // Generated `::after` text of a box that began on an earlier page and
+        // ends in the flow before the token is content of the page that no
+        // token names: a relayout from the token would leave it out.
+        let generated_tail_before = page.items.iter().any(|item| {
+            let node = item.node_id.0 as usize;
+            !item.is_repeat
+                && item.fragment_index > 0
+                && !self.is_ancestor_or_self(node, target)
+                && !outside_normal_flow(self, cascade, node)
+                && crate::generated_content::is_in_flow_generated_text(
+                    cascade,
+                    node,
+                    raikiri_style::PseudoElem::After,
+                )
+        });
+        if in_columns || generated_tail_before {
+            return None;
+        }
+        // A line that the earlier layout let straddle the page's top edge
+        // starts the resumed page at its top. Other space above the token is
+        // reproduced only when it is a margin or a repeated header: the tail
+        // of a box that started on an earlier page ends elsewhere in another
+        // layout, so a page with such a tail starts at the token instead.
+        start.offset = start.offset.max(0.0);
+        let continues_above = page.items.iter().any(|item| {
+            let node = item.node_id.0 as usize;
+            !item.is_repeat
+                && !item.is_table_header_repeat
+                && item.fragment_index > 0
+                && item.rect.y < start.offset
+                && !self.is_ancestor_or_self(node, target)
+                && !self.is_ancestor_or_self(target, node)
+        });
+        if continues_above {
+            start.offset = 0.0;
+        }
+        Some(start)
+    }
+
+    /// The page start `item` names when it is the first content of its
+    /// page: the first fragment of a block-level box, or a text line.
+    fn item_start(&self, item: &PageFragmentItem) -> Option<PageStart> {
+        let node = item.node_id.0 as usize;
+        match item.kind {
+            PageFragmentKind::Box | PageFragmentKind::Replaced => {
+                let block_level = !self.nodes[node].in_ifc_subtree() && node != self.root;
+                (item.fragment_index == 0 && block_level).then_some(PageStart {
+                    token: PageStartToken::Node(node),
+                    offset: item.flow_box_y,
+                })
+            }
+            PageFragmentKind::Text => {
+                let lines = self
+                    .page_projection
+                    .continuation_lines
+                    .as_deref()?
+                    .get(node)?;
+                let first = lines.lines.first()?;
+                let line = lines.lines.get(item.line_range?.start as usize)?;
+                let token = match line.line {
+                    0 => PageStartToken::Node(node),
+                    index => {
+                        let (text, offset) = line_start(self, lines.root, index)?;
+                        PageStartToken::Line { text, offset }
+                    }
+                };
+                Some(PageStart {
+                    token,
+                    offset: item.flow_box_y + (line.top - first.top),
+                })
+            }
+        }
+    }
+
+    /// The nodes whose content starts on projected page `page_index`, or
+    /// continues onto it outside the normal flow, such as a float that
+    /// starts on an earlier page, but come before `token` in source order,
+    /// apart from the token's ancestors, in source order. `cascade` is the
+    /// one the document was laid out with.
+    ///
+    /// A relayout that resumes at the token compares these with the earlier
+    /// layout's, so that content the earlier layout ended before the page,
+    /// such as a float hanging below its block, does not spill onto it.
+    pub fn page_content_before(
+        &self,
+        cascade: &CascadeResult,
+        page_index: u32,
+        token: PageStartToken,
+    ) -> Vec<usize> {
+        let Some(page) = self.page_projection.page(page_index) else {
+            return Vec::new();
+        };
+        let order = tree_positions(self);
+        let target = token.node();
+        let mut nodes: Vec<usize> = page
+            .items
+            .iter()
+            .filter(|item| !item.is_repeat && !item.is_table_header_repeat)
+            // An empty box shows nothing wherever it lands.
+            .filter(|item| {
+                item.rect.height > 0.0
+                    && (item.fragment_index == 0
+                        || outside_normal_flow(self, cascade, item.node_id.0 as usize))
+            })
+            .map(|item| item.node_id.0 as usize)
+            .filter(|&node| order[node] < order[target] && !self.is_ancestor_or_self(node, target))
+            .collect();
+        nodes.sort_by_key(|&node| order[node]);
+        nodes.dedup();
+        nodes
+    }
+
+    /// Block offset of `token`'s top edge from the content origin of
+    /// projected page `page_index`, or `None` when the page does not hold
+    /// the token's start.
+    ///
+    /// A `Line` token is found only when a paragraph line starts at exactly
+    /// its text position, which [`Document::set_continuation_break`] ensures.
+    pub fn page_token_offset(&self, page_index: u32, token: PageStartToken) -> Option<f32> {
+        let page = self.page_projection.page(page_index)?;
+        let node = token.node();
+        page.items
+            .iter()
+            .filter(|item| {
+                item.node_id.0 as usize == node && !item.is_repeat && !item.is_table_header_repeat
+            })
+            .find_map(|item| match token {
+                PageStartToken::Node(_) => (item.fragment_index == 0).then_some(item.flow_box_y),
+                PageStartToken::Line { text, offset } => {
+                    let range = item.line_range?;
+                    let lines = self
+                        .page_projection
+                        .continuation_lines
+                        .as_deref()?
+                        .get(text)?;
+                    let first = lines.lines.first()?;
+                    lines
+                        .lines
+                        .get(range.start as usize..range.end as usize)?
+                        .iter()
+                        .find(|line| {
+                            line_start(self, lines.root, line.line) == Some((text, offset))
+                        })
+                        .map(|line| item.flow_box_y + (line.top - first.top))
+                }
+            })
+    }
+
+    /// Insert a forced line break before byte `offset` of text node `text`
+    /// in the next layout, or remove it with `None`.
+    ///
+    /// A relayout at another inline size uses this so that a paragraph that
+    /// a page split in an earlier layout has a line starting at the same text.
+    pub fn set_continuation_break(&mut self, at: Option<(usize, u32)>) {
+        if self.continuation_break != at {
+            self.continuation_break = at;
+            self.layout_dirty = true;
+        }
+    }
+
+    /// Record in the next layout that the box `at.0` starts a page `at.1`
+    /// below its top edge, or clear it with `None`.
+    ///
+    /// A relayout at another inline size uses this so that a box that an
+    /// earlier layout started a page after a forced break keeps the margin it
+    /// kept there: the relayout breaks before the box without a forced break
+    /// of its own, and an unforced break cuts the margin above a box.
+    pub fn set_continuation_margin(&mut self, at: Option<(usize, f32)>) {
+        if self.continuation_margin != at {
+            self.continuation_margin = at;
+            self.layout_dirty = true;
+        }
+    }
+
+    /// Lay the elements `roots` and their subtrees out as if they had
+    /// `display: none`, in `cascade`, while counters keep seeing them with
+    /// their own display.
+    ///
+    /// A relayout that resumes at a page start uses this for the content
+    /// wholly before the start, which an earlier layout already placed on
+    /// finished pages: the relayout spends no layout on it, but the counters
+    /// in effect after it, such as list item numbers, do not change. The
+    /// shared counter snapshots therefore stay valid. A layout of a few
+    /// pages uses it for the content wholly after them as well.
+    ///
+    /// Elements that shared their computed values before share the hidden
+    /// values after, so hiding many elements costs a copy per distinct value.
+    pub fn skip_layout(&mut self, cascade: &mut CascadeResult, roots: &[usize]) {
+        let mut hidden = Vec::new();
+        for &id in roots {
+            if let Some(computed) = cascade.computed.get(id)
+                && computed.display != DisplayValue::None
+            {
+                self.skipped_displays.insert(id, computed.display);
+                hidden.push(id);
+            }
+        }
+        if !hidden.is_empty() {
+            cascade
+                .computed
+                .change_each(hidden, |computed| computed.display = DisplayValue::None);
+            self.layout_dirty = true;
+        }
+    }
+
+    /// Continue, in a relayout that resumes at a page start, the boxes that
+    /// cross that start in an earlier layout, as [`Document::crossing_boxes`]
+    /// lists them.
+    ///
+    /// The next projection numbers their fragments after those of the
+    /// earlier pages and keeps the top the earlier layout gave them, which
+    /// the content left out of the relayout would otherwise move. The body,
+    /// which begins on the relayout's dropped first page, has no fragment on
+    /// the resumed page unless it is listed.
+    pub fn continue_fragments(&mut self, crossing: impl IntoIterator<Item = CrossingBox>) {
+        self.earlier_fragments = Some(
+            crossing
+                .into_iter()
+                .map(|crossing| (crossing.node, crossing))
+                .collect(),
+        );
+    }
+
+    /// Count, in the next projection, `count` more fragments for each box
+    /// `node` after the projected pages, where another layout of the
+    /// document goes on with it.
+    ///
+    /// A layout that keeps only the pages before a relayout at another page
+    /// width uses this for the boxes the relayout continues, so their last
+    /// fragment is the relayout's.
+    pub fn continue_fragments_after(&mut self, later: impl IntoIterator<Item = (NodeId, u32)>) {
+        self.later_fragments = later.into_iter().collect();
+    }
+
+    /// The boxes on projected page `page_index` that began on an earlier
+    /// page, by node.
+    pub fn crossing_boxes(&self, page_index: u32) -> Vec<CrossingBox> {
+        // Fragments are numbered in page order, so a box's lowest-numbered
+        // fragment on the page carries its count of earlier fragments. A box
+        // that begins on the page, with several fragments there such as one
+        // per column, has its first fragment among them.
+        let mut lowest: std::collections::BTreeMap<NodeId, CrossingBox> = Default::default();
+        let pages = self.page_projection.pages.iter();
+        for item in pages
+            .filter(|page| page.page_index == page_index)
+            .flat_map(|page| &page.items)
+            .filter(|item| !item.is_repeat && !item.is_table_header_repeat)
+        {
+            let candidate = CrossingBox {
+                node: item.node_id,
+                earlier_fragments: item.fragment_index,
+                top: item.flow_box_y,
+            };
+            lowest
+                .entry(item.node_id)
+                .and_modify(|current| {
+                    if candidate.earlier_fragments < current.earlier_fragments {
+                        *current = candidate;
+                    }
+                })
+                .or_insert(candidate);
+        }
+        lowest
+            .into_values()
+            .filter(|crossing| crossing.earlier_fragments > 0)
+            .collect()
+    }
+
+    /// The display counters see for element `id` whose computed display is
+    /// `display`: its own display when [`Document::skip_layout`] hid it.
+    pub(crate) fn counter_display(&self, id: usize, display: DisplayValue) -> DisplayValue {
+        self.skipped_displays.get(&id).copied().unwrap_or(display)
+    }
+
+    /// Keep the content before `token` from adding breaks of its own in a
+    /// relayout that resumes at `token`.
+    ///
+    /// Boxes wholly before the token lose their forced breaks and page
+    /// names, and the token and its ancestors lose break avoidance. The
+    /// relayout then breaks exactly where it places the token's page. The
+    /// paragraphs around the token keep their `orphans` and `widows` for the
+    /// breaks after it, as the earlier layout did: no break falls between
+    /// their lines at a `Node` token, and paged layout keeps no minimum of
+    /// lines on either side of the break before the line of a `Line` token,
+    /// which [`Document::set_continuation_break`] names.
+    ///
+    /// The dropped forced breaks and page names still give the boxes after
+    /// them clearance past the floats before them in the next paged layouts
+    /// of this document, as they did in the earlier layout: the floats that
+    /// ended before the token's page then stay above the token, rather than
+    /// running onto its page. A layout that also ignores the page names left
+    /// after the token, to measure where the token falls, keeps their
+    /// clearance the same way.
+    pub fn prepare_continuation_cascade(
+        &mut self,
+        cascade: &mut CascadeResult,
+        token: PageStartToken,
+    ) {
+        self.clearance_breaks = Some(ClearanceBreaks::of(cascade));
+        let target = token.node();
+        let order = tree_positions(self);
+        let target_order = order[target];
+        let mut ancestors = vec![false; self.nodes.len()];
+        for id in self.inclusive_ancestors(target) {
+            ancestors[id] = true;
+        }
+        // Only the values that change are written: the others stay shared
+        // with every other cascade result they came from.
+        for id in 0..cascade.computed.len() {
+            let computed = &cascade.computed[id];
+            if ancestors[id] {
+                if computed.break_inside != BreakInside::Auto
+                    || computed.break_before != BreakBetween::Auto
+                {
+                    let computed = &mut cascade.computed[id];
+                    computed.break_inside = BreakInside::Auto;
+                    computed.break_before = BreakBetween::Auto;
+                }
+            } else if order[id] < target_order {
+                if computed.break_before != BreakBetween::Auto
+                    || computed.break_after != BreakBetween::Auto
+                {
+                    let computed = &mut cascade.computed[id];
+                    computed.break_before = BreakBetween::Auto;
+                    computed.break_after = BreakBetween::Auto;
+                }
+                if let Some(page) = cascade.page_values.get_mut(id) {
+                    *page = PageValue::Auto;
+                }
+            }
+        }
+    }
+}
+
+/// The page values and forced breaks of a cascade, which paged layout gives
+/// clearance at forced page breaks by in place of those of a cascade that
+/// has since dropped them.
+#[derive(Clone, Debug)]
+pub(crate) struct ClearanceBreaks {
+    page_values: Vec<PageValue>,
+    breaks: Vec<(BreakBetween, BreakBetween)>,
+}
+
+impl ClearanceBreaks {
+    fn of(cascade: &CascadeResult) -> Self {
+        Self {
+            page_values: cascade.page_values.clone(),
+            breaks: cascade
+                .computed
+                .iter()
+                .map(|computed| (computed.break_before, computed.break_after))
+                .collect(),
+        }
+    }
+
+    /// `cascade` with these page values and forced breaks.
+    pub(crate) fn applied_to(&self, cascade: &CascadeResult) -> CascadeResult {
+        let mut cascade = cascade.clone();
+        cascade.page_values.clone_from(&self.page_values);
+        for (computed, &(before, after)) in cascade.computed.iter_mut().zip(&self.breaks) {
+            computed.break_before = before;
+            computed.break_after = after;
+        }
+        cascade
+    }
+}
+
+#[cfg(test)]
+mod tests;
