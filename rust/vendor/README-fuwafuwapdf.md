@@ -14,6 +14,19 @@ changes, to be proposed upstream:
   time through Raikiri), and a document fetched from a URL resolves its
   references against it with no local file readable, as in wkhtmltopdf.
 
+- `src/web.rs` `LOCAL_FILES` / `fetch_local`: when set, `file:` resources
+  follow wkhtmltopdf's `--enable-local-file-access` / `--allow` rules
+  instead of fulgur's "the document's own directory" rule.
+
+`raikiri-style/` is raikiri-style 0.0.11 from crates.io, without its tests and
+benches. Changed:
+
+- `src/lib.rs`: `pub static WK_MEDIA` (OnceLock<MediaContext>).
+- `src/media.rs` `MediaCondition::matches`: when `WK_MEDIA` is set, media
+  queries are evaluated against it instead of the layout's (print) context.
+  wkhtmltopdf uses screen media and a zero-sized viewport for PDFs (or
+  `--viewport-size`), print media with `--print-media-type`.
+
 `shodo/` is shodo 0.0.50 from crates.io, with this change:
 
 - `src/font/metrics.rs` `rounded`: whole-pixel ascent and descent are

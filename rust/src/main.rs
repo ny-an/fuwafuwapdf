@@ -48,15 +48,18 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 
     let (inputs, output) = opts.positional.split_at(opts.positional.len() - 1);
     let scale = page_css::print_scale(&opts);
+    fuwafuwapdf::set_local_file_access(&opts);
+    fuwafuwapdf::set_pdf_media(&opts)?;
+    let font_css = fuwafuwapdf::default_font_css(&opts);
     let user_css = fuwafuwapdf::user_style_sheet(opts.value("user-style-sheet"))?;
     let mut pdfs = Vec::new();
     for input in inputs {
-        let (source, base) = read_input(input)?;
-        let source = fuwafuwapdf::with_charts(source)?;
+        let (source, base) = read_input(input, opts.value("encoding"))?;
+        let source = fuwafuwapdf::with_charts(source, opts.value("fuwafuwapdf-chart-font"))?;
         let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
         let title = opts.value("title").map(str::to_owned).or_else(|| title_of(&source));
         let css = page_css::build(&opts, title.as_deref().unwrap_or(""), &warn, scale);
-        let html = inject_head(&source, &format!("<style>{}{legacy}{}</style>", page_css::DEFAULT_CSS, css));
+        let html = inject_head(&source, &format!("<style>{}{font_css}{legacy}{}</style>", page_css::DEFAULT_CSS, css));
         let pdf = fuwafuwapdf::render(&html, &base, &config(title.as_deref()), user_css.as_deref())?;
         pdfs.push(fuwafuwapdf::scale::scale_pages(&pdf, scale)?);
     }

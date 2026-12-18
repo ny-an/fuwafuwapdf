@@ -31,7 +31,11 @@ pub const DEFAULT_CSS: &str = concat!(
     "text-align:center;font-size:11px;line-height:11px;background:#fff}",
     ":where(input[type=radio i]){border-radius:50%}",
     ":where(input[type=checkbox i],input[type=radio i])::before{content:\"\"}",
-    ":where(input[type=checkbox i][checked])::before{content:\"\\2713\"}",
+    // A check mark glyph is missing from many fonts: WebKit's cross, drawn.
+    ":where(input[type=checkbox i][checked]){background:#fff url(\"data:image/svg+xml,\
+     %3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E\
+     %3Cpath d='M2 2L9 9M9 2L2 9' stroke='%23000' stroke-width='1.3'/%3E%3C/svg%3E\") \
+     center/100% 100% no-repeat}",
     ":where(input[type=radio i][checked])::before{content:\"\\25CF\";font-size:8px}",
     ":where(select) option{display:none}",
     ":where(select) option[selected]{display:inline}",

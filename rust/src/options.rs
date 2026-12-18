@@ -32,6 +32,8 @@ const BOOL_OPTS: &[&str] = &[
     "disable-toc-links", "lowquality", "toc",
     // wkhtmltoimage
     "transparent", "disable-smart-width", "enable-smart-width",
+    // fuwafuwapdf's own
+    "fuwafuwapdf-timing",
 ];
 /// Options taking two values (`--name key value`).
 const PAIR_OPTS: &[&str] = &["cookie", "custom-header", "replace", "post", "post-file"];
@@ -61,7 +63,8 @@ const HANDLED: &[&str] = &[
     "footer-left", "footer-center", "footer-right", "header-font-size", "header-font-name",
     "footer-font-size", "footer-font-name", "header-line", "footer-line", "no-header-line",
     "no-footer-line", "header-spacing", "footer-spacing", "title", "allow", "zoom",
-    "user-style-sheet",
+    "user-style-sheet", "encoding", "viewport-size", "print-media-type", "fuwafuwapdf-font",
+    "fuwafuwapdf-chart-font", "fuwafuwapdf-timing", "enable-local-file-access",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,8 +152,13 @@ pub fn parse(argv: &[String]) -> Result<Opts, UsageError> {
             i += 2;
             (name, Value::Text(v.clone()))
         };
-        if (name == "enable-local-file-access" || name == "disable-local-file-access") && value != Value::Flag {
-            return Err(UsageError(format!("--{name} takes no value")));
+        if name == "enable-local-file-access" || name == "disable-local-file-access" {
+            if value != Value::Flag {
+                return Err(UsageError(format!("--{name} takes no value")));
+            }
+            // The later one wins.
+            o.values.remove("enable-local-file-access");
+            o.values.remove("disable-local-file-access");
         }
         if REPEAT_OPTS.contains(&name.as_str()) {
             if let Value::Text(v) = &value {

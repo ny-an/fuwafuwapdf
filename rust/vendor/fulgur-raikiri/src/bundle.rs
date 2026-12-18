@@ -95,6 +95,11 @@ impl NetworkProvider for Sandbox {
         if matches!(request.url.scheme(), "http" | "https") {
             return crate::web::fetch_one_hop(request);
         }
+        if request.url.scheme() == "file"
+            && let Some(outcome) = crate::web::fetch_local(&request)
+        {
+            return outcome;
+        }
         self.files.fetch_one_hop(request)
     }
 }

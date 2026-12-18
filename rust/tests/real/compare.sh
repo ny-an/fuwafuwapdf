@@ -25,7 +25,7 @@ while IFS="$(printf '\t')" read -r name opts; do
   [ "$name" = r06-report-charts ] && wksrc=$OUT/r06-browser.html
   eval "set -- $opts"
   /usr/bin/time -f "$name wk %es %MKB" "$WK" -q --enable-local-file-access "$@" "$wksrc" "$OUT/$name-wk.pdf" 2>>"$OUT/time.txt" >/dev/null
-  /usr/bin/time -f "$name rs %es %MKB" "$RS" -q "$@" "$src" "$OUT/$name-rs.pdf" 2>>"$OUT/time.txt"
+  /usr/bin/time -f "$name rs %es %MKB" "$RS" -q --enable-local-file-access "$@" "$src" "$OUT/$name-rs.pdf" 2>>"$OUT/time.txt"
   if [ -n "${PY:-}" ]; then
     PYTHONPATH=/code /usr/bin/time -f "$name py %es %MKB" /venv/bin/python3 -m fuwafuwapdf.cli -q "$@" "$src" "$OUT/$name-py.pdf" 2>>"$OUT/time.txt"
   fi

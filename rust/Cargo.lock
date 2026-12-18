@@ -830,6 +830,7 @@ dependencies = [
  "lopdf",
  "png 0.18.1",
  "raikiri-dom",
+ "raikiri-style",
  "regex-lite",
  "rquickjs",
  "shodo",
@@ -2060,8 +2061,6 @@ dependencies = [
 [[package]]
 name = "raikiri-style"
 version = "0.0.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf80a0e9d28572c7b6892a2af76cfada2d7a9848e30597a697fbcb259ea73b27"
 dependencies = [
  "cssparser",
  "precomputed-hash",

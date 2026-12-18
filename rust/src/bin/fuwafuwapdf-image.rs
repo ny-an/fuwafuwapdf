@@ -106,10 +106,13 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let out_height = int(&opts, "height", 0, 0)?;
     let transparent = opts.flag("transparent") && format == "png";
 
-    let (source, base) = read_input(input)?;
-    let source = fuwafuwapdf::with_charts(source)?;
+    let (source, base) = read_input(input, opts.value("encoding"))?;
+    let source = fuwafuwapdf::with_charts(source, opts.value("fuwafuwapdf-chart-font"))?;
     let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
     let title = title_of(&source);
+    fuwafuwapdf::set_local_file_access(&opts);
+    fuwafuwapdf::set_image_media(out_width as f32 / zoom, out_height as f32 / zoom);
+    let font_css = fuwafuwapdf::default_font_css(&opts);
     let user_css = fuwafuwapdf::user_style_sheet(opts.value("user-style-sheet"))?;
     let layout_height = if out_height > 0 { out_height as f32 / zoom } else { MEASURE_HEIGHT };
     // `fix`: a second try for documents in quirks mode, where the root box
@@ -135,7 +138,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         // Screenshots ignore the document's @page rules and forced breaks,
         // as browsers do: a screenshot is one long page.
         let css = format!(
-            "{}{legacy}@page{{size:{}px {}px !important;margin:0 !important}}\
+            "{}{font_css}{legacy}@page{{size:{}px {}px !important;margin:0 !important}}\
              *{{break-before:auto !important;break-after:auto !important;\
              page-break-before:auto !important;page-break-after:auto !important}}{mark}",
             page_css::DEFAULT_CSS,

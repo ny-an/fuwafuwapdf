@@ -8,7 +8,7 @@ pub mod page_css;
 pub mod scale;
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use options::UsageError;
 
@@ -26,11 +26,14 @@ pub fn config(title: Option<&str>) -> fulgur_core::config::Config {
 }
 
 /// The document with its ECharts charts drawn as inline SVG.
-pub fn with_charts(source: String) -> Result<String, Box<dyn std::error::Error>> {
+pub fn with_charts(source: String, font: Option<&str>) -> Result<String, Box<dyn std::error::Error>> {
     if !charts::has_charts(&source) {
         return Ok(source);
     }
-    let font = std::env::var("FUWAFUWAPDF_CHART_FONT").unwrap_or_else(|_| "sans-serif".into());
+    let font = font
+        .map(str::to_owned)
+        .or_else(|| std::env::var("FUWAFUWAPDF_CHART_FONT").ok())
+        .unwrap_or_else(|| "sans-serif".into());
     Ok(charts::render_charts(&source, &font)?)
 }
 
@@ -74,36 +77,118 @@ pub fn render(
     })
 }
 
+/// Apply wkhtmltopdf's local-file rules: no local file unless
+/// `--enable-local-file-access`, or inside a folder given with `--allow`.
+pub fn set_local_file_access(opts: &options::Opts) {
+    use fulgur_raikiri::web::{LOCAL_FILES, LocalFiles};
+    let rule = if opts.flag("enable-local-file-access") {
+        LocalFiles::Any
+    } else {
+        LocalFiles::Inside(
+            opts.multi
+                .get("allow")
+                .into_iter()
+                .flatten()
+                .filter_map(|p| std::path::Path::new(p).canonicalize().ok())
+                .collect(),
+        )
+    };
+    let _ = LOCAL_FILES.set(rule);
+}
+
+/// The media wkhtmltopdf evaluates media queries against: screen (print with
+/// `--print-media-type`), in a viewport of `--viewport-size`, which is
+/// zero-sized when not given.
+pub fn set_pdf_media(opts: &options::Opts) -> Result<(), UsageError> {
+    use raikiri_style::{MediaContext, MediaType};
+    let (w, h) = match opts.value("viewport-size") {
+        Some(v) => {
+            let mut it = v.trim().splitn(2, ['x', 'X']);
+            let num = |s: Option<&str>| s.map(|s| s.trim().parse::<u32>());
+            match (num(it.next()), num(it.next())) {
+                (Some(Ok(w)), None) => (w, 0),
+                (Some(Ok(w)), Some(Ok(h))) => (w, h),
+                _ => return Err(UsageError("--viewport-size needs WIDTHxHEIGHT, e.g. 1280x1024".into())),
+            }
+        }
+        None => (0, 0),
+    };
+    let kind = if opts.flag("print-media-type") { MediaType::Print } else { MediaType::Screen };
+    let _ = raikiri_style::WK_MEDIA.set(MediaContext::with_viewport(kind, w, h));
+    Ok(())
+}
+
+/// A screenshot's media: screen, as wide as the image.
+pub fn set_image_media(width: f32, height: f32) {
+    use raikiri_style::{MediaContext, MediaType};
+    let _ = raikiri_style::WK_MEDIA.set(MediaContext::with_viewport(MediaType::Screen, width.round() as u32, height.round() as u32));
+}
+
+/// `--fuwafuwapdf-font` (or `FUWAFUWAPDF_FONT`): the font of text the
+/// document does not style and of the page's header and footer, as CSS.
+pub fn default_font_css(opts: &options::Opts) -> String {
+    let font = opts.value("fuwafuwapdf-font").map(str::to_owned).or_else(|| std::env::var("FUWAFUWAPDF_FONT").ok());
+    match font {
+        Some(f) if !f.trim().is_empty() && !f.contains(['{', '}', ';', '<']) => {
+            format!("html{{font-family:{f}}}@page{{font-family:{f}}}")
+        }
+        _ => String::new(),
+    }
+}
+
 /// The `--user-style-sheet` file (a path or an http(s) URL), as text.
 pub fn user_style_sheet(src: Option<&str>) -> Result<Option<String>, Box<dyn std::error::Error>> {
     let Some(src) = src else { return Ok(None) };
-    let (text, _) = read_input(src).map_err(|e| UsageError(format!("--user-style-sheet: {e}")))?;
+    let (text, _) = read_input(src, None).map_err(|e| UsageError(format!("--user-style-sheet: {e}")))?;
     Ok(Some(text))
 }
 
-pub fn read_input(src: &str) -> Result<(String, Base), Box<dyn std::error::Error>> {
+pub fn read_input(src: &str, encoding: Option<&str>) -> Result<(String, Base), Box<dyn std::error::Error>> {
     if src == "-" {
         let mut data = Vec::new();
         std::io::stdin().read_to_end(&mut data)?;
-        return Ok((decode(data), Base::Dir(std::env::current_dir().ok())));
+        return Ok((decode_as(data, encoding, None)?, Base::Dir(std::env::current_dir().ok())));
     }
-    if src.starts_with("http://") || src.starts_with("https://") {
+    let lower = src.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
         let mut url = fulgur_raikiri::Url::parse(src).map_err(|e| UsageError(format!("{src}: {e}")))?;
         // Follow redirects here: the document's URL is where it ends up.
         for _ in 0..10 {
             match fulgur_raikiri::web::get(&url).map_err(|e| UsageError(format!("{src}: {e}")))? {
                 fulgur_raikiri::web::Response::Redirect { location, .. } => url = location,
                 fulgur_raikiri::web::Response::Body { bytes, content_type, url } => {
-                    return Ok((decode_with_charset(bytes, content_type.as_deref()), Base::Url(url)));
+                    return Ok((decode_as(bytes, encoding, content_type.as_deref())?, Base::Url(url)));
                 }
             }
         }
         return Err(UsageError(format!("{src}: too many redirects")).into());
     }
-    let path = Path::new(src);
-    let data = std::fs::read(path).map_err(|e| UsageError(format!("{src}: {e}")))?;
+    let path = if lower.starts_with("file:") {
+        fulgur_raikiri::Url::parse(src)
+            .ok()
+            .and_then(|u| u.to_file_path().ok())
+            .ok_or_else(|| UsageError(format!("{src}: not a file URL")))?
+    } else {
+        PathBuf::from(src)
+    };
+    let data = std::fs::read(&path).map_err(|e| UsageError(format!("{src}: {e}")))?;
     let dir = path.parent().map(|p| if p.as_os_str().is_empty() { PathBuf::from(".") } else { p.to_path_buf() });
-    Ok((decode(data), Base::Dir(dir)))
+    Ok((decode_as(data, encoding, None)?, Base::Dir(dir)))
+}
+
+/// Bytes as text: in `encoding` (`--encoding`) when given, else by the BOM,
+/// the charset of `content_type`, a `<meta>` charset in the first 4 KiB,
+/// or else UTF-8.
+pub fn decode_as(data: Vec<u8>, encoding: Option<&str>, content_type: Option<&str>) -> Result<String, UsageError> {
+    if let Some(label) = encoding {
+        let enc = encoding_rs::Encoding::for_label(label.trim().as_bytes())
+            .ok_or_else(|| UsageError(format!("--encoding: unknown encoding \"{label}\"")))?;
+        return Ok(enc.decode(&data).0.into_owned());
+    }
+    if let Some((enc, _)) = encoding_rs::Encoding::for_bom(&data) {
+        return Ok(enc.decode(&data).0.into_owned());
+    }
+    Ok(decode_with_charset(data, content_type))
 }
 
 /// A fetched page as text: in the charset its `Content-Type` names, or else
@@ -112,13 +197,23 @@ pub fn decode_with_charset(data: Vec<u8>, content_type: Option<&str>) -> String 
     let label = content_type
         .and_then(|t| charset_in(t))
         .or_else(|| {
-            let head = String::from_utf8_lossy(&data[..data.len().min(1024)]).to_ascii_lowercase();
-            charset_in(&head)
+            let head = String::from_utf8_lossy(&data[..data.len().min(4096)]).to_ascii_lowercase();
+            charset_in(&strip_comments(&head))
         });
     match label.and_then(|l| encoding_rs::Encoding::for_label(l.as_bytes())) {
         Some(enc) if enc != encoding_rs::UTF_8 => enc.decode(&data).0.into_owned(),
         _ => decode(data),
     }
+}
+
+fn strip_comments(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("<!--") {
+        out.push_str(&rest[..start]);
+        rest = rest[start..].find("-->").map_or("", |end| &rest[start + end + 3..]);
+    }
+    out + rest
 }
 
 /// The value of the first `charset=` in `text`.

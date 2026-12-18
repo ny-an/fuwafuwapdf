@@ -5,6 +5,7 @@
 //! the redirects itself, under its own checks.
 
 use raikiri_traits::net::{FetchOutcome, FetchedResource, NetworkError, Request};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 use url::Url;
@@ -98,4 +99,46 @@ pub(crate) fn fetch_one_hop(request: Request) -> Result<FetchOutcome, NetworkErr
         }
         Response::Redirect { location, status } => FetchOutcome::Redirect { location, status },
     })
+}
+
+/// fuwafuwapdf: which local files a document may read, as wkhtmltopdf's
+/// `--enable-local-file-access` and `--allow`. Unset, the document's own
+/// directory is readable (fulgur's rule).
+pub enum LocalFiles {
+    /// Every file.
+    Any,
+    /// Files inside these directories (none at all when empty).
+    Inside(Vec<PathBuf>),
+}
+
+pub static LOCAL_FILES: OnceLock<LocalFiles> = OnceLock::new();
+
+/// A `file:` request under [`LOCAL_FILES`], or `None` when it is unset.
+pub(crate) fn fetch_local(request: &Request) -> Option<Result<FetchOutcome, NetworkError>> {
+    let rule = LOCAL_FILES.get()?;
+    let refuse = || NetworkError::Other(format!(
+        "blocked local file {} (use --enable-local-file-access or --allow <folder>)",
+        request.url
+    ));
+    let path = match request.url.to_file_path().ok().and_then(|p| p.canonicalize().ok()) {
+        Some(path) => path,
+        None => return Some(Err(refuse())),
+    };
+    let allowed = match rule {
+        LocalFiles::Any => true,
+        LocalFiles::Inside(roots) => roots.iter().any(|root| path.starts_with(root)),
+    };
+    if !allowed || !path.is_file() {
+        return Some(Err(refuse()));
+    }
+    Some(
+        std::fs::read(&path)
+            .map(|bytes| {
+                FetchOutcome::Body(
+                    FetchedResource::new(bytes.into(), request.url.clone())
+                        .content_type(crate::files::content_type(&path).map(str::to_owned)),
+                )
+            })
+            .map_err(NetworkError::Io),
+    )
 }
