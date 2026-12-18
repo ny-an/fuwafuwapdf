@@ -51,12 +51,34 @@ pub enum Base {
     Url(fulgur_raikiri::Url),
 }
 
-/// Lay out and paint `html` with its references resolving against `base`.
-pub fn render(html: &str, base: &Base, config: &fulgur_core::config::Config) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+/// Lay out and paint `html` with its references resolving against `base`,
+/// with `user_css` (`--user-style-sheet`) as a user stylesheet: under every
+/// rule of the document, unless `!important`.
+pub fn render(
+    html: &str,
+    base: &Base,
+    config: &fulgur_core::config::Config,
+    user_css: Option<&str>,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let mut bundle = fulgur_core::AssetBundle::default();
+    if let Some(css) = user_css {
+        bundle.add_css(css);
+    }
+    let options = fulgur_raikiri::RenderOptions {
+        assets: user_css.map(|_| &bundle),
+        ..Default::default()
+    };
     Ok(match base {
-        Base::Dir(dir) => fulgur_raikiri::render_html(html, dir.as_deref(), config)?,
-        Base::Url(url) => fulgur_raikiri::render_html_at_url(html, url, config)?,
+        Base::Dir(dir) => fulgur_raikiri::render_html_with_options(html, dir.as_deref(), config, &options)?,
+        Base::Url(url) => fulgur_raikiri::render_html_at_url(html, url, config, &options)?,
     })
+}
+
+/// The `--user-style-sheet` file (a path or an http(s) URL), as text.
+pub fn user_style_sheet(src: Option<&str>) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let Some(src) = src else { return Ok(None) };
+    let (text, _) = read_input(src).map_err(|e| UsageError(format!("--user-style-sheet: {e}")))?;
+    Ok(Some(text))
 }
 
 pub fn read_input(src: &str) -> Result<(String, Base), Box<dyn std::error::Error>> {

@@ -110,9 +110,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let source = fuwafuwapdf::with_charts(source)?;
     let (source, legacy) = fuwafuwapdf::legacy::rewrite(&source);
     let title = title_of(&source);
-    if let Some(path) = opts.value("user-style-sheet") {
-        warn(&format!("--user-style-sheet {path} is not supported yet (ignored)"));
-    }
+    let user_css = fuwafuwapdf::user_style_sheet(opts.value("user-style-sheet"))?;
     let layout_height = if out_height > 0 { out_height as f32 / zoom } else { MEASURE_HEIGHT };
     // `fix`: a second try for documents in quirks mode, where the root box
     // fills the page and the marker after it goes to the page's foot.
@@ -145,7 +143,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             layout_height,
         );
         let html = inject_head(&source, &format!("<style>{css}</style>"));
-        Ok(fuwafuwapdf::render(&html, &base, &config(title.as_deref()))?)
+        Ok(fuwafuwapdf::render(&html, &base, &config(title.as_deref()), user_css.as_deref())?)
     };
 
     let scale = zoom * 96.0 / 72.0; // PDF points -> output px

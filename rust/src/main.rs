@@ -48,6 +48,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 
     let (inputs, output) = opts.positional.split_at(opts.positional.len() - 1);
     let scale = page_css::print_scale(&opts);
+    let user_css = fuwafuwapdf::user_style_sheet(opts.value("user-style-sheet"))?;
     let mut pdfs = Vec::new();
     for input in inputs {
         let (source, base) = read_input(input)?;
@@ -56,7 +57,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         let title = opts.value("title").map(str::to_owned).or_else(|| title_of(&source));
         let css = page_css::build(&opts, title.as_deref().unwrap_or(""), &warn, scale);
         let html = inject_head(&source, &format!("<style>{}{legacy}{}</style>", page_css::DEFAULT_CSS, css));
-        let pdf = fuwafuwapdf::render(&html, &base, &config(title.as_deref()))?;
+        let pdf = fuwafuwapdf::render(&html, &base, &config(title.as_deref()), user_css.as_deref())?;
         pdfs.push(fuwafuwapdf::scale::scale_pages(&pdf, scale)?);
     }
     let pdf = if pdfs.len() == 1 { pdfs.pop().unwrap() } else { fuwafuwapdf::merge::merge(&pdfs)? };

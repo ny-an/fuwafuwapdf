@@ -139,13 +139,14 @@ pub fn render_with_options(
 ///
 /// # Errors
 /// As [`render_html`].
-pub fn render_html_at_url(html: &str, url: &url::Url, config: &Config) -> Result<Vec<u8>> {
+pub fn render_html_at_url(
+    html: &str,
+    url: &url::Url,
+    config: &Config,
+    options: &RenderOptions<'_>,
+) -> Result<Vec<u8>> {
     validate_render(config)?;
-    render_source(
-        Source::Remote { html, url },
-        config,
-        &Renderer::new(RenderOptions::default())?,
-    )
+    render_source(Source::Remote { html, url }, config, &Renderer::new(*options)?)
 }
 
 /// Lay out and paint an HTML string using default rendering resources.
