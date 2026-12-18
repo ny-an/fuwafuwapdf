@@ -3,7 +3,40 @@
 use crate::options::Opts;
 
 /// Defaults that mimic wkhtmltopdf, placed before the document's own CSS.
-pub const DEFAULT_CSS: &str = "@page{size:A4;margin:10mm}";
+/// :where() keeps them weaker than any rule of the document.
+pub const DEFAULT_CSS: &str = concat!(
+    "@page{size:A4;margin:10mm}",
+    // WebKit 2012 put no space between Latin letters or digits and kana.
+    "html{text-autospace:no-autospace}",
+    // Old HTML alignment attributes (Raikiri maps none of them).
+    ":where(:is(p,div,td,th,tr,tbody,thead,tfoot,h1,h2,h3,h4,h5,h6)[align=right i]){text-align:right}",
+    ":where(:is(p,div,td,th,tr,tbody,thead,tfoot,h1,h2,h3,h4,h5,h6)[align=center i]){text-align:center}",
+    ":where(:is(p,div,td,th,tr,tbody,thead,tfoot,h1,h2,h3,h4,h5,h6)[align=left i]){text-align:left}",
+    ":where(:is(td,th,tr,tbody,thead,tfoot)[valign=top i]){vertical-align:top}",
+    ":where(:is(td,th,tr,tbody,thead,tfoot)[valign=bottom i]){vertical-align:bottom}",
+    ":where(:is(td,th,tr,tbody,thead,tfoot)[valign=middle i]){vertical-align:middle}",
+    // ...and a table inside follows them, as in browsers (-webkit-right).
+    ":where(:is(td,th,tr,div,p)[align=right i] table){margin-left:auto}",
+    ":where(:is(td,th,tr,div,p)[align=center i] table,center table){margin-left:auto;margin-right:auto}",
+    "center{text-align:center}",
+    // Form controls: Raikiri sizes them but draws no value, check or
+    // selection. Show them as browsers print them.
+    ":where(input[type=hidden i]){display:none}",
+    ":where(input)::before{content:attr(value);white-space:pre}",
+    ":where(input[type=password i])::before{content:none}",
+    ":where(input[type=checkbox i],input[type=radio i]){display:inline-block;width:13px;height:13px;",
+    "border:1px solid #555;box-sizing:border-box;vertical-align:middle;margin:3px 3px 3px 4px;",
+    "text-align:center;font-size:11px;line-height:11px;background:#fff}",
+    ":where(input[type=radio i]){border-radius:50%}",
+    ":where(input[type=checkbox i],input[type=radio i])::before{content:\"\"}",
+    ":where(input[type=checkbox i][checked])::before{content:\"\\2713\"}",
+    ":where(input[type=radio i][checked])::before{content:\"\\25CF\";font-size:8px}",
+    ":where(select) option{display:none}",
+    ":where(select) option[selected]{display:inline}",
+    ":where(select:not(:has(option[selected]))) option:first-child{display:inline}",
+    ":where(button,input[type=submit i],input[type=button i],input[type=reset i])",
+    "{display:inline-block;border:1px solid #767676;background:#efefef;padding:1px 6px;text-align:center}",
+);
 
 /// wkhtmltopdf lengths default to millimetres when no unit is given.
 fn length(value: &str, default_unit: &str) -> String {

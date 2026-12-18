@@ -22,3 +22,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 lto = "thin"
 codegen-units = 4
 strip = true
+
+[patch."https://github.com/fulgur-rs/fulgur"]
+fulgur-raikiri = { path = "vendor/fulgur-raikiri" }
+
+[patch.crates-io]
+shodo = { path = "vendor/shodo" }

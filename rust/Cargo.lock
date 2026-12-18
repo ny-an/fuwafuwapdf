@@ -698,7 +698,6 @@ dependencies = [
 [[package]]
 name = "fulgur-raikiri"
 version = "0.41.0"
-source = "git+https://github.com/fulgur-rs/fulgur?rev=66336b11e023e6be10082b1280fad951430c1d00#66336b11e023e6be10082b1280fad951430c1d00"
 dependencies = [
  "flpdf",
  "fulgur-core",
@@ -2161,8 +2160,6 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "shodo"
 version = "0.0.50"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bbe1737f2b22bebaa11dd8a6a11e889e4776298584c5847628eeff39411b829"
 dependencies = [
  "foldhash",
  "fontique",
