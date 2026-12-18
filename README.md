@@ -19,7 +19,7 @@ pip install fuwafuwapdf
 
 | 動く環境 | |
 |---|---|
-| Linux x86_64・arm64（glibc 2.17 以上。Amazon Linux 2・Ubuntu 18.04 以降・Debian 10 以降など） | フォントを読むために **fontconfig とフォントが要ります**。例：`sudo apt install fontconfig fonts-ipaexfont`。fontconfig が無いと、入れ方を警告して文字なしで出力します |
+| Linux x86_64（glibc 2.17 以上。Amazon Linux 2・Ubuntu 18.04 以降・Debian 10 以降など）・arm64（glibc 2.28 以上。Amazon Linux 2023・Ubuntu 20.04 以降・Debian 10 以降など） | フォントを読むために **fontconfig とフォントが要ります**。例：`sudo apt install fontconfig fonts-ipaexfont`。fontconfig が無いと、入れ方を警告して文字なしで出力します |
 | macOS（Intel・Apple シリコン） | 追加で入れるものはありません |
 | Windows・Alpine（musl） | 実行ファイルを配っていないため、pip は Python 版の最終版（0.1.9）を入れます |
 

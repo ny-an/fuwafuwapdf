@@ -24,7 +24,8 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, target: x86_64, manylinux: "2014" }
-          - { os: ubuntu-latest, target: aarch64, manylinux: "2014" }
+          # 2_28: the gcc of the 2014 cross image is too old for QuickJS.
+          - { os: ubuntu-latest, target: aarch64, manylinux: "2_28" }
           - { os: macos-latest, target: x86_64, manylinux: "" }
           - { os: macos-latest, target: aarch64, manylinux: "" }
     runs-on: ${{ matrix.os }}
