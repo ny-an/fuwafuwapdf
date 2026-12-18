@@ -495,7 +495,7 @@ def _main(argv):
     from weasyprint import CSS, HTML
     from weasyprint.text.fonts import FontConfiguration
 
-    from .patches import apply as apply_patches, media_viewport, page_zoom
+    from .patches import apply as apply_patches, media_viewport, metric_scale, page_zoom
     apply_patches()
 
     title = opts.get('title') or (docs[0][2] if docs else '')
@@ -525,7 +525,7 @@ def _main(argv):
                               font_config=font_config))
         # --zoom enlarges the content on paper of the same size. Width media
         # queries match only with --viewport-size, as in wkhtmltopdf.
-        with page_zoom(zoom), media_viewport(*viewport):
+        with page_zoom(zoom), media_viewport(*viewport), metric_scale(zoom):
             rendered.append(HTML(string=s, base_url=b, url_fetcher=fetcher).render(
                 **{**render_opts, 'stylesheets': sheets}, font_config=font_config))
     document = rendered[0]

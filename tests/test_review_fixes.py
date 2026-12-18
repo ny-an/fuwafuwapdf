@@ -608,3 +608,46 @@ def test_spaces_do_not_leak_onto_other_text():
     expected = [b.width for b in alone.pages[0]._page_box.descendants()
                 if type(b).__name__ == 'TextBox']
     assert widths[-1] == expected[-1]
+
+
+def _boxes(html, kind):
+    from fuwafuwapdf.patches import apply
+    apply()
+    from weasyprint import HTML
+    doc = HTML(string='<style>@page{margin:0}body{margin:0}</style>' + html).render(
+        presentational_hints=True)
+    return [b for b in doc.pages[0]._page_box.descendants() if type(b).__name__ == kind]
+
+
+def test_th_is_centred_unless_it_inherits_an_alignment():
+    def text_x(row):
+        tb, = _boxes('<table style="width:400px;border-collapse:collapse">'
+                     f'{row}</table>', 'TextBox')
+        return tb.position_x
+    assert 150 < text_x('<tr><th>A</th></tr>') < 250
+    assert text_x('<tr align="right"><th>A</th></tr>') > 350
+    assert text_x('<tr><th style="text-align:left">A</th></tr>') < 20
+
+
+def test_align_attribute_moves_nested_tables():
+    def table_x(html):
+        return min(b.position_x for b in _boxes(html, 'TableBox')
+                   if b.width < 300)
+    inner = '<table style="width:100px;margin:0"><tr><td>x</td></tr></table>'
+    assert table_x(f'<table style="width:400px"><tr><td align="right">{inner}</td></tr></table>') > 250
+    assert table_x(f'<table style="width:400px"><tr><td align="right"><div>{inner}</div></td></tr></table>') > 250
+    assert 100 < table_x(f'<div align="center" style="width:400px">{inner}</div>') < 200
+    assert table_x(f'<div align="right" style="width:400px"><div style="text-align:left">{inner}</div></div>') < 20
+    assert table_x(f'<table style="width:400px"><tr><td>{inner}</td></tr></table>') < 20
+
+
+@pytest.mark.parametrize('size', [10.667, 13, 40])
+def test_normal_line_height_is_whole_pixels(size):
+    # WebKit rounds the ascent and the descent up to whole pixels; a table
+    # of 8pt text without line-height came out 10 % shorter than in
+    # wkhtmltopdf.
+    lines = _boxes(f'<p style="font:{size}px sans-serif;margin:0">あAg<br>あAg<br>あAg</p>', 'LineBox')
+    assert len(lines) == 3
+    for line in lines:
+        assert abs(line.height - round(line.height)) < 1e-6
+        assert line.height >= size

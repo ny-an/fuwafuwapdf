@@ -308,6 +308,11 @@ def apply():
     except Exception as e:  # noqa: BLE001
         LOGGER.warning('Font selection patch not applied: %s', e)
     try:
+        _install_rounded_strut()
+        APPLIED.append('rounded line height')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Line height rounding not applied: %s', e)
+    try:
         _primary_font_line_height()
         APPLIED.append('primary-font line height')
     except Exception as e:  # noqa: BLE001
@@ -322,6 +327,11 @@ def apply():
         APPLIED.append('media-queries')
     except Exception as e:  # noqa: BLE001
         LOGGER.warning('Media query patch not applied: %s', e)
+    try:
+        _install_legacy_align()
+        APPLIED.append('legacy align')
+    except Exception as e:  # noqa: BLE001
+        LOGGER.warning('Align attribute patch not applied: %s', e)
     try:
         _install_primary_spaces()
         APPLIED.append('primary-font spaces')
@@ -387,6 +397,54 @@ def _primary_metrics(style, height, baseline):
     return cache[key] or (height, baseline)
 
 
+# line-height: normal. WebKit (Qt) rounds the ascent and the descent of a
+# font up to whole pixels and makes the line that tall; Pango keeps the
+# fractions. IPAexGothic at 8pt: 12px lines in wkhtmltoimage, 10.7px here,
+# so a table without line-height came out 10 % shorter. Only the first
+# font counts (a fallback font for some characters does not make the line
+# taller), as in wkhtmltoimage.
+_METRIC_SCALE = 1  # device pixels per CSS px (the image command's --zoom)
+
+
+def _round_metrics(height, baseline):
+    scale = _METRIC_SCALE
+    ascent = math.ceil(baseline * scale - 1e-3) / scale
+    descent = math.ceil((height - baseline) * scale - 1e-3) / scale
+    return ascent + descent, ascent
+
+
+class metric_scale:
+    """Round font metrics to device pixels at this zoom."""
+
+    def __init__(self, scale):
+        self.scale = scale
+
+    def __enter__(self):
+        global _METRIC_SCALE
+        self._old, _METRIC_SCALE = _METRIC_SCALE, self.scale
+        return self
+
+    def __exit__(self, *exc):
+        global _METRIC_SCALE
+        _METRIC_SCALE = self._old
+
+
+def _install_rounded_strut():
+    from weasyprint.css import computed_values, units
+    from weasyprint.layout import inline
+    from weasyprint.text import line_break
+    strut = line_break.strut
+
+    def rounded_strut(style):
+        height, baseline = strut(style)
+        if style['line_height'] == 'normal' and height > 0:
+            return _round_metrics(height, baseline)
+        return height, baseline
+
+    for module in (line_break, computed_values, units, inline):
+        module.strut = rounded_strut
+
+
 def _primary_font_line_height():
     from weasyprint.layout import inline
 
@@ -398,8 +456,12 @@ def _primary_font_line_height():
         "        if box.style['line_height'] != 'normal':\n"
         "            height, baseline = _fuwafuwapdf_primary_metrics(box.style, height, baseline)\n"
         "            box.height = height\n"
+        "        else:\n"
+        "            box.height = height = line_height\n"
+        "            baseline = _fuwafuwapdf_baseline(box.style)\n"
         "        half_leading = (line_height - height) / 2\n")],
-        {'_fuwafuwapdf_primary_metrics': _primary_metrics})
+        {'_fuwafuwapdf_primary_metrics': _primary_metrics,
+         '_fuwafuwapdf_baseline': lambda style: inline.strut(style)[1]})
     if not done:
         raise RuntimeError('unexpected WeasyPrint version')
     inline.split_text_box = ns['split_text_box']
@@ -748,3 +810,54 @@ def _install_primary_spaces():
         pango.pango_layout_set_attributes(self.layout, attrs)
 
     line_break.Layout.set_text = patched_set_text
+
+
+
+# Two old HTML alignments WeasyPrint's default stylesheet leaves out:
+# - <th> is centred, unless it inherits another alignment (from <tr align>,
+#   a table's text-align...): WebKit's "center-or-inherit".
+# - align="right" / "center" on a cell, row, div or p (and <center>) also
+#   moves the tables inside, at any depth, whatever their margins: WebKit's
+#   -webkit-right / -webkit-center. WeasyPrint only aligns the text, so in
+#   <td align="right"><table>...</table></td> the table stayed on the left.
+#   An element with its own CSS text-align stops it, as in WebKit.
+_ALIGN_TAGS = {'td', 'th', 'tr', 'tbody', 'thead', 'tfoot', 'div', 'p'}
+
+
+def _install_legacy_align():
+    from weasyprint.css import StyleFor
+    set_computed_styles = StyleFor.set_computed_styles
+
+    def patched(self, element, parent, root=None, pseudo_type=None, base_url=None,
+                target_collector=None):
+        set_computed_styles(self, element, parent, root, pseudo_type, base_url,
+                            target_collector)
+        tag = getattr(element, 'tag', None)
+        if pseudo_type is not None or not isinstance(tag, str):
+            return
+        tag = tag.rsplit('}', 1)[-1].lower()
+        aligns = self.__dict__.setdefault('_fuwafuwapdf_align', {})
+        cascaded = self.get_cascaded_styles().get((element, None), {})
+        style = self.get_computed_styles()[element, None]
+        inherited = aligns.get(parent) if parent is not None else None
+
+        if tag == 'table' and inherited and style['float'] == 'none':
+            style['margin_left'] = 'auto'
+            if inherited == 'center':
+                style['margin_right'] = 'auto'
+
+        own = (element.get('align') or '').strip().lower() if tag in _ALIGN_TAGS else ''
+        if tag == 'center':
+            own = 'center'
+        if own in ('right', 'center'):
+            aligns[element] = own
+        elif own or 'text_align_all' in cascaded:
+            aligns[element] = None
+        elif inherited:
+            aligns[element] = inherited
+
+        if tag == 'th' and 'text_align_all' not in cascaded and parent is not None:
+            if self.get_computed_styles()[parent, None]['text_align_all'] == 'start':
+                style['text_align_all'] = 'center'
+
+    StyleFor.set_computed_styles = patched

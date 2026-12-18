@@ -8,6 +8,74 @@
 
 しくみは、グラフを **サーバー側で SVG にしてから** 埋め込み（[ECharts](https://echarts.apache.org/) の SSR）、PDF 化はブラウザを使わない **[WeasyPrint](https://weasyprint.org/)** に任せる、というものです。文書の JavaScript は実行しません。ヘッドレス Chromium（Browsershot・Gotenberg など）より少ないメモリで動きます。
 
+## wkhtmltoimage と並べると
+
+同じ HTML を、公式版の wkhtmltoimage 0.12.6.1（Debian bookworm）と fuwafuwapdf-image で、幅 800px の画像にしたものです。左が wkhtmltoimage、右が fuwafuwapdf です。どちらも入れ子の表と `<td align="right">` で組んだ、昔ながらの帳票です。
+
+![見積書：左が wkhtmltoimage、右が fuwafuwapdf](https://raw.githubusercontent.com/ny-an/fuwafuwapdf/main/docs/readme/mitsumori.webp)
+
+![給与明細：左が wkhtmltoimage、右が fuwafuwapdf](https://raw.githubusercontent.com/ny-an/fuwafuwapdf/main/docs/readme/kyuyo.webp)
+
+文字の形は少し違います（字詰めとヒンティング）。表の列の幅は、内容から自動で決めるときに数 px ずれることがあります。
+
+呼び出す側のコードは、コマンドの名前を替えるだけです。
+
+<table>
+<tr><th>wkhtmltopdf</th><th>fuwafuwapdf</th></tr>
+<tr><td>
+
+```sh
+wkhtmltopdf --page-size A4 \
+  --margin-top 10 \
+  --footer-center "[page] / [topage]" \
+  invoice.html invoice.pdf
+
+wkhtmltoimage --width 800 \
+  card.html card.png
+```
+
+</td><td>
+
+```sh
+fuwafuwapdf --page-size A4 \
+  --margin-top 10 \
+  --footer-center "[page] / [topage]" \
+  invoice.html invoice.pdf
+
+fuwafuwapdf-image --width 800 \
+  card.html card.png
+```
+
+</td></tr>
+<tr><td>
+
+```php
+// config/snappy.php
+'pdf' => [
+    'binary' => '/usr/local/bin/wkhtmltopdf',
+],
+'image' => [
+    'binary' => '/usr/local/bin/wkhtmltoimage',
+],
+```
+
+</td><td>
+
+```php
+// config/snappy.php
+'pdf' => [
+    'binary' => '/path/to/.venv/bin/fuwafuwapdf',
+],
+'image' => [
+    'binary' => '/path/to/.venv/bin/fuwafuwapdf-image',
+],
+```
+
+</td></tr>
+</table>
+
+`PDF::loadView('invoice', $data)->download()` などの Laravel 側のコードは変えません。
+
 ## 向いているもの・向いていないもの
 
 | 向いている | 向いていない |
@@ -175,6 +243,8 @@ docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench sh /app/bench/layout/run.sh
 - `--header-line` / `--footer-line` の線は、文字がある位置にかかわらず、左右の余白の内側いっぱいに引きます。
 - `<html lang="zh-CN">` などの中国語・韓国語の文書でも、フォントは `lang` を見ずに選ぶので、漢字がその言語に合った字形にならないことがあります。言語ごとに字形を変えたいときは `:lang(zh-CN) { font-family: "Noto Sans CJK SC" }` のように指定するか、`FUWAFUWAPDF_LANG_FONTS=1` を付けてください。
 - グラデーション（CSS の `linear-gradient` や、グラフの面の塗り）は、PDF の中では WeasyPrint の書き方で入ります。Chrome（pdfium）と macOS のプレビューでは表示されることを確かめていますが、**poppler を使うビューア（Linux の Evince・Okular、`pdftoppm` で作るサムネイル）では表示されないことがあります。**
+- `line-height` を指定しない文字の行の高さは、WebKit と同じく最初のフォントの高さを 1px 単位に切り上げます（v0.1.7 までは端数のままで、8pt の表が 1 割ほど詰まっていました）。
+- `<th>` は中央に寄せ、`<td align="right">` や `<div align="center">`、`<center>` の中の表も文字と一緒に右・中央へ寄せます（ブラウザと同じ）。
 - 既定の用紙と余白は wkhtmltopdf に合わせて A4・10mm です。文書の `@page` があればそちらが優先され、コマンドラインのオプションはさらにそれより優先されます（wkhtmltopdf と同じ）。
 
 ### オプションの対応
@@ -217,7 +287,7 @@ docker run --rm -v "$PWD/out:/out" fuwafuwapdf-bench python3 bench/run.py
 | `FUWAFUWAPDF_CHART_FONT` | グラフだけのフォント。`--fuwafuwapdf-chart-font` と同じ |
 | `FUWAFUWAPDF_NODE` | Node.js のパス（既定は `node`） |
 | `FUWAFUWAPDF_NODE_PATH` | ECharts を別の場所に入れたときの `node_modules` の場所 |
-| `FUWAFUWAPDF_NO_PATCHES` | `1` で WeasyPrint への補正（Grid・Flexbox、フォントの選び方、行の高さ、幅のメディアクエリ、`--zoom`、文字間隔、空白のフォント、疑似太字）をすべて使わない |
+| `FUWAFUWAPDF_NO_PATCHES` | `1` で WeasyPrint への補正（Grid・Flexbox、フォントの選び方、行の高さ、幅のメディアクエリ、`--zoom`、文字間隔、空白のフォント、`<th>` と `align` 属性、疑似太字）をすべて使わない |
 
 ## ライセンス
 

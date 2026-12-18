@@ -130,7 +130,7 @@ def _main(argv):
     from weasyprint import CSS, HTML
     from weasyprint.text.fonts import FontConfiguration
 
-    from .patches import apply as apply_patches, media_viewport
+    from .patches import apply as apply_patches, media_viewport, metric_scale
     apply_patches()
 
     def page_css(height):
@@ -146,7 +146,7 @@ def _main(argv):
     font_config = FontConfiguration()
     # Width media queries (Bootstrap's grid) see the image width, zoom or
     # not: measured with the official wkhtmltoimage 0.12.6.1 (patched Qt).
-    with media_viewport(out_width, out_height):
+    with media_viewport(out_width, out_height), metric_scale(zoom):
         user_css = []
         if opts.get('user-style-sheet'):
             # As in wkhtmltoimage: a user stylesheet, so the document's own
