@@ -68,6 +68,9 @@ pub use property::{
 /// (wkhtmltopdf uses screen media and a zero-sized viewport for PDFs).
 pub static WK_MEDIA: std::sync::OnceLock<MediaContext> = std::sync::OnceLock::new();
 
+/// fuwafuwapdf: whether `max-width` on a table cell is ignored, as in WebKit.
+pub static WK_CELL_MAX_WIDTH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 mod layer;
 mod logical;
 

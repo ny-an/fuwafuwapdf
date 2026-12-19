@@ -18,7 +18,9 @@ fn main() -> ExitCode {
     // Margins at the top of a page are truncated, as in wkhtmltopdf.
     raikiri_dom::WK_PAGE_TOP_MARGINS.store(true, std::sync::atomic::Ordering::Relaxed);
     raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(true, std::sync::atomic::Ordering::Relaxed);
+    raikiri_style::WK_CELL_MAX_WIDTH.store(true, std::sync::atomic::Ordering::Relaxed);
     shodo::WK_INTEGER_LINE_HEIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
+    shodo::WK_KEEP_WIDE_BREAK.store(true, std::sync::atomic::Ordering::Relaxed);
     match run(&argv) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
