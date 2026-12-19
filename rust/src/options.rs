@@ -33,7 +33,7 @@ const BOOL_OPTS: &[&str] = &[
     // wkhtmltoimage
     "transparent", "disable-smart-width", "enable-smart-width",
     // fuwafuwapdf's own
-    "fuwafuwapdf-timing", "fuwafuwapdf-css-var",
+    "fuwafuwapdf-timing", "fuwafuwapdf-css-var", "fuwafuwapdf-modern",
 ];
 /// Options taking two values (`--name key value`).
 const PAIR_OPTS: &[&str] = &["cookie", "custom-header", "replace", "post", "post-file"];
@@ -64,7 +64,7 @@ const HANDLED: &[&str] = &[
     "footer-font-size", "footer-font-name", "header-line", "footer-line", "no-header-line",
     "no-footer-line", "header-spacing", "footer-spacing", "title", "allow", "zoom",
     "user-style-sheet", "encoding", "viewport-size", "print-media-type", "fuwafuwapdf-font",
-    "fuwafuwapdf-chart-font", "fuwafuwapdf-timing", "enable-local-file-access",
+    "fuwafuwapdf-chart-font", "fuwafuwapdf-timing", "fuwafuwapdf-modern", "enable-local-file-access",
 ];
 
 #[derive(Debug, Clone, PartialEq)]

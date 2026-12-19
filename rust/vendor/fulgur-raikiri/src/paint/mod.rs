@@ -1144,6 +1144,7 @@ fn paint_box(
     if !matches!(style.visibility, ComputedVisibility::Visible) {
         return Ok(());
     }
+    let rect = wk_snap(rect);
     let mut border_box = RoundedRect::border_box(rect, &style.border_radius).sliced(slice);
     if collapse != Collapse::Separate {
         // CSS Backgrounds 3 §4 (effect on tables): `border-radius` has no
@@ -1188,6 +1189,20 @@ fn paint_box(
         border::paint_borders(surface, &border_box, style, slice);
     }
     Ok(())
+}
+
+/// fuwafuwapdf: in an image (`crate::WK_IMAGE_SCALE` set), a box's edges on
+/// the image's pixel grid, as WebKit 2012 paints boxes, so that a border is
+/// crisp and touching boxes leave no faint seam.
+fn wk_snap(rect: PaintRect) -> PaintRect {
+    let z = f32::from_bits(crate::WK_IMAGE_SCALE.load(std::sync::atomic::Ordering::Relaxed));
+    if !(z > 0.0 && z.is_finite()) {
+        return rect;
+    }
+    let snap = |v: f32| (v * z).round() / z;
+    let (x0, y0) = (snap(rect.x), snap(rect.y));
+    let (x1, y1) = (snap(rect.x + rect.width), snap(rect.y + rect.height));
+    PaintRect::new(x0, y0, (x1 - x0).max(0.0), (y1 - y0).max(0.0))
 }
 
 /// How a box takes part in a table's border model.

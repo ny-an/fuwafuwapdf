@@ -37,16 +37,12 @@ const COARSE: f32 = 8.0;
 const IMAGE_OPTS: &[&str] = &[
     "width", "height", "format", "quality", "zoom", "crop-x", "crop-y", "crop-w", "crop-h",
     "transparent", "disable-smart-width", "enable-smart-width", "fuwafuwapdf-css-var",
+    "fuwafuwapdf-modern",
 ];
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    // Fixed table columns as wkhtmltoimage sizes them.
-    raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(true, std::sync::atomic::Ordering::Relaxed);
-    raikiri_dom::WK_CELL_PADDING_BASIS.store(true, std::sync::atomic::Ordering::Relaxed);
-    raikiri_style::WK_CELL_MAX_WIDTH.store(true, std::sync::atomic::Ordering::Relaxed);
-    shodo::WK_INTEGER_LINE_HEIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
-    shodo::WK_KEEP_WIDE_BREAK.store(true, std::sync::atomic::Ordering::Relaxed);
+    fuwafuwapdf::set_wk_compat(fuwafuwapdf::modern(&argv), false);
     match run(&argv) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -83,7 +79,8 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     }
     // wkhtmltoimage (WebKit 2012) drops declarations that use var();
     // --fuwafuwapdf-css-var keeps them.
-    fuwafuwapdf::set_css_var(opts.flag("fuwafuwapdf-css-var"));
+    // --fuwafuwapdf-modern keeps them too.
+    fuwafuwapdf::set_css_var(opts.flag("fuwafuwapdf-css-var") || fuwafuwapdf::modern(argv));
     let warn = warner(opts.flag("quiet"), "fuwafuwapdf-image");
     for name in opts.unsupported_except(IMAGE_OPTS) {
         warn(&format!("--{name} is not supported (ignored)"));
