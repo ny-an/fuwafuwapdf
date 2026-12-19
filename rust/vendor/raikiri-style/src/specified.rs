@@ -2549,13 +2549,22 @@ impl SpecifiedValues {
                 own_line_height,
                 ctx,
             ),
-            // fuwafuwapdf: WebKit ignores `max-width` on table cells.
-            max_width: if display == DisplayValue::TableCell
-                && crate::WK_CELL_MAX_WIDTH.load(std::sync::atomic::Ordering::Relaxed)
-            {
-                resolve_size_length_percentage_or_auto(LengthOrAuto::Auto, font_size, own_line_height, ctx)
-            } else {
-                resolve_size_length_percentage_or_auto(self.max_width, font_size, own_line_height, ctx)
+            // fuwafuwapdf: WebKit ignores a `max-width` on a table cell
+            // unless it is a length (raikiri-dom keeps that one from the
+            // cell's content; see `WK_CELL_MAX_WIDTH`).
+            max_width: match resolve_size_length_percentage_or_auto(
+                self.max_width,
+                font_size,
+                own_line_height,
+                ctx,
+            ) {
+                kept @ (ComputedLengthPercentageOrAuto::Px(_) | ComputedLengthPercentageOrAuto::Auto) => kept,
+                _ if display == DisplayValue::TableCell
+                    && crate::WK_CELL_MAX_WIDTH.load(std::sync::atomic::Ordering::Relaxed) =>
+                {
+                    resolve_size_length_percentage_or_auto(LengthOrAuto::Auto, font_size, own_line_height, ctx)
+                }
+                other => other,
             },
             max_height: resolve_size_length_percentage_or_auto(
                 self.max_height,

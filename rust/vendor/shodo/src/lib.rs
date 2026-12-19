@@ -125,6 +125,18 @@
 pub static WK_INTEGER_LINE_HEIGHT: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// fuwafuwapdf: the device pixels per CSS pixel that [`WK_INTEGER_LINE_HEIGHT`]
+/// and whole-pixel font metrics round to, as the bits of an `f32` (zero for
+/// 1). wkhtmltoimage lays a zoomed page out in device pixels, so `--zoom 3`
+/// cuts a line height to a third of a CSS pixel.
+pub static WK_PIXEL_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// [`WK_PIXEL_SCALE`], 1 when unset.
+pub(crate) fn wk_pixel_scale() -> f32 {
+    let scale = f32::from_bits(WK_PIXEL_SCALE.load(std::sync::atomic::Ordering::Relaxed));
+    if scale > 0.0 && scale.is_finite() { scale } else { 1.0 }
+}
+
 pub mod accessibility;
 pub mod font;
 pub mod geometry;

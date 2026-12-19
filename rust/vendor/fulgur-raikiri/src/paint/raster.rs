@@ -166,6 +166,68 @@ pub(super) struct RasterCache<'a> {
     pub(super) box_shadows: super::shadow::Budget,
     /// Fonts and pictures of the scenes of SVG images, converted for Krilla.
     pub(super) scene_assets: SceneAssets,
+    /// fuwafuwapdf: reduced images by URL, size and source pixels.
+    reduced: HashMap<(Box<str>, u32, u32, usize), Arc<DecodedImage>>,
+}
+
+/// fuwafuwapdf: `src` reduced to `w` × `h` pixels (no more than its own),
+/// each the average of the source area it covers, weighted by alpha.
+fn area_average(src: &DecodedImage, w: u32, h: u32) -> DecodedImage {
+    let (sw, sh) = (src.width as usize, src.height as usize);
+    let (w, h) = (w as usize, h as usize);
+    // For each output pixel along an axis, the first source pixel it covers
+    // and how much of each it covers.
+    let spans = |n: usize, source: usize| -> Vec<(usize, Vec<f32>)> {
+        let f = source as f64 / n as f64;
+        (0..n)
+            .map(|i| {
+                let (a, b) = (i as f64 * f, ((i + 1) as f64 * f).min(source as f64));
+                let first = a.floor() as usize;
+                let end = (b.ceil() as usize).clamp(first + 1, source);
+                let weights = (first..end)
+                    .map(|s| ((s + 1) as f64).min(b) - (s as f64).max(a))
+                    .map(|weight| weight.max(0.0) as f32)
+                    .collect();
+                (first, weights)
+            })
+            .collect()
+    };
+    let cols = spans(w, sw);
+    let rows = spans(h, sh);
+    let mut rgba = vec![0u8; w * h * 4];
+    // Premultiplied colour and alpha of one output row, per output column.
+    let mut acc = vec![0f32; w * 4];
+    for (oy, (r0, wys)) in rows.iter().enumerate() {
+        acc.iter_mut().for_each(|v| *v = 0.0);
+        for (dy, &wy) in wys.iter().enumerate() {
+            let sy = r0 + dy;
+            let line = &src.rgba[sy * sw * 4..(sy + 1) * sw * 4];
+            for (ox, (c0, wxs)) in cols.iter().enumerate() {
+                let out = &mut acc[ox * 4..ox * 4 + 4];
+                for (dx, &wx) in wxs.iter().enumerate() {
+                    let p = &line[(c0 + dx) * 4..(c0 + dx) * 4 + 4];
+                    let a = p[3] as f32 * wx * wy;
+                    out[0] += p[0] as f32 * a;
+                    out[1] += p[1] as f32 * a;
+                    out[2] += p[2] as f32 * a;
+                    out[3] += a;
+                }
+            }
+        }
+        let total_wy: f32 = wys.iter().sum();
+        for (ox, (_, wxs)) in cols.iter().enumerate() {
+            let area = wxs.iter().sum::<f32>() * total_wy;
+            let s = &acc[ox * 4..ox * 4 + 4];
+            let o = &mut rgba[(oy * w + ox) * 4..(oy * w + ox) * 4 + 4];
+            if s[3] > 0.0 && area > 0.0 {
+                for c in 0..3 {
+                    o[c] = (s[c] / s[3]).round().clamp(0.0, 255.0) as u8;
+                }
+                o[3] = (s[3] / area).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    DecodedImage::new(w as u32, h as u32, rgba)
 }
 
 impl<'a> RasterCache<'a> {
@@ -177,6 +239,7 @@ impl<'a> RasterCache<'a> {
             urls: HashMap::new(),
             box_shadows: super::shadow::Budget::default(),
             scene_assets: SceneAssets::default(),
+            reduced: HashMap::new(),
         }
     }
 
@@ -206,6 +269,39 @@ impl<'a> RasterCache<'a> {
             image: image.clone(),
         });
         Ok(image)
+    }
+
+    /// fuwafuwapdf: `pixels`, drawn at `width` × `height` CSS px, reduced to
+    /// the pixels that box covers in the output image when it is larger (see
+    /// `crate::WK_IMAGE_SCALE`). Each pixel is the average of the source
+    /// pixels it covers.
+    fn reduced(
+        &mut self,
+        url: &Url,
+        pixels: &Arc<DecodedImage>,
+        width: f32,
+        height: f32,
+    ) -> Arc<DecodedImage> {
+        let scale = f32::from_bits(crate::WK_IMAGE_SCALE.load(std::sync::atomic::Ordering::Relaxed));
+        if !(scale > 0.0 && scale.is_finite()) {
+            return Arc::clone(pixels);
+        }
+        let target = |css: f32| (css * scale).ceil().max(1.0);
+        let (w, h) = (target(width), target(height));
+        if !(w.is_finite() && h.is_finite())
+            || w >= pixels.width as f32
+            || h >= pixels.height as f32
+        {
+            return Arc::clone(pixels);
+        }
+        let (w, h) = (w as u32, h as u32);
+        let key = (Box::<str>::from(url.as_str()), w, h, Arc::as_ptr(pixels) as usize);
+        if let Some(reduced) = self.reduced.get(&key) {
+            return Arc::clone(reduced);
+        }
+        let reduced = Arc::new(area_average(pixels, w, h));
+        self.reduced.insert(key, Arc::clone(&reduced));
+        reduced
     }
 
     pub(super) fn paint(
@@ -274,7 +370,10 @@ impl<'a> RasterCache<'a> {
             return Ok(());
         };
         let tile = match &placement.content {
-            ImageContent::Raster(pixels) => Tile::Image(self.image(&placement.url, pixels)?),
+            ImageContent::Raster(pixels) => {
+                let pixels = self.reduced(&placement.url, pixels, size.width(), size.height());
+                Tile::Image(self.image(&placement.url, &pixels)?)
+            }
             ImageContent::Vector(scene) => Tile::Scene(Arc::clone(scene)),
             _ => return Ok(()),
         };

@@ -568,7 +568,7 @@ fn has_percent_padding_or_border(style: &LayoutStyleView<'_>) -> bool {
 }
 
 /// Whether a padding or border length depends on its percentage basis.
-fn edge_depends_on_basis(edge: LengthPercentage) -> bool {
+pub(super) fn edge_depends_on_basis(edge: LengthPercentage) -> bool {
     // A `calc()` edge always carries a percentage term (one without folds to
     // a length) and may clamp to zero at small probe bases.
     edge.is_calc() || edge.resolve_or_zero(Some(0.0)) != edge.resolve_or_zero(Some(1.0))
