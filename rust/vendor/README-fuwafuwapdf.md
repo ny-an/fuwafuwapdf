@@ -56,6 +56,11 @@ switch in `src/lib.rs` that only fuwafuwapdf's binaries turn on:
   cell's `width` is its whole width, padding and border included
   (`layout/table.rs` `normalize_fixed_cells`), as in WebKit 2012.
 
+`raikiri-style` also has `WK_CELL_MAX_WIDTH`: `max-width` on a table cell
+computes as `none` (`specified.rs`), as WebKit ignores it. `shodo` also has
+`WK_KEEP_WIDE_BREAK`: a segment break between two wide characters stays a
+space (`analysis/whitespace_context.rs`), as in WebKit.
+
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
 run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`

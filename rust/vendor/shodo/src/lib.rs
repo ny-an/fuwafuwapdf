@@ -172,3 +172,8 @@ pub use paragraph::{
     LineConstraint, LineResult, Paragraph, ParagraphAnalysis, ShapedCell,
 };
 pub use shape::orientation::GlyphOrientation;
+
+/// fuwafuwapdf: keep a segment break between two wide characters as a space,
+/// as WebKit does (CSS Text 3 removes it).
+pub static WK_KEEP_WIDE_BREAK: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);

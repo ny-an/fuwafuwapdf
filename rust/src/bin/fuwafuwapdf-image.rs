@@ -43,7 +43,9 @@ fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     // Fixed table columns as wkhtmltoimage sizes them.
     raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(true, std::sync::atomic::Ordering::Relaxed);
+    raikiri_style::WK_CELL_MAX_WIDTH.store(true, std::sync::atomic::Ordering::Relaxed);
     shodo::WK_INTEGER_LINE_HEIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
+    shodo::WK_KEEP_WIDE_BREAK.store(true, std::sync::atomic::Ordering::Relaxed);
     match run(&argv) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -114,7 +116,8 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         warn(why);
     }
     fuwafuwapdf::set_local_file_access(&opts);
-    fuwafuwapdf::set_image_media(out_width as f32 / zoom, out_height as f32 / zoom);
+    // wkhtmltoimage judges width media queries by the output width, zoom or not.
+    fuwafuwapdf::set_image_media(out_width as f32, out_height as f32);
     let font_css = fuwafuwapdf::default_font_css(&opts);
     let user_css = fuwafuwapdf::user_style_sheet(opts.value("user-style-sheet"))?;
     let layout_height = if out_height > 0 { out_height as f32 / zoom } else { MEASURE_HEIGHT };

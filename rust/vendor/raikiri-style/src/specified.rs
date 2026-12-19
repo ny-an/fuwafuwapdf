@@ -2549,12 +2549,14 @@ impl SpecifiedValues {
                 own_line_height,
                 ctx,
             ),
-            max_width: resolve_size_length_percentage_or_auto(
-                self.max_width,
-                font_size,
-                own_line_height,
-                ctx,
-            ),
+            // fuwafuwapdf: WebKit ignores `max-width` on table cells.
+            max_width: if display == DisplayValue::TableCell
+                && crate::WK_CELL_MAX_WIDTH.load(std::sync::atomic::Ordering::Relaxed)
+            {
+                resolve_size_length_percentage_or_auto(LengthOrAuto::Auto, font_size, own_line_height, ctx)
+            } else {
+                resolve_size_length_percentage_or_auto(self.max_width, font_size, own_line_height, ctx)
+            },
             max_height: resolve_size_length_percentage_or_auto(
                 self.max_height,
                 font_size,

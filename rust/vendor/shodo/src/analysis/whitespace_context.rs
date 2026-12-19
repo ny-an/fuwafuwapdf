@@ -154,7 +154,10 @@ pub(super) fn flags_in_context(
             if flags[at] & COLLAPSE_BREAK != 0 {
                 if flags[at] & LEFT_ZWSP != 0
                     || next == Some('\u{200B}')
-                    || flags[at] & LEFT_WIDE != 0 && next.is_some_and(wide)
+                    || flags[at] & LEFT_WIDE != 0
+                        && next.is_some_and(wide)
+                        // fuwafuwapdf: WebKit keeps the space between wide characters.
+                        && !crate::WK_KEEP_WIDE_BREAK.load(std::sync::atomic::Ordering::Relaxed)
                 {
                     flags[at] |= REMOVE;
                 }
