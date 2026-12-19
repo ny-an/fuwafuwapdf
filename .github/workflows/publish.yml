@@ -50,7 +50,7 @@ jobs:
           - { os: ubuntu-latest, wheel: wheel-Linux-x86_64 }
           - { os: ubuntu-24.04-arm, wheel: wheel-Linux-aarch64 }
           - { os: macos-latest, wheel: wheel-macOS-aarch64 }
-          - { os: macos-13, wheel: wheel-macOS-x86_64 }
+          - { os: macos-15-intel, wheel: wheel-macOS-x86_64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
