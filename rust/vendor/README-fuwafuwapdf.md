@@ -83,6 +83,11 @@ output, by area average, before it goes into the page
 (`src/paint/raster.rs` `RasterCache::reduced`), so the full picture is not
 converted and rasterised again.
 
+In an image, `fulgur-raikiri` puts the edges of each box (background and
+border) on the image's pixel grid (`paint/mod.rs` `wk_snap`, while
+`WK_IMAGE_SCALE` is set), as WebKit 2012 paints boxes: borders stay whole
+device pixels and touching boxes leave no seam.
+
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
 run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`
