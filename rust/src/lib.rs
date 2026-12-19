@@ -87,6 +87,34 @@ pub fn render(
     })
 }
 
+/// Whether to lay out as the current CSS specifications say rather than as
+/// WebKit 2012 (wkhtmltopdf) did: `--fuwafuwapdf-modern` among the arguments,
+/// or `FUWAFUWAPDF_MODERN` set to anything but empty or `0` (for callers such
+/// as snappy that only pass wkhtmltopdf's own options).
+pub fn modern(argv: &[String]) -> bool {
+    argv.iter().any(|a| a == "--fuwafuwapdf-modern")
+        || std::env::var("FUWAFUWAPDF_MODERN").is_ok_and(|v| !v.is_empty() && v != "0")
+}
+
+/// Turn on the engine's wkhtmltopdf compatibility switches, unless `modern`.
+/// `pdf`: the PDF command, which also truncates the margins at the top of a
+/// page. Returns whether they are on.
+pub fn set_wk_compat(modern: bool, pdf: bool) -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    let on = !modern;
+    // Margins at the top of a page are truncated, as in wkhtmltopdf.
+    raikiri_dom::WK_PAGE_TOP_MARGINS.store(on && pdf, Relaxed);
+    // Table columns and cells sized as WebKit 2012 sizes them.
+    raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(on, Relaxed);
+    raikiri_dom::WK_CELL_PADDING_BASIS.store(on, Relaxed);
+    raikiri_style::WK_CELL_MAX_WIDTH.store(on, Relaxed);
+    // Line heights cut to whole pixels; a line break between two wide
+    // characters kept as a space.
+    shodo::WK_INTEGER_LINE_HEIGHT.store(on, Relaxed);
+    shodo::WK_KEEP_WIDE_BREAK.store(on, Relaxed);
+    on
+}
+
 /// Drop CSS declarations that use `var()`, as wkhtmltoimage (WebKit 2012)
 /// does, unless `keep` (`--fuwafuwapdf-css-var`).
 pub fn set_css_var(keep: bool) {

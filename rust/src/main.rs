@@ -15,13 +15,7 @@ use fuwafuwapdf::{config, inject_head, page_css, read_input, title_of, warner};
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    // Margins at the top of a page are truncated, as in wkhtmltopdf.
-    raikiri_dom::WK_PAGE_TOP_MARGINS.store(true, std::sync::atomic::Ordering::Relaxed);
-    raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(true, std::sync::atomic::Ordering::Relaxed);
-    raikiri_dom::WK_CELL_PADDING_BASIS.store(true, std::sync::atomic::Ordering::Relaxed);
-    raikiri_style::WK_CELL_MAX_WIDTH.store(true, std::sync::atomic::Ordering::Relaxed);
-    shodo::WK_INTEGER_LINE_HEIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
-    shodo::WK_KEEP_WIDE_BREAK.store(true, std::sync::atomic::Ordering::Relaxed);
+    fuwafuwapdf::set_wk_compat(fuwafuwapdf::modern(&argv), true);
     match run(&argv) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

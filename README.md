@@ -79,7 +79,7 @@ wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--c
 
 - `--width` と `--height` は、wkhtmltoimage と同じく**出来上がる画像の大きさ**です。`--zoom` は中身だけを拡大します。
 - `@media (min-width: 768px)` のような幅の条件は、画像の幅で判定します。Bootstrap の `col-sm-*` や `hidden-xs` もそのまま効きます。
-- wkhtmltoimage と同じく、`var()` を使った指定は無視します（色や幅は指定が無いときのものになります）。効かせたいときは `--fuwafuwapdf-css-var` を付けます。PDF の `fuwafuwapdf` は `var()` をそのまま使います。
+- wkhtmltoimage と同じく、`var()` を使った指定は無視します（色や幅は指定が無いときのものになります）。効かせたいときは `--fuwafuwapdf-css-var`（または `--fuwafuwapdf-modern`）を付けます。PDF の `fuwafuwapdf` は `var()` をそのまま使います。
 - 帳票 14 種で 1 枚 0.08〜0.27 秒、メモリ 35〜66 MB でした。
 
 ### グラフの書き方
@@ -143,6 +143,20 @@ wkhtmltopdf 0.12.6 と同じく、**文書からローカルのファイル（�
 - wkhtmltopdf（2012 年の WebKit）に無い CSS も使えます：Flexbox・Grid、`@page` の余白ボックス、`counter(pages)`、`:has()` など。ただしこれらは公式版では崩れるので、wkhtmltopdf と見比べる帳票では使わないでください。
 - 文字の形（字詰め・ヒンティング）は少し違います。表の列の幅は、内容から自動で決めるときに数 px ずれることがあります。
 
+### wkhtmltopdf に合わせるのをやめる（`--fuwafuwapdf-modern`）
+
+既定では、見た目を wkhtmltopdf に近づけるために、今の CSS の仕様とは違う 2012 年の WebKit の動きにいくつか合わせています。新しく作る帳票を今の仕様どおりに組みたいときは、`--fuwafuwapdf-modern` を付けるか、環境変数 `FUWAFUWAPDF_MODERN=1` を設定します（snappy のようにオプション名を決め打ちする呼び出し元では、環境変数を使ってください）。PDF と画像の両方に効きます。
+
+やめる合わせ込みは次のとおりです。
+
+- 行の高さの端数の切り捨て（`line-height: 1.8` の 14px が 25px でなく 25.2px になります）
+- 和文と和文のあいだの改行を空白として残すこと（今の仕様どおり空白なしでつながります）
+- 表のセルの `max-width` を無視すること、表の列幅とセルの padding の WebKit 流の計算
+- PDF でページ上端に接する余白を詰めること
+- 画像で `var()` を無視すること
+
+オプションの意味（用紙・余白、0.8 倍の縮小、メディアクエリの判定、`--zoom`・`--width`・`--height`、ローカルファイルの扱い）は wkhtmltopdf のままです。0.8 倍の縮小をやめるには、これまでどおり `--disable-smart-shrinking` を付けます。
+
 ## フォント
 
 - フォントは wkhtmltopdf と同じく fontconfig で選びます（Linux）。文書が指定したフォントが無ければ、欧文は DejaVu Sans、和文は IPA ゴシックなど、入っているものに置き換わります。
@@ -156,6 +170,7 @@ wkhtmltopdf 0.12.6 と同じく、**文書からローカルのファイル（�
 |---|---|
 | `FUWAFUWAPDF_FONT` | 既定のフォント（CSS の font-family の書き方）。`--fuwafuwapdf-font` と同じ |
 | `FUWAFUWAPDF_CHART_FONT` | グラフだけのフォント。`--fuwafuwapdf-chart-font` と同じ |
+| `FUWAFUWAPDF_MODERN` | `1` などにすると、wkhtmltopdf に合わせる動きをやめて今の CSS の仕様どおりに組みます。`--fuwafuwapdf-modern` と同じ |
 
 ## ソースから作る
 
