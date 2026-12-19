@@ -123,6 +123,7 @@ jobs:
           apk add -q python3 fontconfig font-noto-cjk
           python3 -m venv /v
           /v/bin/pip install -q /w/dist/*.whl pypdfium2 pillow
+          /v/bin/fuwafuwapdf /w/rust/tests/real/r01-seikyusho.html /tmp/r01.pdf
           PATH=/v/bin:$PATH SMOKE_PAGES=0 /v/bin/python /w/rust/tests/smoke.py
           EOF
           docker run --rm -v "$PWD:/w" alpine:3.21 sh /w/t.sh
