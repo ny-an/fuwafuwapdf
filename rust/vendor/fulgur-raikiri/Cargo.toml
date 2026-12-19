@@ -1,0 +1,36 @@
+[package]
+name = "fulgur-raikiri"
+version = "0.41.0"
+edition = "2024"
+rust-version = "1.89.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/fulgur-rs/fulgur"
+homepage = "https://github.com/fulgur-rs/fulgur"
+description = "Raikiri layout backend under development for fulgur"
+readme = "README.md"
+keywords = ["pdf", "html", "css", "converter"]
+categories = ["text-processing"]
+
+[features]
+streaming-diagnostics = ["raikiri-html/streaming-diagnostics"]
+
+[dependencies]
+rayon = "1"
+raikiri-dom = "0.0.11"
+raikiri-style = "0.0.11"
+krilla = { version = "0.7.0", features = ["rayon"] }
+tiny-skia = "0.12"
+skrifa = "0.47"
+fulgur-core = { git = "https://github.com/fulgur-rs/fulgur", rev = "66336b11e023e6be10082b1280fad951430c1d00" }
+raikiri-html = "0.0.11"
+raikiri-net = "0.0.11"
+raikiri-traits = "0.0.11"
+url = "2.5"
+percent-encoding = "2"
+flpdf = "0.10"
+tempfile = "3"
+# fuwafuwapdf: http(s) resources (src/web.rs).
+ureq = "3"
+
+[dev-dependencies]
+lopdf = "0.45"

@@ -1,0 +1,62 @@
+# Vendored crates
+
+`fulgur-raikiri/` is fulgur's Raikiri backend (https://github.com/fulgur-rs/fulgur,
+MIT OR Apache-2.0) at rev 66336b11e023e6be10082b1280fad951430c1d00, with these
+changes, to be proposed upstream:
+
+- `Cargo.toml`: workspace fields written out, `fulgur-core` from git.
+- `src/paint/mod.rs` `paint_glyph_run`: draw synthetic bold (stroke the
+  outlines) when Raikiri reports `synthesis.embolden`.
+
+- `src/web.rs` (new, with `ureq`), `src/bundle.rs` `Sandbox::fetch_one_hop`
+  and `Source::Remote` / `render_html_at_url` in `src/lib.rs`: `http:` and
+  `https:` resources are fetched (30 s, 64 MiB each, redirects one hop at a
+  time through Raikiri), and a document fetched from a URL resolves its
+  references against it with no local file readable, as in wkhtmltopdf.
+
+- `src/web.rs` `LOCAL_FILES` / `fetch_local`: when set, `file:` resources
+  follow wkhtmltopdf's `--enable-local-file-access` / `--allow` rules
+  instead of fulgur's "the document's own directory" rule.
+
+`raikiri-style/` is raikiri-style 0.0.11 from crates.io, without its tests and
+benches. Changed:
+
+- `src/lib.rs`: `pub static WK_MEDIA` (OnceLock<MediaContext>).
+- `src/media.rs` `MediaCondition::matches`: when `WK_MEDIA` is set, media
+  queries are evaluated against it instead of the layout's (print) context.
+  wkhtmltopdf uses screen media and a zero-sized viewport for PDFs (or
+  `--viewport-size`), print media with `--print-media-type`.
+
+`shodo/` is shodo 0.0.50 from crates.io, with this change:
+
+- `src/font/metrics.rs` `rounded`: whole-pixel ascent and descent are
+  measured at the nearest whole font size and rounded up, as WebKit in
+  wkhtmltopdf (Qt) does (Blink rounds to the nearest at the exact size).
+
+- `fulgur-raikiri/src/paint/mod.rs` `paint_box`: the borders of a cell of a
+  table with `border-collapse: collapse` are centred on the cell's edges
+  (its grid lines) instead of painted inside the cell, so the border between
+  two cells is one width, not two, as in WebKit.
+
+- `src/lib.rs` `WK_INTEGER_LINE_HEIGHT`, read in `src/line/metrics.rs`
+  `font_extents`: a `line-height` other than `normal` is cut to whole CSS
+  pixels, as WebKit 2012 did (`1.8` at 14px gives 25px lines). Off unless
+  the binary turns it on.
+
+`raikiri-dom/` is raikiri-dom 0.0.11 from crates.io (MIT OR Apache-2.0),
+without its tests, benches and examples, with these changes, each behind a
+switch in `src/lib.rs` that only fuwafuwapdf's binaries turn on:
+
+- `WK_PAGE_TOP_MARGINS` (PDF only): the block-start margins that touch the
+  top of a page are truncated at the start of the document
+  (`layout/page_pipeline/leading_margins.rs`) and after a forced break
+  (`layout/page_pipeline/pagination_state.rs`, `landing_top` and the
+  `TransitionLanding`), not only after an unforced break, as wkhtmltopdf does.
+- `WK_FIXED_TABLE_WIDTHS` (PDF and image): in a `table-layout: fixed` table a
+  cell's `width` is its whole width, padding and border included
+  (`layout/table.rs` `normalize_fixed_cells`), as in WebKit 2012.
+
+`../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
+`LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
+run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`
+charts as SVG, as the Python version does with Node.js.

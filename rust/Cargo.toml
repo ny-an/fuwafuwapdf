@@ -1,0 +1,52 @@
+[package]
+name = "fuwafuwapdf"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.89.0"
+license = "MIT"
+description = "wkhtmltopdf-compatible HTML to PDF in one binary (Raikiri layout engine)"
+repository = "https://github.com/ny-an/fuwafuwapdf"
+publish = false
+
+[[bin]]
+name = "fuwafuwapdf"
+path = "src/main.rs"
+
+[dependencies]
+# Raikiri (fulgur's new layout backend). Pinned: the backend is still moving.
+fulgur-raikiri = { git = "https://github.com/fulgur-rs/fulgur", rev = "66336b11e023e6be10082b1280fad951430c1d00" }
+# Only to switch on wkhtmltopdf layout rules (vendor/raikiri-dom).
+raikiri-dom = "0.0.11"
+# Only to switch on wkhtmltopdf line heights (vendor/shodo).
+shodo = { path = "vendor/shodo", default-features = false }
+# Only to set the media of media queries (vendor/raikiri-style).
+raikiri-style = "0.0.11"
+fulgur-core = { git = "https://github.com/fulgur-rs/fulgur", rev = "66336b11e023e6be10082b1280fad951430c1d00" }
+lopdf = "0.45"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+hayro = { version = "0.10", default-features = false }
+jpeg-encoder = "0.7.1"
+png = "0.18"
+rquickjs = "0.15"
+regex-lite = "0.1.9"
+encoding_rs = "0.8"
+
+# Load fontconfig at run time (dlopen "libfontconfig.so.1"), so the Linux
+# binary links nothing but glibc and runs on any distribution (manylinux).
+[target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.11.1", default-features = false, features = ["fontconfig-dlopen"] }
+# Only to tell whether it loaded.
+yeslogic-fontconfig-sys = { version = "6.0.2", features = ["dlopen"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[patch."https://github.com/fulgur-rs/fulgur"]
+fulgur-raikiri = { path = "vendor/fulgur-raikiri" }
+
+[patch.crates-io]
+shodo = { path = "vendor/shodo" }
+raikiri-dom = { path = "vendor/raikiri-dom" }
+raikiri-style = { path = "vendor/raikiri-style" }

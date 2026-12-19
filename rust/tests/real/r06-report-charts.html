@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>月次売上レポート</title>
+<style>
+@page { size: A4; margin: 12mm; @bottom-center { content: counter(page) " / " counter(pages); font-size: 8pt; font-family: "IPAexGothic", "Noto Sans CJK JP", "Hiragino Kaku Gothic ProN", sans-serif; } }
+body { font-family: "IPAexGothic", "Noto Sans CJK JP", "Hiragino Kaku Gothic ProN", sans-serif; font-size: 9pt; }
+h1 { color: #1f4e79; border-left: 6px solid #1f4e79; padding-left: 8px; }
+.kpis { display: flex; gap: 4mm; margin: 4mm 0; }
+.kpi { flex: 1; border: 1px solid #cdd; border-radius: 2mm; padding: 3mm; }
+.kpi b { display: block; font-size: 16pt; color: #1f4e79; }
+.row { display: flex; gap: 4mm; }
+table { width: 100%; border-collapse: collapse; }
+thead { display: table-header-group; }
+tr { page-break-inside: avoid; }
+th { background: #1f4e79; color: #fff; font-weight: normal; padding: 1.5mm; }
+td { border-bottom: 1px solid #dde; padding: 1.2mm 1.5mm; }
+td.n { text-align: right; }
+tr:nth-child(even) td { background: #f6f8fa; }
+</style></head><body>
+<h1>月次売上レポート 2026年</h1>
+<div class="kpis"><div class="kpi">売上合計<b>¥18,420万</b></div><div class="kpi">前年比<b>108.4%</b></div>
+<div class="kpi">客数<b>7,412人</b></div><div class="kpi">客単価<b>¥24,850</b></div></div>
+<script type="application/x-echarts" data-width="700" data-height="280">{"title": {"text": "月別売上（万円）"}, "legend": {"top": 0, "right": 0}, "xAxis": {"type": "category", "data": ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]}, "yAxis": {"type": "value"}, "series": [{"name": "2026年", "type": "bar", "data": [108, 86, 150, 142, 137, 115, 106, 219, 102, 188, 88, 87], "label": {"show": true, "position": "top"}}, {"name": "2025年", "type": "bar", "data": [103, 135, 139, 209, 86, 130, 219, 187, 136, 194, 151, 81]}]}</script>
+<div class="row"><script type="application/x-echarts" data-width="340" data-height="260">{"title": {"text": "店舗別構成比"}, "series": [{"type": "pie", "radius": ["28%", "50%"], "center": ["50%", "58%"], "label": {"formatter": "{b}\n{d}%", "overflow": "none"}, "data": [{"name": "東京本店", "value": 58}, {"name": "大阪支店", "value": 20}, {"name": "名古屋支店", "value": 54}, {"name": "福岡支店", "value": 37}, {"name": "札幌支店", "value": 31}]}]}</script><script type="application/x-echarts" data-width="340" data-height="260">{"title": {"text": "客数の推移"}, "xAxis": {"type": "category", "data": ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]}, "yAxis": {}, "series": [{"type": "line", "smooth": true, "areaStyle": {}, "data": [584, 459, 520, 644, 404, 394, 689, 399, 667, 652, 570, 344]}]}</script></div>
+<script type="application/x-echarts" data-width="700" data-height="240">{"title": {"text": "店舗別 前年比（%）"}, "grid": {"left": 90}, "xAxis": {"type": "value"}, "yAxis": {"type": "category", "data": ["東京本店", "大阪支店", "名古屋支店", "福岡支店", "札幌支店"]}, "series": [{"type": "bar", "data": [114, 119, 92, 109, 90], "label": {"show": true, "position": "right"}}]}</script>
+<h2 style="page-break-before: always">明細</h2>
+<table><thead><tr><th>No</th><th>日付</th><th>店舗</th><th>商品</th><th>数量</th><th>単価</th><th>金額</th></tr></thead><tbody>
+<tr><td class="n">1</td><td>2026-11-20</td><td>名古屋支店</td><td>サンプル商品296</td><td class="n">18</td><td class="n">15,500</td><td class="n">279,000</td></tr>
+<tr><td class="n">2</td><td>2026-01-22</td><td>大阪支店</td><td>サンプル商品396</td><td class="n">7</td><td class="n">4,000</td><td class="n">28,000</td></tr>
+<tr><td class="n">3</td><td>2026-04-28</td><td>東京本店</td><td>サンプル商品195</td><td class="n">10</td><td class="n">4,500</td><td class="n">45,000</td></tr>
+<tr><td class="n">4</td><td>2026-11-27</td><td>名古屋支店</td><td>サンプル商品084</td><td class="n">9</td><td class="n">23,700</td><td class="n">213,300</td></tr>
+<tr><td class="n">5</td><td>2026-04-22</td><td>名古屋支店</td><td>サンプル商品360</td><td class="n">12</td><td class="n">18,600</td><td class="n">223,200</td></tr>
+<tr><td class="n">6</td><td>2026-09-24</td><td>大阪支店</td><td>サンプル商品084</td><td class="n">3</td><td class="n">9,200</td><td class="n">27,600</td></tr>
+<tr><td class="n">7</td><td>2026-05-21</td><td>札幌支店</td><td>サンプル商品113</td><td class="n">15</td><td class="n">19,900</td><td class="n">298,500</td></tr>
+<tr><td class="n">8</td><td>2026-04-27</td><td>東京本店</td><td>サンプル商品413</td><td class="n">11</td><td class="n">3,300</td><td class="n">36,300</td></tr>
+<tr><td class="n">9</td><td>2026-05-03</td><td>大阪支店</td><td>サンプル商品468</td><td class="n">11</td><td class="n">21,000</td><td class="n">231,000</td></tr>
+<tr><td class="n">10</td><td>2026-04-21</td><td>福岡支店</td><td>サンプル商品203</td><td class="n">19</td><td class="n">16,600</td><td class="n">315,400</td></tr>
+<tr><td class="n">11</td><td>2026-05-05</td><td>大阪支店</td><td>サンプル商品382</td><td class="n">15</td><td class="n">7,800</td><td class="n">117,000</td></tr>
+<tr><td class="n">12</td><td>2026-05-24</td><td>札幌支店</td><td>サンプル商品220</td><td class="n">18</td><td class="n">28,000</td><td class="n">504,000</td></tr>
+<tr><td class="n">13</td><td>2026-06-08</td><td>大阪支店</td><td>サンプル商品261</td><td class="n">19</td><td class="n">20,900</td><td class="n">397,100</td></tr>
+<tr><td class="n">14</td><td>2026-01-28</td><td>東京本店</td><td>サンプル商品079</td><td class="n">16</td><td class="n">5,100</td><td class="n">81,600</td></tr>
+<tr><td class="n">15</td><td>2026-10-03</td><td>福岡支店</td><td>サンプル商品196</td><td class="n">6</td><td class="n">22,100</td><td class="n">132,600</td></tr>
+<tr><td class="n">16</td><td>2026-09-09</td><td>札幌支店</td><td>サンプル商品441</td><td class="n">20</td><td class="n">24,400</td><td class="n">488,000</td></tr>
+<tr><td class="n">17</td><td>2026-11-18</td><td>名古屋支店</td><td>サンプル商品394</td><td class="n">1</td><td class="n">6,300</td><td class="n">6,300</td></tr>
+<tr><td class="n">18</td><td>2026-05-14</td><td>大阪支店</td><td>サンプル商品233</td><td class="n">11</td><td class="n">6,200</td><td class="n">68,200</td></tr>
+<tr><td class="n">19</td><td>2026-09-25</td><td>大阪支店</td><td>サンプル商品260</td><td class="n">1</td><td class="n">13,900</td><td class="n">13,900</td></tr>
+<tr><td class="n">20</td><td>2026-11-17</td><td>札幌支店</td><td>サンプル商品102</td><td class="n">4</td><td class="n">15,700</td><td class="n">62,800</td></tr>
+<tr><td class="n">21</td><td>2026-03-18</td><td>札幌支店</td><td>サンプル商品471</td><td class="n">5</td><td class="n">19,600</td><td class="n">98,000</td></tr>
+<tr><td class="n">22</td><td>2026-08-01</td><td>東京本店</td><td>サンプル商品476</td><td class="n">1</td><td class="n">17,000</td><td class="n">17,000</td></tr>
+<tr><td class="n">23</td><td>2026-04-02</td><td>大阪支店</td><td>サンプル商品450</td><td class="n">12</td><td class="n">16,200</td><td class="n">194,400</td></tr>
+<tr><td class="n">24</td><td>2026-02-24</td><td>福岡支店</td><td>サンプル商品418</td><td class="n">19</td><td class="n">4,500</td><td class="n">85,500</td></tr>
+<tr><td class="n">25</td><td>2026-03-05</td><td>福岡支店</td><td>サンプル商品485</td><td class="n">3</td><td class="n">27,700</td><td class="n">83,100</td></tr>
+<tr><td class="n">26</td><td>2026-05-17</td><td>札幌支店</td><td>サンプル商品217</td><td class="n">18</td><td class="n">8,900</td><td class="n">160,200</td></tr>
+<tr><td class="n">27</td><td>2026-12-23</td><td>大阪支店</td><td>サンプル商品366</td><td class="n">7</td><td class="n">28,100</td><td class="n">196,700</td></tr>
+<tr><td class="n">28</td><td>2026-11-21</td><td>名古屋支店</td><td>サンプル商品225</td><td class="n">10</td><td class="n">20,900</td><td class="n">209,000</td></tr>
+<tr><td class="n">29</td><td>2026-02-08</td><td>大阪支店</td><td>サンプル商品033</td><td class="n">17</td><td class="n">23,600</td><td class="n">401,200</td></tr>
+<tr><td class="n">30</td><td>2026-10-18</td><td>大阪支店</td><td>サンプル商品302</td><td class="n">11</td><td class="n">1,500</td><td class="n">16,500</td></tr>
+<tr><td class="n">31</td><td>2026-02-23</td><td>東京本店</td><td>サンプル商品118</td><td class="n">8</td><td class="n">800</td><td class="n">6,400</td></tr>
+<tr><td class="n">32</td><td>2026-06-03</td><td>札幌支店</td><td>サンプル商品122</td><td class="n">3</td><td class="n">2,100</td><td class="n">6,300</td></tr>
+<tr><td class="n">33</td><td>2026-04-18</td><td>大阪支店</td><td>サンプル商品371</td><td class="n">9</td><td class="n">25,300</td><td class="n">227,700</td></tr>
+<tr><td class="n">34</td><td>2026-08-08</td><td>福岡支店</td><td>サンプル商品414</td><td class="n">19</td><td class="n">30,000</td><td class="n">570,000</td></tr>
+<tr><td class="n">35</td><td>2026-02-04</td><td>福岡支店</td><td>サンプル商品182</td><td class="n">14</td><td class="n">10,200</td><td class="n">142,800</td></tr>
+<tr><td class="n">36</td><td>2026-08-28</td><td>東京本店</td><td>サンプル商品345</td><td class="n">14</td><td class="n">21,500</td><td class="n">301,000</td></tr>
+<tr><td class="n">37</td><td>2026-07-24</td><td>名古屋支店</td><td>サンプル商品410</td><td class="n">4</td><td class="n">3,600</td><td class="n">14,400</td></tr>
+<tr><td class="n">38</td><td>2026-04-07</td><td>札幌支店</td><td>サンプル商品230</td><td class="n">4</td><td class="n">13,200</td><td class="n">52,800</td></tr>
+<tr><td class="n">39</td><td>2026-03-09</td><td>福岡支店</td><td>サンプル商品128</td><td class="n">5</td><td class="n">22,100</td><td class="n">110,500</td></tr>
+<tr><td class="n">40</td><td>2026-09-04</td><td>東京本店</td><td>サンプル商品334</td><td class="n">3</td><td class="n">23,100</td><td class="n">69,300</td></tr>
+<tr><td class="n">41</td><td>2026-02-25</td><td>大阪支店</td><td>サンプル商品086</td><td class="n">18</td><td class="n">1,200</td><td class="n">21,600</td></tr>
+<tr><td class="n">42</td><td>2026-08-07</td><td>福岡支店</td><td>サンプル商品463</td><td class="n">14</td><td class="n">25,300</td><td class="n">354,200</td></tr>
+<tr><td class="n">43</td><td>2026-07-01</td><td>福岡支店</td><td>サンプル商品136</td><td class="n">2</td><td class="n">8,900</td><td class="n">17,800</td></tr>
+<tr><td class="n">44</td><td>2026-07-23</td><td>札幌支店</td><td>サンプル商品339</td><td class="n">15</td><td class="n">15,100</td><td class="n">226,500</td></tr>
+<tr><td class="n">45</td><td>2026-04-10</td><td>大阪支店</td><td>サンプル商品496</td><td class="n">16</td><td class="n">8,400</td><td class="n">134,400</td></tr>
+<tr><td class="n">46</td><td>2026-01-24</td><td>名古屋支店</td><td>サンプル商品030</td><td class="n">2</td><td class="n">28,200</td><td class="n">56,400</td></tr>
+<tr><td class="n">47</td><td>2026-09-28</td><td>札幌支店</td><td>サンプル商品081</td><td class="n">2</td><td class="n">24,900</td><td class="n">49,800</td></tr>
+<tr><td class="n">48</td><td>2026-02-28</td><td>大阪支店</td><td>サンプル商品036</td><td class="n">2</td><td class="n">26,500</td><td class="n">53,000</td></tr>
+<tr><td class="n">49</td><td>2026-11-28</td><td>大阪支店</td><td>サンプル商品207</td><td class="n">20</td><td class="n">3,900</td><td class="n">78,000</td></tr>
+<tr><td class="n">50</td><td>2026-04-19</td><td>札幌支店</td><td>サンプル商品021</td><td class="n">4</td><td class="n">29,600</td><td class="n">118,400</td></tr>
+<tr><td class="n">51</td><td>2026-07-22</td><td>札幌支店</td><td>サンプル商品290</td><td class="n">20</td><td class="n">4,600</td><td class="n">92,000</td></tr>
+<tr><td class="n">52</td><td>2026-05-07</td><td>名古屋支店</td><td>サンプル商品123</td><td class="n">17</td><td class="n">16,600</td><td class="n">282,200</td></tr>
+<tr><td class="n">53</td><td>2026-03-22</td><td>名古屋支店</td><td>サンプル商品235</td><td class="n">9</td><td class="n">20,700</td><td class="n">186,300</td></tr>
+<tr><td class="n">54</td><td>2026-01-15</td><td>札幌支店</td><td>サンプル商品289</td><td class="n">11</td><td class="n">4,200</td><td class="n">46,200</td></tr>
+<tr><td class="n">55</td><td>2026-09-07</td><td>札幌支店</td><td>サンプル商品136</td><td class="n">4</td><td class="n">4,200</td><td class="n">16,800</td></tr>
+<tr><td class="n">56</td><td>2026-02-08</td><td>名古屋支店</td><td>サンプル商品146</td><td class="n">5</td><td class="n">18,300</td><td class="n">91,500</td></tr>
+<tr><td class="n">57</td><td>2026-09-23</td><td>名古屋支店</td><td>サンプル商品314</td><td class="n">6</td><td class="n">22,900</td><td class="n">137,400</td></tr>
+<tr><td class="n">58</td><td>2026-11-27</td><td>札幌支店</td><td>サンプル商品154</td><td class="n">17</td><td class="n">900</td><td class="n">15,300</td></tr>
+<tr><td class="n">59</td><td>2026-05-04</td><td>東京本店</td><td>サンプル商品381</td><td class="n">4</td><td class="n">7,300</td><td class="n">29,200</td></tr>
+<tr><td class="n">60</td><td>2026-05-10</td><td>札幌支店</td><td>サンプル商品108</td><td class="n">18</td><td class="n">8,400</td><td class="n">151,200</td></tr>
+</tbody></table></body></html>
