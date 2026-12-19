@@ -126,14 +126,14 @@
 <body>
 <header>
   <div class="wrap">
-    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.1</span><a class="lang" href="index.html">日本語</a></p>
+    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.2</span><a class="lang" href="index.html">日本語</a></p>
     <h1><em>{{V:inv:fw:mb}} MB</em> instead of {{V:inv:cr:mb}} MB</h1>
-    <p class="lead">Peak memory to render a one-page invoice, compared with headless Chromium. fuwafuwapdf is a drop-in replacement for wkhtmltopdf in Laravel snappy. It turns HTML into PDF and images without a browser.</p>
-    <p class="cta"><a class="main" href="#laravel">Set it up in snappy</a><a href="compare.html">See the output next to Chromium (Japanese)</a><a href="{{REPO_URL}}">GitHub</a></p>
+    <p class="lead">Peak memory to render a one-page invoice, compared with headless Chromium. fuwafuwapdf is a drop-in replacement for wkhtmltopdf in Laravel snappy. It turns HTML into PDF and images without a browser, and its output matches the official wkhtmltopdf.</p>
+    <p class="cta"><a class="main" href="#laravel">Set it up in snappy</a><a href="#perf">See the benchmarks</a><a href="{{REPO_URL}}">GitHub</a></p>
     <div class="stats">
       <div><b>{{X:inv:cr:fw}}×</b><span>less memory than Chromium<br>one-page invoice</span></div>
-      <div><b>{{X:r100:cr:fw}}×</b><span>less memory than Chromium<br>4-page report with 4 charts</span></div>
-      <div><b>{{LAYOUT_AFTER}}/{{LAYOUT_TOTAL}}</b><span>Grid and Flexbox test pages<br>match Chromium's output</span></div>
+      <div><b>{{X:r100:cr:fw}}×</b><span>less memory than Chromium<br>report with 4 charts</span></div>
+      <div><b>8/8</b><span>real-world forms with 95% of characters<br>within 1.5 mm of wkhtmltopdf</span></div>
       <div><b>1 line</b><span>to change in config/snappy.php<br>PHP calls stay the same</span></div>
     </div>
   </div>
@@ -141,7 +141,7 @@
 <section class="strengths">
   <div class="wrap">
     <div class="mem">
-      <div class="memhead"><h2>Peak memory for a one-page invoice</h2><p>Measured with the IPAex font. <a href="#perf">All benchmarks and conditions</a></p></div>
+      <div class="memhead"><h2>Memory to render a one-page invoice</h2><p>Measured with the IPAex font. <a href="#perf">Other documents and how we measured</a></p></div>
       <div class="bars">
         <div class="bar me"><span>fuwafuwapdf</span><u><i style="width:{{KPI_INVOICE_PCT}}%"></i></u><b>{{KPI_INVOICE}}</b></div>
         <div class="bar"><span>wkhtmltopdf</span><u><i style="width:{{KPI_INVOICE_WK_PCT}}%"></i></u><b>{{KPI_INVOICE_WK}}</b></div>
@@ -151,102 +151,113 @@
     <div class="cards3">
       <a class="card3" href="#laravel">
         <div class="fig diff" aria-hidden="true"><code>config/snappy.php</code><del>'binary' =&gt; '…/wkhtmltopdf'</del><ins>'binary' =&gt; '…/fuwafuwapdf'</ins></div>
-        <h3>Swap the snappy binary</h3>
-        <p>Same arguments as wkhtmltopdf. <code>PDF::loadView()</code> and <code>setOption()</code> keep working.</p>
+        <h3>Switch by changing snappy's binary</h3>
+        <p>Calls such as <code>PDF::loadView()</code> and <code>setOption()</code> work unchanged.</p>
       </a>
-      <a class="card3" href="#css">
+      <a class="card3" href="#look">
         <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
           <text x="56" y="14" text-anchor="middle" class="cap">wkhtmltopdf</text><text x="184" y="14" text-anchor="middle" class="cap me">fuwafuwapdf</text>
           <rect x="14" y="22" width="84" height="84" rx="4" class="pg"/><rect x="142" y="22" width="84" height="84" rx="4" class="pg"/>
-          <g class="bad"><rect x="22" y="30" width="68" height="14" rx="2"/><rect x="22" y="48" width="68" height="14" rx="2"/><rect x="22" y="66" width="68" height="14" rx="2"/><rect x="22" y="84" width="68" height="14" rx="2"/></g>
-          <g class="good"><rect x="150" y="30" width="68" height="14" rx="2"/><rect x="150" y="50" width="20" height="22" rx="2"/><rect x="174" y="50" width="20" height="22" rx="2"/><rect x="198" y="50" width="20" height="22" rx="2"/><rect x="150" y="76" width="20" height="22" rx="2"/><rect x="174" y="76" width="20" height="22" rx="2"/><rect x="198" y="76" width="20" height="22" rx="2"/></g>
-          <path d="M106 64h24m-7-6 7 6-7 6" class="arw"/></svg></div>
-        <h3>Grid, Flexbox gap and :has()</h3>
-        <p>{{LAYOUT_AFTER}} of {{LAYOUT_TOTAL}} layout test pages match Chromium. Plain WeasyPrint matches {{LAYOUT_BEFORE}}.</p>
+          <g class="good"><rect x="22" y="30" width="68" height="14" rx="2"/><rect x="22" y="50" width="32" height="22" rx="2"/><rect x="58" y="50" width="32" height="22" rx="2"/><rect x="22" y="78" width="68" height="20" rx="2"/></g>
+          <g class="good"><rect x="150" y="30" width="68" height="14" rx="2"/><rect x="150" y="50" width="32" height="22" rx="2"/><rect x="186" y="50" width="32" height="22" rx="2"/><rect x="150" y="78" width="68" height="20" rx="2"/></g>
+          <path d="M110 60h20M110 68h20" class="arw"/></svg></div>
+        <h3>Looks like wkhtmltopdf</h3>
+        <p>Smart shrinking, screen CSS and old HTML attributes all follow the official 0.12.6.1, so your current templates keep working.</p>
       </a>
       <a class="card3" href="#image">
         <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
           <rect x="18" y="30" width="62" height="50" rx="6" class="src"/><text x="49" y="60" text-anchor="middle" class="lbl">HTML</text>
           <path d="M88 55h30m-7-6 7 6-7 6" class="arw"/>
           <g class="out"><rect x="130" y="8" width="92" height="26" rx="5"/><rect x="130" y="42" width="92" height="26" rx="5"/><rect x="130" y="76" width="92" height="26" rx="5"/></g>
-          <text x="176" y="26" text-anchor="middle" class="lbl on">PDF</text><text x="176" y="60" text-anchor="middle" class="lbl on">PNG / JPG</text><text x="176" y="94" text-anchor="middle" class="lbl on">BMP</text></svg></div>
+          <text x="176" y="26" text-anchor="middle" class="lbl on">PDF</text><text x="176" y="60" text-anchor="middle" class="lbl on">PNG, JPG</text><text x="176" y="94" text-anchor="middle" class="lbl on">BMP</text></svg></div>
         <h3>Images too</h3>
-        <p>Same arguments as wkhtmltoimage. Works with <code>SnappyImage::loadView()</code>.</p>
+        <p>Same arguments as wkhtmltoimage, callable from <code>SnappyImage::loadView()</code>.</p>
       </a>
     </div>
+    <p class="fitnote">Not a fit for pages built by JavaScript, or for long documents of more than about 20 pages. Check <a href="#fit">when to use it</a> first.</p>
   </div>
 </section>
 <section>
   <div class="wrap">
     <h2 id="perf">Benchmarks</h2>
-    <p>Each tool starts a fresh process per document, as snappy and Browsershot do. Chromium runs through puppeteer, launched every time. A Chromium kept running between jobs (Gotenberg) was not measured and would be faster.</p>
+    <p>We rendered the same documents to PDF and images three ways and measured peak memory and time. Charts are written the way each tool needs them (JSON for fuwafuwapdf, JavaScript for the others).</p>
+    <p>Every tool is started and stopped once per document. Chromium is launched each time through puppeteer, as Browsershot does. A setup that keeps a browser running, such as Gotenberg, was not measured; it saves the start-up time.</p>
+    <h3>Where each one wins</h3>
     <table class="cmp nums">
       <thead><tr><th>Result</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th></tr></thead>
       <tbody>
-        <tr><th>Invoice, 1 page, memory</th><td>{{V:inv:fw:mb}} MB</td><td>{{V:inv:wk:mb}} MB</td><td>{{V:inv:cr:mb}} MB</td></tr>
-        <tr><th>Report, 4 pages, memory</th><td>{{V:r100:fw:mb}} MB</td><td>{{V:r100:wk:mb}} MB</td><td>{{V:r100:cr:mb}} MB</td></tr>
-        <tr><th>Report, 24 pages, memory</th><td class="worse">{{V:r1000:fw:mb}} MB</td><td>{{V:r1000:wk:mb}} MB</td><td>{{V:r1000:cr:mb}} MB</td></tr>
-        <tr><th>Invoice, 1 page, time</th><td class="worse">{{V:inv:fw:s}} s</td><td>{{V:inv:wk:s}} s</td><td>{{V:inv:cr:s}} s</td></tr>
-        <tr><th>Report, 24 pages, time</th><td class="worse">{{V:r1000:fw:s}} s</td><td>{{V:r1000:wk:s}} s</td><td>{{V:r1000:cr:s}} s</td></tr>
-        <tr><th>Invoice with Noto Sans CJK, memory</th><td class="worse">{{V:noto:fw:mb}} MB</td><td>{{V:noto:wk:mb}} MB</td><td>{{V:noto:cr:mb}} MB</td></tr>
+        <tr><th>Memory, one-page invoice</th><td>{{V:inv:fw:mb}} MB</td><td>{{V:inv:wk:mb}} MB</td><td>{{V:inv:cr:mb}} MB</td></tr>
+        <tr><th>Memory, invoice with Noto Sans CJK</th><td>{{V:noto:fw:mb}} MB</td><td>{{V:noto:wk:mb}} MB</td><td>{{V:noto:cr:mb}} MB</td></tr>
+        <tr><th>Memory, report with charts (100 rows)</th><td>{{V:r100:fw:mb}} MB</td><td>{{V:r100:wk:mb}} MB</td><td>{{V:r100:cr:mb}} MB</td></tr>
+        <tr><th>Memory, report with charts (1000 rows)</th><td class="worse">{{V:r1000:fw:mb}} MB</td><td>{{V:r1000:wk:mb}} MB</td><td>{{V:r1000:cr:mb}} MB</td></tr>
+        <tr><th>Time, one-page invoice</th><td class="worse">{{V:inv:fw:s}} s</td><td>{{V:inv:wk:s}} s</td><td>{{V:inv:cr:s}} s</td></tr>
+        <tr><th>Time, report with charts (100 rows)</th><td>{{V:r100:fw:s}} s</td><td>{{V:r100:wk:s}} s</td><td>{{V:r100:cr:s}} s</td></tr>
+        <tr><th>Time, report with charts (1000 rows)</th><td class="worse">{{V:r1000:fw:s}} s</td><td>{{V:r1000:wk:s}} s</td><td>{{V:r1000:cr:s}} s</td></tr>
       </tbody>
     </table>
-    <p class="note">Red cells are where fuwafuwapdf loses. wkhtmltopdf is faster on every document, and uses less memory on long documents because WeasyPrint lays out all pages before writing (about 6.5 MB per dense A4 page). The font matters most: Noto Sans CJK (19 MB per weight) more than doubles memory compared with IPAex Gothic (4 MB).</p>
+    <p class="note">Red marks where fuwafuwapdf loses to wkhtmltopdf. fuwafuwapdf lays out every page before writing, so its memory grows with the page count; at 1000 rows (20 pages) it uses more than twice what wkhtmltopdf does. For documents of a few pages it needs about the same memory and time as wkhtmltopdf, or less. Against Chromium it uses a fraction of the memory on every document, down to less than a tenth.</p>
     <div class="chart">{{MEM_CHART}}</div>
     <div class="chart">{{TIME_CHART}}</div>
     <table>
-      <thead><tr><th>Document</th><th>Tool</th><th>Pages</th><th>Peak memory<br>total PSS (MB)</th><th>Largest process<br>RSS (MB)</th><th>Time (s)</th></tr></thead>
+      <thead><tr><th>Document</th><th>Tool</th><th>Pages</th><th>Peak memory,<br>total PSS (MB)</th><th>Largest process<br>RSS (MB)</th><th>Time (s)</th></tr></thead>
       <tbody>
 {{TABLE}}
       </tbody>
     </table>
-    <p class="note">Conditions: Docker (Debian 12 / arm64 on Apple Silicon), WeasyPrint 70, ECharts 6.1, Node.js 24, wkhtmltopdf 0.12.6 (Debian package), Chromium (Debian package) with puppeteer-core 24. Median of 5 runs after one warm-up. Memory is the highest total PSS of all processes, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts, 0 otherwise, and shrinks pages (smart shrinking), so it produces fewer pages from the same HTML. Scripts are in <code>bench/</code>.</p>
+    <p class="note">Setup: Docker (Debian 12 / arm64 on Apple Silicon), fuwafuwapdf 0.2 (Linux binary), official wkhtmltopdf and wkhtmltoimage 0.12.6.1 (patched Qt), Chromium (Debian package) with puppeteer-core 24, ECharts 6.1. Median of 5 runs after one warm-up. Memory is the highest total PSS (shared memory split between processes) of all processes, children included, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts and 0 on the others (that 300 ms is included in its times). "Largest process RSS" counts shared memory, so for one-process tools it is slightly above the total PSS. In the charts, "wkhtmltopdf" means wkhtmltoimage on the image rows. wkhtmltopdf and fuwafuwapdf shrink pages to 0.8, so they produce fewer pages than Chromium. The scripts are in <code>bench/</code>. Times depend on machine load; treat them as a rough guide.</p>
   </div>
 </section>
 <section>
   <div class="wrap">
-    <h2 id="fit">Good fit, poor fit</h2>
+    <h2>Why</h2>
+    <p>Laravel apps often make their PDFs with <code>wkhtmltopdf</code> through snappy. wkhtmltopdf was discontinued in 2023, and its WebKit is old. The usual replacements, Browsershot and Gotenberg, run Chromium and use hundreds of MB of memory.</p>
+    <p>Most business documents need JavaScript only for charts. So fuwafuwapdf draws charts to SVG inside its own binary and lays pages out with <a href="https://github.com/fulgur-rs/fulgur">Raikiri</a>, a Rust layout engine (fulgur's new backend), with no browser. On top of that it matches the official wkhtmltopdf's output, so existing templates move over unchanged.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="fit">When to use it</h2>
     <div class="cols">
       <div class="ok"><h3>Good fit</h3><ul>
         <li>Invoices, quotes, delivery notes, monthly reports</li>
-        <li>Pages whose only JavaScript is charts</li>
+        <li>Keeping templates written for wkhtmltopdf as they are</li>
+        <li>Pages that use JavaScript only for charts</li>
         <li>Servers with little memory</li>
-        <li>Print CSS: <code>@page</code>, page numbers, page breaks</li>
       </ul></div>
-      <div class="ng"><h3>Poor fit</h3><ul>
+      <div class="ng"><h3>Not a fit</h3><ul>
         <li>Pages built by JavaScript</li>
         <li>Charts other than ECharts, such as Chart.js</li>
         <li>Templates that rely on <code>--header-html</code>, <code>--footer-html</code> or <code>--toc</code></li>
-        <li><code>subgrid</code> and fine <code>align-items: baseline</code> alignment</li>
         <li>Vertical text (<code>writing-mode</code>)</li>
-        <li>Documents over 6 pages within 100 MB</li>
+        <li>Long documents of more than about 20 pages on little memory</li>
       </ul></div>
     </div>
   </div>
 </section>
 <section>
   <div class="wrap">
-    <h2 id="laravel">Use it with snappy (Laravel)</h2>
+    <h2 id="laravel">Using it with snappy (Laravel)</h2>
     <h3>Install</h3>
-    <p>Needs Python 3.10+ and Pango. Charts also need Node.js 18+. Details are in the <a href="{{REPO_URL}}">README</a>.</p>
-<pre><code>sudo apt install python3-venv libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-ipaexfont-gothic
-sudo python3 -m venv /opt/fuwafuwapdf/.venv
-sudo /opt/fuwafuwapdf/.venv/bin/pip install "fuwafuwapdf[image]"
-# for charts, install ECharts as described in the README</code></pre>
-    <h3>Configure snappy</h3>
-    <p>Change <code>binary</code> in <code>config/snappy.php</code>. Setting a font through <code>env</code> keeps memory low.</p>
+    <p>Install it with pip. The package holds only the binaries: no Python code, Node.js or browser at run time. On Linux, install fontconfig and fonts so it can find fonts. Supported platforms are listed in the <a href="{{REPO_URL}}">README</a>.</p>
+<pre><code>sudo apt install fontconfig fonts-ipaexfont
+sudo python3 -m venv /opt/fuwafuwapdf
+sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
+# → /opt/fuwafuwapdf/bin/fuwafuwapdf and /opt/fuwafuwapdf/bin/fuwafuwapdf-image</code></pre>
+    <h3>snappy settings</h3>
+    <p>Change <code>binary</code> in <code>config/snappy.php</code>.</p>
 <pre><code>'pdf' => [
     'enabled' => true,
-    'binary'  => '/opt/fuwafuwapdf/.venv/bin/fuwafuwapdf',
-    'options' => [],
-    'env'     => ['FUWAFUWAPDF_FONT' => '"IPAexGothic", sans-serif'],
+    'binary'  => '/opt/fuwafuwapdf/bin/fuwafuwapdf',
+    'timeout' => false,
+    'options' => ['enable-local-file-access' => true],
+    'env'     => [],
 ],</code></pre>
-    <h3>Check before you switch</h3>
+    <h3>What to check when you switch</h3>
     <ul>
-      <li>Options such as <code>--header-html</code>, <code>--footer-html</code>, <code>--toc</code> and <code>--cookie</code> are ignored with a warning. Move headers and footers to CSS <code>@page</code> or to text options like <code>--header-center</code>.</li>
-      <li>Charts drawn with <code>echarts.init()</code> need to move to the JSON form below.</li>
-      <li>Local images and CSS are not read by default, as in wkhtmltopdf. Add <code>'enable-local-file-access' =&gt; true</code> or <code>'allow' =&gt; [folder]</code>.</li>
-      <li>Templates sized in px will change size and page breaks: wkhtmltopdf lays out with screen CSS and shrinks, fuwafuwapdf uses print CSS and does not. Compare the output and move to mm or pt. Table-shaped documents are most stable with <code>&lt;table&gt;</code>.</li>
+      <li>Options such as <code>--header-html</code>, <code>--footer-html</code>, <code>--toc</code> and <code>--cookie</code> are ignored with a warning. Use text headers and footers (<code>--header-center</code> and so on) or CSS <code>@page</code> instead.</li>
+      <li>Charts drawn with <code>echarts.init()</code> need to be rewritten as shown below.</li>
+      <li>As in wkhtmltopdf, local images and CSS are not read by default. Add <code>'enable-local-file-access' =&gt; true</code> or <code>'allow' =&gt; [folder]</code>.</li>
+      <li>Glyph spacing differs slightly, and auto-sized table columns can move by a few px. Compare the output once.</li>
     </ul>
     <h3>Charts</h3>
     <p>Write the ECharts option as JSON. In Blade, <code>json_encode</code> does it.</p>
@@ -257,78 +268,105 @@ sudo /opt/fuwafuwapdf/.venv/bin/pip install "fuwafuwapdf[image]"
     'series' =&gt; [['type' =&gt; 'bar', 'data' =&gt; $sales, 'label' =&gt; ['show' =&gt; true]]],
 ], JSON_UNESCAPED_UNICODE) !!}
 &lt;/script&gt;</code></pre>
-    <p class="note">Being JSON, <code>formatter</code> cannot be a function. Use a string template such as <code>"{b}: {c} items"</code>.</p>
+    <p class="note">Because it is JSON, <code>formatter</code> cannot be a function. Use a string template such as <code>"{b}: {c} items"</code>.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2 id="look">How it matches wkhtmltopdf</h2>
+    <p>We keep 10 real-world documents (an invoice, a long delivery note, a purchase order with old HTML attributes, a landscape timesheet, a 4-page contract, labels, a quirks-mode quote, an English invoice and more), render them with the official wkhtmltopdf 0.12.6.1 and fuwafuwapdf using the same options, and compare the position of every character (<code>rust/tests/real/</code>).</p>
+    <div class="kpis">
+      <div class="kpi"><small>Comparable documents</small><b>8 / 8</b><small>same page count, 95% of characters within 1.5 mm of the official output</small></div>
+      <div class="kpi"><small>Left out of the comparison</small><b>2</b><small>the official build breaks them: it has no Flexbox and cannot run the JavaScript charts</small></div>
+    </div>
+    <p>It follows wkhtmltopdf's smart shrinking (0.8), screen-media queries, trimmed top margins, truncated line heights, table column sizing, and old attributes such as <code>bgcolor</code>, <code>align</code> and <code>cellpadding</code>. In images it also puts borders on whole pixels, as wkhtmltoimage does.</p>
+    <p>For new documents that should follow today's CSS instead, add <code>--fuwafuwapdf-modern</code> or set <code>FUWAFUWAPDF_MODERN=1</code> to turn these adjustments off.</p>
   </div>
 </section>
 <section>
   <div class="wrap">
     <h2 id="css">CSS and JavaScript support</h2>
-    <p>17 test pages of features common in business documents (<code>bench/features/</code>), each converted with the three tools. Output images are on the <a href="compare.html">comparison page</a> (Japanese).</p>
+    <p>We made 17 test pages (<code>bench/features/</code>) of features common in business documents and rendered them with each tool.</p>
     <table class="cmp">
       <thead><tr><th>Feature</th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium</th><th>Notes</th></tr></thead>
       <tbody>
-<tr><td>Flexbox (alignment, wrapping)</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>Flexbox <code>gap</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>CSS Grid (<code>1fr 2fr</code>, areas)</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">wkhtmltopdf does not know Grid</td></tr>
-<tr><td>Grid <code>repeat(auto-fill)</code>, negative lines, sized items, <code>margin:auto</code></td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Broken in plain WeasyPrint, fixed by fuwafuwapdf's patches</td></tr>
-<tr><td>Grid <code>repeat(auto-fit)</code></td><td class="c p">△</td><td class="c x">×</td><td class="c y">○</td><td class="note">Empty tracks do not collapse when an item spans columns</td></tr>
-<tr><td>Page breaks in Flexbox with empty boxes</td><td class="c y">○</td><td class="c x">－</td><td class="c y">○</td><td class="note">Boxes vanish after page 1 in plain WeasyPrint. Patched</td></tr>
-<tr><td>CSS variables, <code>calc()</code></td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td><code>:has()</code>, <code>:nth-child</code>, <code>::before</code></td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">No <code>:has()</code> in wkhtmltopdf</td></tr>
-<tr><td>Rounded corners, shadows, gradients, rotation</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>Page numbers (<code>counter(pages)</code>)</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf uses <code>--footer-center "[page]/[topage]"</code></td></tr>
-<tr><td>Paper and margins (<code>@page</code>)</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">wkhtmltopdf takes them as command arguments</td></tr>
-<tr><td>Repeat table headers on each page</td><td class="c y">○</td><td class="c x">×</td><td class="c y">○</td><td class="note">Not in the Debian wkhtmltopdf build</td></tr>
-<tr><td>Keep blocks together (<code>break-inside</code>)</td><td class="c y">○</td><td class="c p">△</td><td class="c y">○</td><td class="note">Shrinking put wkhtmltopdf's test on one page, so it could not be checked</td></tr>
-<tr><td>Vertical text (<code>writing-mode</code>)</td><td class="c x">×</td><td class="c x">×</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>Inline SVG</td><td class="c y">○</td><td class="c y">○</td><td class="c y">○</td><td class="note"></td></tr>
-<tr><td>JavaScript</td><td class="c x">×</td><td class="c y">○</td><td class="c y">○</td><td class="note">Never run by fuwafuwapdf</td></tr>
-<tr><td>Charts (ECharts)</td><td class="c p">△</td><td class="c y">○</td><td class="c y">○</td><td class="note">Written as JSON, rendered to SVG on the server. No functions</td></tr>
+<tr><td>Flexbox (spacing, wrapping, <code>gap</code>)</td><td class="c y">✓</td><td class="c x">✗</td><td class="c y">✓</td><td class="note">wkhtmltopdf does not understand <code>display:flex</code></td></tr>
+<tr><td>CSS Grid (<code>1fr 2fr</code>, areas, <code>repeat(auto-fill)</code>)</td><td class="c y">✓</td><td class="c x">✗</td><td class="c y">✓</td><td class="note">wkhtmltopdf does not understand Grid</td></tr>
+<tr><td>CSS variables, <code>calc()</code></td><td class="c y">✓</td><td class="c x">✗</td><td class="c y">✓</td><td class="note">Images (<code>fuwafuwapdf-image</code>) ignore <code>var()</code> like wkhtmltoimage; <code>--fuwafuwapdf-css-var</code> turns it on</td></tr>
+<tr><td><code>:nth-child</code>, <code>::before</code></td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="note"></td></tr>
+<tr><td><code>:has()</code></td><td class="c y">✓</td><td class="c x">✗</td><td class="c y">✓</td><td class="note"></td></tr>
+<tr><td>Rounded corners, shadows, gradients</td><td class="c y">✓</td><td class="c p">△</td><td class="c y">✓</td><td class="note">wkhtmltopdf does not draw the test's gradient</td></tr>
+<tr><td><code>transform</code> (rotation)</td><td class="c y">✓</td><td class="c x">✗</td><td class="c y">✓</td><td class="note"></td></tr>
+<tr><td>Page numbers</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="note"><code>--footer-center "[page] / [topage]"</code>; fuwafuwapdf also supports CSS <code>counter(pages)</code></td></tr>
+<tr><td>Repeat table headers on every page</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="note"></td></tr>
+<tr><td>Inline SVG</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="note"></td></tr>
+<tr><td>Vertical text (<code>writing-mode</code>)</td><td class="c x">✗</td><td class="c x">✗</td><td class="c y">✓</td><td class="note"></td></tr>
+<tr><td>JavaScript</td><td class="c x">✗</td><td class="c y">✓</td><td class="c y">✓</td><td class="note">fuwafuwapdf does not run it</td></tr>
+<tr><td>Charts (ECharts)</td><td class="c p">△</td><td class="c y">✓</td><td class="c y">✓</td><td class="note">Written as JSON and drawn to SVG inside the binary; no functions</td></tr>
       </tbody>
     </table>
-    <p class="note">○ works, △ with conditions, × does not work, － not tested. wkhtmltopdf is the Debian 12 package (0.12.6, unpatched Qt). The patched-Qt build from the official site handles table headers and headers/footers differently.</p>
+    <p class="note">✓ works, △ partly, ✗ does not work. wkhtmltopdf is the official 0.12.6.1 (patched Qt). Avoid Flexbox, Grid and the like in documents you still compare with wkhtmltopdf, because the official build breaks them.</p>
   </div>
 </section>
 <section>
   <div class="wrap">
-    <h2 id="image">Images (replaces wkhtmltoimage)</h2>
-    <p><code>fuwafuwapdf-image</code> takes wkhtmltoimage's arguments and writes PNG, JPG or BMP. Point snappy's <code>'image'</code> binary at it, and install with <code>.[image]</code>.</p>
+    <h2 id="image">Images (replacing wkhtmltoimage)</h2>
+    <p><code>fuwafuwapdf-image</code> makes PNG, JPG and BMP with the same arguments as wkhtmltoimage. Set it as the <code>binary</code> of snappy's <code>'image'</code>.</p>
 <pre><code>'image' => [
     'enabled' => true,
-    'binary'  => '/opt/fuwafuwapdf/.venv/bin/fuwafuwapdf-image',
-    'env'     => ['FUWAFUWAPDF_FONT' => '"IPAexGothic", sans-serif'],
+    'binary'  => '/opt/fuwafuwapdf/bin/fuwafuwapdf-image',
+    'timeout' => false,
+    'options' => ['enable-local-file-access' => true],
+    'env'     => [],
 ],</code></pre>
 <pre><code>fuwafuwapdf-image --width 800 --format jpg --quality 80 invoice.html invoice.jpg
-fuwafuwapdf-image --height 600 --crop-w 500 report.html report.png</code></pre>
-    <p>Images use screen CSS and come out as one tall picture without page breaks. Width defaults to 1024 px; height follows the content up to 30000 px.</p>
+fuwafuwapdf-image --width 2400 --zoom 3 certificate.html certificate.png</code></pre>
+    <p>Images use screen CSS and are one long page with no page breaks. As in wkhtmltoimage, <code>--width</code> and <code>--height</code> are the size of the finished image and <code>--zoom</code> scales only the content. Width media queries are checked against the image width, so Bootstrap grids work as they do in wkhtmltoimage.</p>
   </div>
 </section>
 <section>
   <div class="wrap">
     <h2>How it works</h2>
     <div class="flow">
-      <div class="step"><b>1. Read the HTML</b>Charts are ECharts options in JSON inside <code>&lt;script type="application/x-echarts"&gt;</code></div>
+      <div class="step"><b>1. Read the HTML</b>Charts are ECharts options written as JSON inside <code>&lt;script type="application/x-echarts"&gt;</code></div>
       <div class="arrow">→</div>
-      <div class="step"><b>2. Charts to SVG</b>Node.js starts once, renders every chart to SVG and exits</div>
+      <div class="step"><b>2. Draw charts to SVG</b>A JavaScript engine built into the binary (QuickJS) runs ECharts and turns each chart into SVG</div>
       <div class="arrow">→</div>
-      <div class="step"><b>3. PDF</b>WeasyPrint is loaded only now and turns the HTML with SVG into PDF</div>
+      <div class="step"><b>3. Write the PDF or image</b>Raikiri, a Rust layout engine, lays out the pages and writes the PDF; images are drawn from that PDF</div>
     </div>
-    <p>Steps 2 and 3 run one after the other, so Node.js and WeasyPrint never hold memory at the same time. Without charts, Node.js is not started.</p>
+    <p>Everything runs inside one binary; no other process is started. Without charts, the JavaScript engine does not run at all.</p>
+    <div class="sample">
+      <img src="sample-report.png" alt="First page of a monthly report made with fuwafuwapdf">
+      <div>
+        <h3>Sample output</h3>
+        <p>Page 1 of the sample monthly report (<code>bench/make_report.py</code>). The four charts were drawn to SVG inside the binary and stay vector in the PDF.</p>
+        <p>Like wkhtmltopdf, it shrinks the page to 0.8; the page number comes from <code>--footer-center</code>.</p>
+      </div>
+    </div>
   </div>
 </section>
 <section>
   <div class="wrap">
-    <h2>Grid and Flexbox patches</h2>
-    <p>WeasyPrint's Grid and Flexbox support is still limited. {{LAYOUT_TOTAL}} layouts common in business documents (<code>bench/layout/</code>) were compared with Chromium as images, and fuwafuwapdf patches 6 places in WeasyPrint's layout code.</p>
-    <div class="kpis">
-      <div class="kpi"><small>Plain WeasyPrint</small><b>{{LAYOUT_BEFORE}} / {{LAYOUT_TOTAL}}</b><small>match Chromium</small></div>
-      <div class="kpi"><small>fuwafuwapdf (patched)</small><b>{{LAYOUT_AFTER}} / {{LAYOUT_TOTAL}}</b><small>match Chromium</small></div>
-    </div>
-    <p class="note">A page matches when under 3% of pixels differ clearly at 96 dpi. The patches target WeasyPrint 70; a patch whose target code is not found is skipped with a warning. The 3 remaining differences: row gaps at page breaks, inline-grid, and auto-fit with spanning items.</p>
+    <h2>Side by side</h2>
+    <table class="cmp">
+      <thead><tr><th></th><th>fuwafuwapdf</th><th>wkhtmltopdf</th><th>Chromium (Browsershot)</th></tr></thead>
+      <tbody>
+<tr><th>Called from Laravel by</th><td>snappy</td><td>snappy</td><td>Browsershot (PHP calls Node and Chromium)</td></tr>
+<tr><th>What the server needs</th><td>Two binaries (installed by pip) and fontconfig</td><td>wkhtmltopdf (Qt WebKit)</td><td>Node.js, puppeteer, Chromium</td></tr>
+<tr><th>Install size</th><td>About 80 MB (one binary for PDF, one for images)</td><td>About 90 MB</td><td>Chromium about 360 MB, Node about 120 MB</td></tr>
+<tr><th>Memory</th><td>Low; grows with the page count</td><td>Low</td><td>High (hundreds of MB)</td></tr>
+<tr><th>Speed</th><td>Fast; long documents somewhat slower</td><td>Fast</td><td>Medium; start-up takes time</td></tr>
+<tr><th>Headers and footers</th><td>Text options (<code>--header-*</code>, <code>--footer-*</code>) or CSS <code>@page</code></td><td><code>--header-html</code> and others</td><td><code>headerTemplate</code> and others</td></tr>
+<tr><th>Look</th><td>Matches wkhtmltopdf (today's CSS with <code>--fuwafuwapdf-modern</code>)</td><td>Differs from today's browsers (old WebKit and shrinking)</td><td>Close to the browser's print preview</td></tr>
+<tr><th>Development</th><td>Active</td><td>Ended in 2023 (repository archived)</td><td>Active</td></tr>
+<tr><th>Security</th><td>Does not read local files by default (as wkhtmltopdf); runs no JavaScript</td><td>Old WebKit with no updates</td><td>Can be kept on the latest Chromium</td></tr>
+      </tbody>
+    </table>
+    <p class="note">When converting untrusted HTML, such as HTML your users wrote, run any of these tools in an isolated environment with limited network, CPU and memory. fuwafuwapdf does not block http(s) requests either.</p>
   </div>
 </section>
 <footer>
-  <div class="wrap">fuwafuwapdf is MIT licensed and built on WeasyPrint and Apache ECharts. The charts on this page were rendered to SVG by fuwafuwapdf; the page contains no JavaScript.</div>
+  <div class="wrap">fuwafuwapdf is MIT licensed and built on Raikiri (fulgur) and Apache ECharts. The charts on this page are ECharts rendered to SVG; the page contains no JavaScript.</div>
 </footer>
 </body>
 </html>

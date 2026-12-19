@@ -80,6 +80,7 @@ wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--c
 - `--width` と `--height` は、wkhtmltoimage と同じく**出来上がる画像の大きさ**です。`--zoom` は中身だけを拡大します。
 - `@media (min-width: 768px)` のような幅の条件は、画像の幅で判定します。Bootstrap の `col-sm-*` や `hidden-xs` もそのまま効きます。
 - wkhtmltoimage と同じく、`var()` を使った指定は無視します（色や幅は指定が無いときのものになります）。効かせたいときは `--fuwafuwapdf-css-var`（または `--fuwafuwapdf-modern`）を付けます。PDF の `fuwafuwapdf` は `var()` をそのまま使います。
+- 罫線や背景の端は、wkhtmltoimage と同じく画像の画素の境目にそろえて描きます（`--zoom` で拡大しても線がにじみません）。
 - 帳票 14 種で 1 枚 0.08〜0.27 秒、メモリ 35〜66 MB でした。
 
 ### グラフの書き方
@@ -180,6 +181,16 @@ cargo build --release      # target/release/fuwafuwapdf と fuwafuwapdf-image
 ```
 
 Rust 1.89 以上が要ります。v0.1.x の Python 版のソースは `fuwafuwapdf/` に残しています（今後は手を入れません）。
+
+## 変更履歴
+
+| 版 | 内容 |
+|---|---|
+| 0.2.3 | `--fuwafuwapdf-modern`（環境変数 `FUWAFUWAPDF_MODERN`）を追加：wkhtmltopdf に合わせる動きをやめて今の CSS の仕様どおりに組みます。画像で罫線や背景の端を画素にそろえ、線のにじみと交点のすき間をなくしました |
+| 0.2.2 | 画像：セルの % の padding、セルの px の `max-width`、ページ下端までの描画、`--zoom` での行の高さ、`var()` の無視（`--fuwafuwapdf-css-var` で効かせられます）を wkhtmltoimage に合わせました。大きな画像を、描く大きさに縮めてから持つようにしてメモリを減らしました |
+| 0.2.1 | 画像：`@media` の幅の判定を `--zoom` で割らずに画像の幅で行い、表のセル（`display: table-cell`）の `max-width` を WebKit と同じく無視するようにして、Bootstrap の段組みが崩れるのを直しました。和文と和文のあいだの改行を空白として残すようにしました。Alpine など musl の Linux 向けの wheel を追加しました |
+| 0.2.0 | Rust 製のエンジン（Raikiri）に作り直し、1 つの実行ファイルにしました。Python・WeasyPrint・Node.js は要らなくなりました |
+| 0.1.x | Python 版（WeasyPrint と Node.js を使用）。Windows では pip がこの最終版 0.1.9 を入れます |
 
 ## ライセンス
 
