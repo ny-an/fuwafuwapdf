@@ -2254,6 +2254,13 @@ fn parse_declaration_value_in_context<'i>(
     consumer_properties: &[ConsumerPropertyRegistration],
     context: DeclarationContext,
 ) -> Result<ParsedDeclaration, ParseError<'i, ()>> {
+    // fuwafuwapdf: see `crate::WK_IGNORE_VAR`.
+    if !name.starts_with("--")
+        && crate::WK_IGNORE_VAR.load(std::sync::atomic::Ordering::Relaxed)
+        && uses_var(input)
+    {
+        return Err(input.new_custom_error(()));
+    }
     let value = parse_registered_consumer_value(name.as_ref(), input, consumer_properties)
         .or_else(|| crate::property::parse_value_in_context(name.as_ref(), input, context))
         .ok_or_else(|| input.new_custom_error(()))?;
@@ -2269,6 +2276,16 @@ fn parse_declaration_value_in_context<'i>(
         important,
         logical: crate::logical::longhand_side(name.as_ref()),
     })
+}
+
+/// fuwafuwapdf: whether the value left in `input` calls `var()` anywhere,
+/// leaving `input` where it was.
+fn uses_var(input: &mut Parser<'_, '_>) -> bool {
+    let start = input.state();
+    while input.next_including_whitespace_and_comments().is_ok() {}
+    let found = contains_var_function(input.slice_from(start.position()));
+    input.reset(&start);
+    found
 }
 
 /// Per-declaration parser for cssparser::RuleBodyParser.

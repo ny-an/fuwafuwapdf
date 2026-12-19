@@ -36,13 +36,14 @@ const COARSE: f32 = 8.0;
 
 const IMAGE_OPTS: &[&str] = &[
     "width", "height", "format", "quality", "zoom", "crop-x", "crop-y", "crop-w", "crop-h",
-    "transparent", "disable-smart-width", "enable-smart-width",
+    "transparent", "disable-smart-width", "enable-smart-width", "fuwafuwapdf-css-var",
 ];
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     // Fixed table columns as wkhtmltoimage sizes them.
     raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(true, std::sync::atomic::Ordering::Relaxed);
+    raikiri_dom::WK_CELL_PADDING_BASIS.store(true, std::sync::atomic::Ordering::Relaxed);
     raikiri_style::WK_CELL_MAX_WIDTH.store(true, std::sync::atomic::Ordering::Relaxed);
     shodo::WK_INTEGER_LINE_HEIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
     shodo::WK_KEEP_WIDE_BREAK.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -80,6 +81,9 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     if opts.positional.len() != 2 {
         return Err(UsageError("needs an input and an output".into()).into());
     }
+    // wkhtmltoimage (WebKit 2012) drops declarations that use var();
+    // --fuwafuwapdf-css-var keeps them.
+    fuwafuwapdf::set_css_var(opts.flag("fuwafuwapdf-css-var"));
     let warn = warner(opts.flag("quiet"), "fuwafuwapdf-image");
     for name in opts.unsupported_except(IMAGE_OPTS) {
         warn(&format!("--{name} is not supported (ignored)"));
@@ -120,7 +124,22 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     fuwafuwapdf::set_image_media(out_width as f32, out_height as f32);
     let font_css = fuwafuwapdf::default_font_css(&opts);
     let user_css = fuwafuwapdf::user_style_sheet(opts.value("user-style-sheet"))?;
-    let layout_height = if out_height > 0 { out_height as f32 / zoom } else { MEASURE_HEIGHT };
+    // A zoomed page is laid out in device pixels, so whole-pixel line heights
+    // and font metrics are whole device pixels.
+    shodo::WK_PIXEL_SCALE.store(zoom.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    // A picture larger than it is drawn goes into the page at the size it
+    // covers in the image, so the full one is not held twice more.
+    fulgur_raikiri::WK_IMAGE_SCALE.store(zoom.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    // With --height, the viewport is that tall, but the page is laid out
+    // longer, so that a box across the foot of the image is cut there as in
+    // wkhtmltoimage rather than split onto another page.
+    if out_height > 0 {
+        raikiri_dom::WK_VIEWPORT_HEIGHT.store(
+            (out_height as f32 / zoom).to_bits(),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+    let layout_height = MEASURE_HEIGHT.max(out_height as f32 / zoom);
     // `fix`: a second try for documents in quirks mode, where the root box
     // fills the page and the marker after it goes to the page's foot.
     // `shown`: whether the marker is painted. A marker that starts partway
@@ -193,15 +212,17 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     }
     let w = if cw > 0 { cw.min(full_w - cx) } else { full_w - cx };
     let h = if ch > 0 { ch.min(height - cy) } else { height - cy };
-    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    // Straight into the encoder's layout, RGBA only for a transparent PNG.
+    let channels = if transparent { 4 } else { 3 };
+    let mut pixels = Vec::with_capacity((w * h) as usize * channels);
     for y in cy..cy + h {
         for x in cx..cx + w {
-            rgba.extend_from_slice(&pixel(&image, x, y));
+            pixels.extend_from_slice(&pixel(&image, x, y)[..channels]);
         }
     }
     drop(image);
 
-    let bytes = encode(&format, &rgba, w, h, transparent, int(&opts, "quality", 94, 0)?.min(100) as u8)?;
+    let bytes = encode(&format, &pixels, w, h, transparent, int(&opts, "quality", 94, 0)?.min(100) as u8)?;
     if output == "-" {
         std::io::stdout().write_all(&bytes)?;
     } else {
@@ -273,22 +294,23 @@ fn pixel(p: &Pixmap, x: u32, y: u32) -> [u8; 4] {
     [un(c.r), un(c.g), un(c.b), c.a]
 }
 
+/// `pixels` is RGBA when `alpha` (a PNG only), else RGB.
 fn encode(
     format: &str,
-    rgba: &[u8],
+    pixels: &[u8],
     w: u32,
     h: u32,
     alpha: bool,
     quality: u8,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let rgb: Vec<u8> = rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let rgb = pixels;
     let mut out = Vec::new();
     match format {
         "png" => {
             let mut enc = png::Encoder::new(&mut out, w, h);
             enc.set_color(if alpha { png::ColorType::Rgba } else { png::ColorType::Rgb });
             enc.set_depth(png::BitDepth::Eight);
-            enc.write_header()?.write_image_data(if alpha { rgba } else { &rgb })?;
+            enc.write_header()?.write_image_data(pixels)?;
         }
         "jpg" | "jpeg" => {
             let enc = jpeg_encoder::Encoder::new(&mut out, quality.max(1));

@@ -87,6 +87,12 @@ pub fn render(
     })
 }
 
+/// Drop CSS declarations that use `var()`, as wkhtmltoimage (WebKit 2012)
+/// does, unless `keep` (`--fuwafuwapdf-css-var`).
+pub fn set_css_var(keep: bool) {
+    raikiri_style::WK_IGNORE_VAR.store(!keep, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Apply wkhtmltopdf's local-file rules: no local file unless
 /// `--enable-local-file-access`, or inside a folder given with `--allow`.
 pub fn set_local_file_access(opts: &options::Opts) {

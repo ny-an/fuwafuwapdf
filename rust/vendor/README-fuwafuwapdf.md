@@ -56,10 +56,32 @@ switch in `src/lib.rs` that only fuwafuwapdf's binaries turn on:
   cell's `width` is its whole width, padding and border included
   (`layout/table.rs` `normalize_fixed_cells`), as in WebKit 2012.
 
-`raikiri-style` also has `WK_CELL_MAX_WIDTH`: `max-width` on a table cell
-computes as `none` (`specified.rs`), as WebKit ignores it. `shodo` also has
+`raikiri-style` also has `WK_CELL_MAX_WIDTH`: a percentage `max-width` on a
+table cell computes as `none` (`specified.rs`), as WebKit ignores it, and a
+length one limits what the cell asks of its column but not its content
+(`raikiri-dom` `layout/table.rs` `layout_capped_cell_contents`). And
+`WK_IGNORE_VAR` (image only, unless `--fuwafuwapdf-css-var`): a declaration
+that uses `var()` is dropped as invalid (`rule.rs`
+`parse_declaration_value_in_context`), as WebKit 2012 does. `shodo` also has
 `WK_KEEP_WIDE_BREAK`: a segment break between two wide characters stays a
-space (`analysis/whitespace_context.rs`), as in WebKit.
+space (`analysis/whitespace_context.rs`), as in WebKit, and `WK_PIXEL_SCALE`
+(image: the `--zoom`): `WK_INTEGER_LINE_HEIGHT` cuts to whole device pixels,
+as wkhtmltoimage lays a zoomed page out in device pixels.
+
+`raikiri-dom` also has `WK_CELL_PADDING_BASIS` (PDF and image): the
+percentage padding of a table cell resolves against the table's width
+(`layout/table.rs` `wk_cell_padding_overrides`), its containing block in
+WebKit 2012, not the cell's; and `WK_VIEWPORT_HEIGHT` (image with
+`--height`): the initial containing block, `position: fixed` and the
+quirks-mode body take that height while the one page is laid out longer
+(`layout/page_pipeline.rs` `prepare_page_root`), so a box across the foot of
+the image is cut there, not split onto another page.
+
+`fulgur-raikiri` also has `WK_IMAGE_SCALE` (image: the `--zoom`): a raster
+picture larger than it is drawn is reduced to the pixels it covers in the
+output, by area average, before it goes into the page
+(`src/paint/raster.rs` `RasterCache::reduced`), so the full picture is not
+converted and rasterised again.
 
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and

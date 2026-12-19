@@ -1803,6 +1803,9 @@ fn prepare_page_root(
             // containing block, on every side.
             let content_width = insets.page_area_width(margins, page_box);
             let content_height = insets.page_area_height(margins, page_box);
+            // fuwafuwapdf: see `crate::WK_VIEWPORT_HEIGHT`.
+            let content_height =
+                crate::wk_viewport_height().map_or(content_height, |h| h.min(content_height));
 
             // Step 3: <body> lookup
             let body_id = find_body(document).ok_or_else(|| LayoutError::Internal {

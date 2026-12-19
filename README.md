@@ -79,6 +79,7 @@ wkhtmltoimage と同じ引数（`--width` `--height` `--format` `--quality` `--c
 
 - `--width` と `--height` は、wkhtmltoimage と同じく**出来上がる画像の大きさ**です。`--zoom` は中身だけを拡大します。
 - `@media (min-width: 768px)` のような幅の条件は、画像の幅で判定します。Bootstrap の `col-sm-*` や `hidden-xs` もそのまま効きます。
+- wkhtmltoimage と同じく、`var()` を使った指定は無視します（色や幅は指定が無いときのものになります）。効かせたいときは `--fuwafuwapdf-css-var` を付けます。PDF の `fuwafuwapdf` は `var()` をそのまま使います。
 - 帳票 14 種で 1 枚 0.08〜0.27 秒、メモリ 35〜66 MB でした。
 
 ### グラフの書き方
