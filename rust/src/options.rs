@@ -33,7 +33,7 @@ const BOOL_OPTS: &[&str] = &[
     // wkhtmltoimage
     "transparent", "disable-smart-width", "enable-smart-width",
     // fuwafuwapdf's own
-    "fuwafuwapdf-timing",
+    "fuwafuwapdf-timing", "fuwafuwapdf-css-var",
 ];
 /// Options taking two values (`--name key value`).
 const PAIR_OPTS: &[&str] = &["cookie", "custom-header", "replace", "post", "post-file"];

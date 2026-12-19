@@ -440,6 +440,13 @@ fn important(set: bool) -> &'static str {
 mod tests;
 
 /// fuwafuwapdf: HTTP(S) fetching.
+/// fuwafuwapdf: output pixels per CSS pixel of the image that the PDF will be
+/// rasterised to, as the bits of an `f32` (zero: none, the PDF is the
+/// output). When set, a raster image larger than it is drawn is reduced to
+/// the pixels it covers in that image before it goes into the PDF, so that
+/// neither the PDF nor its raster holds the full picture.
+pub static WK_IMAGE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 pub mod web;
 
 mod bundle;

@@ -68,8 +68,15 @@ pub use property::{
 /// (wkhtmltopdf uses screen media and a zero-sized viewport for PDFs).
 pub static WK_MEDIA: std::sync::OnceLock<MediaContext> = std::sync::OnceLock::new();
 
-/// fuwafuwapdf: whether `max-width` on a table cell is ignored, as in WebKit.
+/// fuwafuwapdf: whether `max-width` on a table cell is treated as WebKit does:
+/// a percentage is ignored, and a length limits what the cell asks of its
+/// column but not the cell's content (raikiri-dom).
 pub static WK_CELL_MAX_WIDTH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// fuwafuwapdf: whether a declaration that uses `var()` is dropped, as WebKit
+/// 2012 (wkhtmltopdf) drops it, not knowing the function. Custom properties
+/// themselves are kept; nothing reads them then.
+pub static WK_IGNORE_VAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 mod layer;
 mod logical;

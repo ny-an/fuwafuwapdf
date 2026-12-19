@@ -83,6 +83,28 @@ pub static WK_PAGE_TOP_MARGINS: std::sync::atomic::AtomicBool =
 pub static WK_FIXED_TABLE_WIDTHS: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// fuwafuwapdf: resolve a table cell's percentage padding against the width
+/// of the table (its containing block in WebKit 2012), not the cell's own.
+pub static WK_CELL_PADDING_BASIS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Whether [`WK_CELL_PADDING_BASIS`] is on.
+pub(crate) fn wk_cell_padding_basis() -> bool {
+    WK_CELL_PADDING_BASIS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// fuwafuwapdf: the height, in CSS px, of the viewport that percentages,
+/// `position: fixed` and the quirks-mode body resolve against, as the bits of
+/// an `f32`; zero for the page area's. A screenshot lays its one page out
+/// taller than the viewport, so that nothing is split at the image's foot.
+pub static WK_VIEWPORT_HEIGHT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// [`WK_VIEWPORT_HEIGHT`], if set.
+pub(crate) fn wk_viewport_height() -> Option<f32> {
+    let height = f32::from_bits(WK_VIEWPORT_HEIGHT.load(std::sync::atomic::Ordering::Relaxed));
+    (height > 0.0 && height.is_finite()).then_some(height)
+}
+
 /// Whether [`WK_FIXED_TABLE_WIDTHS`] is on.
 pub(crate) fn wk_fixed_table_widths() -> bool {
     WK_FIXED_TABLE_WIDTHS.load(std::sync::atomic::Ordering::Relaxed)

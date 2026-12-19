@@ -775,7 +775,17 @@ pub fn compute_table_layout(
     table_id: NodeId,
     inputs: LayoutInput,
 ) -> LayoutOutput {
-    let result = compute_table_layout_checked(doc, table_id, inputs);
+    // fuwafuwapdf: see `crate::WK_CELL_PADDING_BASIS`.
+    let wk_padding = if crate::wk_cell_padding_basis() {
+        wk_cell_padding_overrides(doc, usize::from(table_id), &inputs)
+    } else {
+        Vec::new()
+    };
+    let result = if wk_padding.is_empty() {
+        compute_table_layout_checked(doc, table_id, inputs)
+    } else {
+        doc.with_overrides(wk_padding, |doc| compute_table_layout_checked(doc, table_id, inputs))
+    };
     // The widths are kept for the layout that follows a measure. Once a table
     // is laid out they have served, and a long table would hold many.
     if inputs.run_mode == RunMode::PerformLayout && TABLE_DEPTH.with(std::cell::Cell::get) == 0 {
@@ -788,6 +798,75 @@ pub fn compute_table_layout(
             LayoutOutput::from_outer_size(Size::ZERO)
         }
     }
+}
+
+/// fuwafuwapdf: the percentage padding of the cells of `table_idx`, resolved
+/// against the content width of the table, as WebKit 2012 resolves it (the
+/// table is a cell's containing block there), in place of the cell's width.
+/// The table's width is its stated width, or else the width it is offered,
+/// so that every pass of the table sees the same padding.
+fn wk_cell_padding_overrides(
+    doc: &mut LayoutSession<'_>,
+    table_idx: usize,
+    inputs: &LayoutInput,
+) -> Vec<(crate::node::arena::BoxKey, raikiri_layout_style::OwnedPropertyOverride)> {
+    if table_writing_mode(doc, table_idx).is_vertical() {
+        return Vec::new();
+    }
+    let Some(parent) = inputs.parent_size.width else {
+        return Vec::new();
+    };
+    let Ok(grid) = cache::table_grid(doc, table_idx) else {
+        return Vec::new();
+    };
+    let style = doc.table_style(table_idx);
+    let padding = style.padding().resolve_or_zero(Some(parent));
+    let border = style.border().resolve_or_zero(Some(parent));
+    let edges = padding.left + padding.right + border.left + border.right;
+    let stated = resolve_dimension(style.size().width, Some(parent)).map(|width| {
+        if style.box_sizing() == BoxSizing::ContentBox {
+            width
+        } else {
+            width - edges
+        }
+    });
+    let basis = stated.unwrap_or(parent - edges).max(0.0);
+    wk_cell_padding_entries(doc, &grid, basis)
+}
+
+/// The percentage padding of the cells of `grid` as lengths, resolved
+/// against `basis`.
+fn wk_cell_padding_entries(
+    doc: &LayoutSession<'_>,
+    grid: &TableGrid,
+    basis: f32,
+) -> Vec<(crate::node::arena::BoxKey, raikiri_layout_style::OwnedPropertyOverride)> {
+    use raikiri_layout_style::{LengthProperty, OwnedPropertyOverride};
+    let mut overrides = Vec::new();
+    for cell in &grid.cells {
+        let padding = doc.table_style(cell.node_id).padding();
+        let Some(key) = doc.nodes.box_key(cell.node_id) else {
+            continue;
+        };
+        for (property, edge) in [
+            (LengthProperty::PaddingTop, padding.top),
+            (LengthProperty::PaddingRight, padding.right),
+            (LengthProperty::PaddingBottom, padding.bottom),
+            (LengthProperty::PaddingLeft, padding.left),
+        ] {
+            if super::dispatch::edge_depends_on_basis(edge) {
+                let used = edge.resolve_or_zero(Some(basis));
+                if let Ok(entry) = OwnedPropertyOverride::length(
+                    property,
+                    raikiri_style::ComputedLengthPercentageOrAuto::Px(used),
+                    true,
+                ) {
+                    overrides.push((key, entry));
+                }
+            }
+        }
+    }
+    overrides
 }
 
 fn compute_table_layout_checked(
@@ -6085,25 +6164,57 @@ fn layout_capped_cell_contents(
     cell: usize,
     inputs: LayoutInput,
 ) -> LayoutOutput {
-    if table_writing_mode(doc, cell).is_vertical()
-        || doc.physical_style(cell).max_size().height.is_auto()
+    // fuwafuwapdf: a length `max-width` on a cell holds back what the cell
+    // asks of its column, but not the content of the cell once the column is
+    // wider, as in WebKit (see `raikiri_style::WK_CELL_MAX_WIDTH`).
+    let wk_max_width = raikiri_style::WK_CELL_MAX_WIDTH.load(std::sync::atomic::Ordering::Relaxed)
+        && !table_writing_mode(doc, cell).is_vertical()
+        && !doc.physical_style(cell).max_size().width.is_auto();
+    if !wk_max_width
+        && (table_writing_mode(doc, cell).is_vertical()
+            || doc.physical_style(cell).max_size().height.is_auto())
     {
         return doc.compute_child_layout(NodeId::from(cell), inputs);
     }
     let key = doc.nodes.box_key(cell).expect("cell has a box key");
+    if !table_writing_mode(doc, cell).is_vertical()
+        && doc.physical_style(cell).max_size().height.is_auto()
+    {
+        let entry = raikiri_layout_style::OwnedPropertyOverride::length(
+            raikiri_layout_style::LengthProperty::MaxWidth,
+            raikiri_style::ComputedLengthPercentageOrAuto::Auto,
+            false,
+        )
+        .expect("physical cell maximum width");
+        return doc.with_overrides(vec![(key, entry)], |doc| {
+            doc.compute_child_layout(NodeId::from(cell), inputs)
+        });
+    }
     let entry = raikiri_layout_style::OwnedPropertyOverride::length(
         raikiri_layout_style::LengthProperty::MaxHeight,
         raikiri_style::ComputedLengthPercentageOrAuto::Auto,
         false,
     )
     .expect("physical cell maximum height");
+    let mut entries = vec![(key, entry)];
+    if wk_max_width {
+        entries.push((
+            key,
+            raikiri_layout_style::OwnedPropertyOverride::length(
+                raikiri_layout_style::LengthProperty::MaxWidth,
+                raikiri_style::ComputedLengthPercentageOrAuto::Auto,
+                false,
+            )
+            .expect("physical cell maximum width"),
+        ));
+    }
     // The limit no longer reaches the cell's style, yet a vertical box in the
     // cell still fits its lines in the height the limit leaves (CSS Writing
     // Modes 4 §7.3.1), so the box reads the limit from here.
     let cap = max_height_cap(doc, cell);
     let capped = cap.map(|cap| (cell, cap));
     doc.context.table_cell_max_height_caps.extend(capped);
-    let output = doc.with_overrides(vec![(key, entry)], |doc| {
+    let output = doc.with_overrides(entries, |doc| {
         doc.compute_child_layout(NodeId::from(cell), inputs)
     });
     if capped.is_some() {

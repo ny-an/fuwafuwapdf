@@ -161,7 +161,8 @@ fn font_extents(
         && crate::WK_INTEGER_LINE_HEIGHT.load(std::sync::atomic::Ordering::Relaxed)
     {
         // The small allowance keeps 1.2 * 15 (17.999...) at 18.
-        (h + 1e-3).floor()
+        let z = crate::wk_pixel_scale();
+        (h * z + 1e-3).floor() / z
     } else {
         h
     };
