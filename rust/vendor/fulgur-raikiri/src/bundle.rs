@@ -83,8 +83,17 @@ fn key(mut url: Url) -> Url {
     url
 }
 
+/// fuwafuwapdf: whether images are left out (`--no-images`).
+pub static NO_IMAGES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl NetworkProvider for Sandbox {
     fn fetch_one_hop(&self, request: Request) -> std::result::Result<FetchOutcome, NetworkError> {
+        // fuwafuwapdf: `--no-images`.
+        if NO_IMAGES.load(std::sync::atomic::Ordering::Relaxed)
+            && matches!(request.kind, raikiri_traits::policy::ResourceKind::Image | raikiri_traits::policy::ResourceKind::Svg)
+        {
+            return Err(NetworkError::Other("images are off (--no-images)".into()));
+        }
         if let Some(file) = self.images.get(&key(request.url.clone())) {
             return Ok(FetchOutcome::Body(
                 FetchedResource::new(file.data.as_slice().to_vec().into(), request.url)

@@ -1704,6 +1704,7 @@ impl SpecifiedValues {
                 &font_size_ctx,
             ),
         };
+        let font_size = crate::at_least_min_font_size(font_size);
         // Resolve text-align: match-parent (CSS Text 3 §6.1) for a node with a parent. The root's
         // "computes to start" branch is in `finalize_as_root`.
         let text_align = resolve_text_align_internal_center(
@@ -2002,6 +2003,7 @@ impl SpecifiedValues {
                 self.resolve_declared_font_size(initial_font_size, initial_line_height, &initial)
             }
         };
+        let font_size = crate::at_least_min_font_size(font_size);
         let ch_advance = normal_line_height.and_then(|measurer| {
             measurer.ch_advance(&ChFontKey {
                 family: self.font_family.clone(),

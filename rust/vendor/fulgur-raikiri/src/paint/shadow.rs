@@ -110,7 +110,12 @@ fn paint_blurred(
 }
 
 /// Draw a shadow raster at the rectangle it covers.
-pub(super) fn draw(surface: &mut Surface<'_>, image: ShadowRaster) {
+pub(super) fn draw(surface: &mut Surface<'_>, mut image: ShadowRaster) {
+    if super::GRAYSCALE.load(std::sync::atomic::Ordering::Relaxed) {
+        for pixel in image.rgba.as_chunks_mut::<4>().0 {
+            [pixel[0], pixel[1], pixel[2]] = super::drawn([pixel[0], pixel[1], pixel[2]]);
+        }
+    }
     let Some(size) = Size::from_wh(image.width, image.height) else {
         return;
     };

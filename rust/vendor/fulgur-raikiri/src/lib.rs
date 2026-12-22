@@ -8,6 +8,8 @@ use fulgur_core::units::F32Units;
 use fulgur_core::{AssetBundle, Config, Error, Result};
 pub use raikiri_html::SvgRendering;
 pub use url::Url;
+/// fuwafuwapdf: switches of the command line.
+pub use {bundle::NO_IMAGES, paint::GRAYSCALE};
 use raikiri_html::{
     LayoutConfig, LayoutOptions, LayoutStatus, PageDefaults, RenderResources, layout,
     parse_html_with_resources,
