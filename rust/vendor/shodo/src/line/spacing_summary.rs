@@ -386,7 +386,11 @@ impl RangeIndex {
             level: u8,
             children: Vec<usize>,
         }
-        let mut result = Self::default();
+        // A tree over n units has at most 2n - 1 nodes.
+        let mut result = Self {
+            nodes: Vec::with_capacity((2 * values.size_hint().0).saturating_sub(1)),
+            ..Default::default()
+        };
         let mut groups = vec![Group {
             level: 0,
             children: Vec::new(),

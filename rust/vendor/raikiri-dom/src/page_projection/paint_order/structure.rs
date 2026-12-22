@@ -126,6 +126,9 @@ pub(super) struct ParagraphStructure {
     pub(super) line_boxes: Arc<LineBoxes>,
 }
 
+/// How many paragraphs keep their structure between queries.
+const KEPT_STRUCTURES: usize = 1024;
+
 type ParagraphStructures = HashMap<(usize, bool), Arc<ParagraphStructure>>;
 
 #[derive(Debug, Default, Clone)]
@@ -167,6 +170,11 @@ impl Document {
         let mut cache = self.page_projection.paragraph_structure.0.borrow_mut();
         if cache.0 != generation {
             *cache = (generation, HashMap::new());
+        }
+        // fuwafuwapdf: pages are painted in order, so the paragraphs of the
+        // earlier ones need not stay (a table of 5000 rows has 20000).
+        if cache.1.len() >= KEPT_STRUCTURES && !cache.1.contains_key(&(root, separate_first_line)) {
+            cache.1.clear();
         }
         Arc::clone(
             cache
