@@ -7075,6 +7075,7 @@ impl PaginationState {
         document: &mut LayoutSession<'_>,
         env: &FlowEnv<'_>,
         owner_heights: &HashMap<usize, f32>,
+        wk_fixed: &std::collections::HashSet<usize>,
     ) -> Result<(), Halt> {
         let FlowEnv {
             cascade,
@@ -7105,7 +7106,16 @@ impl PaginationState {
             }
             followers.flush(document, control, Some(&changed))?;
         }
+        // fuwafuwapdf: the lines of a fixed box add no pages.
+        let mut reached = self.reach.max;
+        let mut adds_pages = true;
         for root in owners {
+            if adds_pages {
+                reached = self.reach.max;
+            } else {
+                self.reach.max = reached;
+            }
+            adds_pages = !super::in_wk_fixed_box(document, wk_fixed, root);
             // The floats among the lines break between their own lines in
             // the walk of the box's flow.
             let holds_floats = document
@@ -7209,6 +7219,9 @@ impl PaginationState {
             if let Some(followers) = followers.get() {
                 followers.flush(document, control, None)?;
             }
+        }
+        if !adds_pages {
+            self.reach.max = reached;
         }
         Ok(())
     }

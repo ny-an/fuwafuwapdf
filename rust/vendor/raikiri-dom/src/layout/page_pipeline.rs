@@ -5896,6 +5896,21 @@ impl PageNames {
     }
 }
 
+/// fuwafuwapdf: the boxes fixed to the page, when [`crate::WK_FIXED_ONCE`]
+/// draws each once.
+fn wk_fixed_boxes(document: &Document, cascade: &CascadeResult) -> HashSet<usize> {
+    if !crate::wk_fixed_once() {
+        return HashSet::new();
+    }
+    let boxes = document.oof_coordinates.keys().copied();
+    boxes.filter(|&id| super::fixed::is_page_fixed(document, cascade, id)).collect()
+}
+
+/// Whether `node` is in one of `fixed` ([`wk_fixed_boxes`]).
+fn in_wk_fixed_box(document: &Document, fixed: &HashSet<usize>, node: usize) -> bool {
+    !fixed.is_empty() && document.inclusive_ancestors(node).any(|id| fixed.contains(&id))
+}
+
 /// The last pages pagination has reached.
 #[derive(Default)]
 struct PageReach {
@@ -6058,6 +6073,7 @@ fn paginate_flow(
     let mut unpaginated_overflow =
         unpaginated_content_overflow(document, cascade, body_id, content_height);
     let positioned_owner_heights = positioned_flow::owner_heights(document);
+    let wk_fixed = wk_fixed_boxes(document, cascade);
     let fixed_page_step = fixed_page_step(content_height, page_box.height);
     // A page-size/margin change can make the fragmentainer height vary by
     // page.  The default API supplies no schedule and therefore follows the
@@ -6339,6 +6355,10 @@ fn paginate_flow(
             }
             done += 1;
             state.rebase_fragmented_cell_content(document, &mut candidate);
+            // fuwafuwapdf: WebKit 2012 cuts the document into pages where its
+            // flow ends, and a fixed box below that adds none.
+            let reached = state.reach.max;
+            let adds_pages = !in_wk_fixed_box(document, &wk_fixed, candidate.node_id);
             let Some(entry) = state.begin_candidate(document, &env, &candidate)? else {
                 continue;
             };
@@ -6347,6 +6367,9 @@ fn paginate_flow(
             } else {
                 state.place_box(document, &env, &candidate, &entry)
             };
+            if !adds_pages {
+                state.reach.max = reached;
+            }
             record_flow_beside_grown_floats(document, cascade, body_id, &candidate);
             if let Err(halt) = placed {
                 halt.finish()?;
@@ -6386,7 +6409,9 @@ fn paginate_flow(
             &state.kept_margin_ends,
         );
     }
-    if let Err(halt) = state.keep_positioned_lines(document, &env, &positioned_owner_heights) {
+    if let Err(halt) =
+        state.keep_positioned_lines(document, &env, &positioned_owner_heights, &wk_fixed)
+    {
         halt.finish()?;
     }
 
@@ -10190,6 +10215,16 @@ fn materialize_table_row_y(document: &mut Document, row: usize, desired_y: f32) 
     }
 }
 
+/// fuwafuwapdf: whether the insets of the out-of-flow box `node` place it
+/// against another box than the paragraph `root`: it stays there when the
+/// lines of the paragraph move.
+fn placed_against_another(document: &Document, node: usize, root: usize) -> bool {
+    document
+        .oof_coordinates
+        .get(&node)
+        .is_some_and(|coordinate| !coordinate.follow_static_y && coordinate.owner != root)
+}
+
 /// The lines of the text `text` of the paragraph `root` start a later
 /// page: they, the lines after them and the paragraph's boxes below their
 /// top move down by `delta`.
@@ -10225,6 +10260,9 @@ fn follow_moved_ifc_text(
         // A float before the text in the source is a page candidate of its
         // own and was placed in the paginated flow before the text was.
         if kind == IfcBoxKind::Float && precedes_in_tree(document, b, text) {
+            continue;
+        }
+        if kind == IfcBoxKind::OutOfFlow && placed_against_another(document, b, root) {
             continue;
         }
         if document.pagination_local_y(b) >= old_top - 0.01 {
@@ -10401,7 +10439,9 @@ fn follow_ifc_block_with_oof(
         shifts.boxes.push(b);
         let y = document.pagination_local_y(b);
         let follows = if kind == IfcBoxKind::OutOfFlow {
-            y >= old_bottom - 0.01 && allowed_oof.is_none_or(|allowed| allowed.contains(&b))
+            y >= old_bottom - 0.01
+                && allowed_oof.is_none_or(|allowed| allowed.contains(&b))
+                && !placed_against_another(document, b, root)
         } else {
             later && y >= old_top - 0.01
         };
