@@ -192,7 +192,7 @@
         <tr><th>グラフ入りレポート（明細 1000 行）の時間</th><td class="worse">1.07 秒</td><td>0.70 秒</td><td>2.24 秒</td></tr>
       </tbody>
     </table>
-    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。fuwafuwapdf は全ページを組んでから書き出すため、メモリはページ数に比例して増え、明細 1000 行（20 ページ）では wkhtmltopdf の倍を超えます。数ページの帳票では、メモリも時間も wkhtmltopdf と同じくらいか少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
+    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。fuwafuwapdf は全ページを組んでから書き出すため、メモリはページ数に比例して増え、明細 1000 行（20 ページ）では wkhtmltopdf の倍、5000 行の表では 5 倍（約 370MB）を超えます。数ページの帳票では、メモリも時間も wkhtmltopdf と同じくらいか少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
     <div class="chart"><div class="fuwafuwapdf-chart"><svg width="820" height="610" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" baseProfile="full" viewBox="0 0 820 610">
 <rect width="820" height="610" x="0" y="0" fill="none"></rect>
 <path d="M190.5 64L190.5 580" fill="none" pointer-events="visible" stroke="#dbdee4" class="zr0-cls-0"></path>
@@ -453,7 +453,6 @@ fill:rgba(0,0,0,0);
       <div class="ng"><h3>向いていない</h3><ul>
         <li>JavaScript で画面を組み立てるページ</li>
         <li>Chart.js など、ECharts 以外のグラフ</li>
-        <li><code>--toc</code>（目次）に頼っているテンプレート</li>
         <li>縦書き（<code>writing-mode</code>）</li>
         <li>20 ページを超える長い帳票を少ないメモリで作ること</li>
       </ul></div>
@@ -481,7 +480,7 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
     <h3>移行するときに確かめること</h3>
     <ul>
       <li><code>--header-html</code>・<code>--footer-html</code> はそのまま使えます。ページ番号や日付は、クラスが <code>page</code>・<code>topage</code>・<code>date</code> などの要素に入ります。ほかのスクリプトは動きません。</li>
-      <li><code>--toc</code>・<code>--cookie</code> などのオプションは、警告を出して無視します。</li>
+      <li>目次（<code>toc</code>）、しおり、<code>--cookie</code>、<code>--page-offset</code>、<code>--copies</code> なども使えます。目次の見た目を変える <code>--xsl-style-sheet</code> など、対応していないオプションは警告を出して無視します。</li>
       <li><code>echarts.init()</code> でグラフを描いているところは、下の書き方に直します。</li>
       <li>ローカルの画像や CSS は、wkhtmltopdf と同じく既定では読みません。<code>'enable-local-file-access' =&gt; true</code> か <code>'allow' =&gt; [フォルダ]</code> を付けます。</li>
       <li>文字の形（字詰め）は少し違い、表の列の幅は数 px ずれることがあります。出力を一度見比べてください。</li>

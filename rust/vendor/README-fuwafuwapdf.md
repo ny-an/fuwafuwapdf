@@ -94,7 +94,17 @@ it lies in the document, as WebKit 2012 cuts one long page into sheets
 initial containing block, fixed or absolute, the height of the whole document
 (`layout/page_pipeline.rs` `document_height_for_positioned`). That height is
 known once the pages are laid out, so a document with such a box placed by
-`bottom` or a percentage is laid out twice.
+`bottom` or a percentage is laid out twice. A fixed box below the end of
+the document adds no page (`in_wk_fixed_box`).
+
+Switches for wkhtmltopdf's own options, off unless the option is given:
+
+- `raikiri-style` `WK_MIN_FONT_SIZE` (`--minimum-font-size`): no computed
+  font size is smaller, zero aside (`specified.rs`).
+- `fulgur-raikiri` `GRAYSCALE` (`--grayscale`): every colour and picture is
+  drawn in the grey Qt makes of it (`paint/mod.rs` `drawn`); `NO_IMAGES`
+  (`--no-images`): no picture is loaded (`bundle.rs`); `REQUEST_OPTIONS`
+  (`web.rs`): cookies, headers, login, POST fields and proxy.
 
 Changes that no switch controls:
 
@@ -110,6 +120,9 @@ Changes that no switch controls:
   placed by a percentage, or by neither inset of an axis, is drawn where its
   box is, not left out; a box with neither `top` nor `bottom` whose place in
   the flow is past the first page takes its place on that page.
+- Boxes placed by their insets (`layout/page_pipeline.rs`
+  `placed_against_another`): such a box stays where it is when the lines of
+  the paragraph it stands in move to a later page.
 - Long tables (`layout/page_pipeline.rs` `any_nearest_box_before`,
   `paint_rules/negative_levels.rs`): no walk over all the rows before each
   cell, nor over the whole document for each page when no `z-index` is
@@ -117,6 +130,14 @@ Changes that no switch controls:
 - `fulgur-raikiri` `WK_SLANT` and `paint/mod.rs` `paint_glyph_run`: a font
   without an italic is slanted when it is painted, by 0.3 as Qt does when
   the flag is on, and by the angle the shaper reports otherwise.
+- Memory of long tables: `shodo` `line/range.rs` and
+  `line/spacing_summary.rs` allocate their tables at their exact size, with
+  positions as `u32`; `raikiri-dom` `page_projection/paint_order/structure.rs`
+  keeps at most `KEPT_STRUCTURES` paint structures.
+- `fulgur-raikiri` `paint/extent.rs` and `CONTENT_WIDTH`: how wide the content
+  of the pages is against the page area, found while they are painted, for
+  smart shrinking, and `WK_PAGE_AREA`: cut at the sides of the page area.
+  `raikiri-style` `ComputedValues::is_fixed` serves it.
 - `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
   the height of the body, for the margin a `--header-html` page needs.
 

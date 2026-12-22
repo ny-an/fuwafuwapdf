@@ -16,7 +16,7 @@
 | 開発 | 2023 年に終了 | 継続中 |
 | JavaScript の実行 | ○ | ×（グラフは [ECharts](#グラフecharts) で描けます） |
 | `--header-html`・`--footer-html` | ○ | ○ |
-| `--toc` | ○ | × |
+| 目次（`toc`）・しおり | ○ | ○ |
 
 見た目は公式版 0.12.6.1 と実務の帳票 8 種で突き合わせ、どれも文字の 95% が 1.5mm 以内に収まっています。
 
@@ -33,6 +33,21 @@ sudo apt install fontconfig fonts-ipaexfont   # Alpine なら apk add fontconfig
 ```
 
 対応：Linux（x86_64・arm64、glibc・musl）、macOS（Intel・Apple シリコン）。Windows では Python 版の 0.1.9 が入ります。
+
+### Docker
+
+2 つのコマンドと、欧文・日本語のフォントが入ったイメージです（x86_64・arm64）。
+
+```bash
+docker run --rm -i ghcr.io/ny-an/fuwafuwapdf - - < in.html > out.pdf
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ny-an/fuwafuwapdf in.html out.pdf
+```
+
+自分の Debian・Ubuntu のイメージに足すなら、コマンドをコピーして、fontconfig とフォントを入れます。
+
+```dockerfile
+COPY --from=ghcr.io/ny-an/fuwafuwapdf /usr/local/bin/ /usr/local/bin/
+```
 
 ## Laravel（snappy）で使う
 
@@ -94,6 +109,7 @@ Flexbox・Grid・`:has()` は、何も付けなくても使えます。画像で
 ## 移行するときに
 
 - `--header-html`・`--footer-html` はそのまま使えます。ページ番号や日付は、クラスが `page`・`topage`・`date` などの要素に入ります。ほかのスクリプトは動きません。
+- 目次（`toc`）、しおり、`--cookie`、`--custom-header`、`--page-offset`、`--copies`、`--grayscale` なども使えます。目次の見た目を変える `--xsl-style-sheet` には対応していません。対応していないオプションは、警告を出して無視します。
 - ローカルの画像や CSS を読むには、wkhtmltopdf と同じく `--enable-local-file-access` か `--allow <フォルダ>` を付けます。
 - 信頼できない HTML は、ネットワークとメモリを絞ったコンテナで変換してください。
 

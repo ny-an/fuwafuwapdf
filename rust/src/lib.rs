@@ -5,8 +5,10 @@ pub mod header_html;
 pub mod legacy;
 pub mod merge;
 pub mod options;
+pub mod outline;
 pub mod page_css;
 pub mod scale;
+pub mod toc;
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -88,6 +90,20 @@ pub fn render(
     })
 }
 
+/// [`render`], and how wide the content is against the page area: over 1 when
+/// some of it runs off the right of the page.
+pub fn render_measured(
+    html: &str,
+    base: &Base,
+    config: &fulgur_core::config::Config,
+    user_css: Option<&str>,
+) -> Result<(Vec<u8>, f32), Box<dyn std::error::Error>> {
+    use std::sync::atomic::Ordering::Relaxed;
+    fulgur_raikiri::CONTENT_WIDTH.store(0, Relaxed);
+    let pdf = render(html, base, config, user_css)?;
+    Ok((pdf, f32::from_bits(fulgur_raikiri::CONTENT_WIDTH.load(Relaxed))))
+}
+
 /// Whether to lay out as the current CSS specifications say rather than as
 /// WebKit 2012 (wkhtmltopdf) did: `--fuwafuwapdf-modern` among the arguments,
 /// or `FUWAFUWAPDF_MODERN` set to anything but empty or `0` (for callers such
@@ -110,6 +126,8 @@ pub fn set_wk_compat(modern: bool, pdf: bool) -> bool {
     fulgur_raikiri::WK_SLANT.store(on, Relaxed);
     // Margins at the top of a page are truncated, as in wkhtmltopdf.
     raikiri_dom::WK_PAGE_TOP_MARGINS.store(on && pdf, Relaxed);
+    // Content is cut at the sides of the page area, and shrinks to fit it.
+    fulgur_raikiri::WK_PAGE_AREA.store(on && pdf, Relaxed);
     // Fixed boxes are placed once, against the whole document.
     raikiri_dom::WK_FIXED_ONCE.store(on && pdf, Relaxed);
     // Table columns and cells sized as WebKit 2012 sizes them.
@@ -146,6 +164,51 @@ pub fn set_local_file_access(opts: &options::Opts) {
         )
     };
     let _ = LOCAL_FILES.set(rule);
+}
+
+/// Apply the options of the requests: cookies, headers, login, proxy.
+pub fn set_request_options(opts: &options::Opts) -> Result<(), UsageError> {
+    use fulgur_raikiri::web::{REQUEST_OPTIONS, RequestOptions, check_proxy};
+    let proxy = opts.value("proxy").filter(|p| !p.eq_ignore_ascii_case("none")).map(str::to_owned);
+    if let Some(proxy) = &proxy {
+        check_proxy(proxy).map_err(|e| UsageError(format!("--proxy: {e}")))?;
+    }
+    let _ = REQUEST_OPTIONS.set(RequestOptions {
+        cookies: opts.pairs("cookie"),
+        headers: opts.pairs("custom-header"),
+        propagate_headers: opts.switch("custom-header-propagation", "no-custom-header-propagation", false),
+        login: opts.value("username").map(|user| (user.to_owned(), opts.value("password").unwrap_or("").to_owned())),
+        post: opts.pairs("post"),
+        proxy,
+        no_proxy: opts.multi.get("bypass-proxy-for").cloned().unwrap_or_default(),
+    });
+    Ok(())
+}
+
+/// Apply the options that change how everything is drawn: `--grayscale`,
+/// `--no-images`, `--no-background` and `--minimum-font-size`. Returns CSS
+/// for the user stylesheet.
+pub fn set_drawing_options(opts: &options::Opts) -> Result<String, UsageError> {
+    use std::sync::atomic::Ordering::Relaxed;
+    fulgur_raikiri::GRAYSCALE.store(opts.flag("grayscale"), Relaxed);
+    let mut css = String::new();
+    if !opts.switch("images", "no-images", true) {
+        fulgur_raikiri::NO_IMAGES.store(true, Relaxed);
+        css.push_str("img,input[type=image i]{visibility:hidden!important}");
+    }
+    if !opts.switch("background", "no-background", true) {
+        css.push_str("*,*::before,*::after{background-color:transparent!important;background-image:none!important}");
+    }
+    if let Some(size) = opts.value("minimum-font-size") {
+        let size: f32 = size
+            .trim()
+            .parse()
+            .ok()
+            .filter(|size: &f32| size.is_finite() && *size >= 0.0)
+            .ok_or_else(|| UsageError("--minimum-font-size needs a number".into()))?;
+        raikiri_style::WK_MIN_FONT_SIZE.store(size.to_bits(), Relaxed);
+    }
+    Ok(css)
 }
 
 /// The media wkhtmltopdf evaluates media queries against: screen (print with
@@ -195,7 +258,17 @@ pub fn user_style_sheet(src: Option<&str>) -> Result<Option<String>, Box<dyn std
     Ok(Some(text))
 }
 
+/// Read an input of the command: as [`read_input`], with the options that
+/// only the pages themselves are asked for with (`--custom-header`, `--post`).
+pub fn read_page(src: &str, encoding: Option<&str>) -> Result<(String, Base), Box<dyn std::error::Error>> {
+    read(src, encoding, true)
+}
+
 pub fn read_input(src: &str, encoding: Option<&str>) -> Result<(String, Base), Box<dyn std::error::Error>> {
+    read(src, encoding, false)
+}
+
+fn read(src: &str, encoding: Option<&str>, page: bool) -> Result<(String, Base), Box<dyn std::error::Error>> {
     if src == "-" {
         let mut data = Vec::new();
         std::io::stdin().read_to_end(&mut data)?;
@@ -205,8 +278,9 @@ pub fn read_input(src: &str, encoding: Option<&str>) -> Result<(String, Base), B
     if lower.starts_with("http://") || lower.starts_with("https://") {
         let mut url = fulgur_raikiri::Url::parse(src).map_err(|e| UsageError(format!("{src}: {e}")))?;
         // Follow redirects here: the document's URL is where it ends up.
-        for _ in 0..10 {
-            match fulgur_raikiri::web::get(&url).map_err(|e| UsageError(format!("{src}: {e}")))? {
+        for hop in 0..10 {
+            let response = if page { fulgur_raikiri::web::get_page(&url, hop == 0) } else { fulgur_raikiri::web::get(&url) };
+            match response.map_err(|e| UsageError(format!("{src}: {e}")))? {
                 fulgur_raikiri::web::Response::Redirect { location, .. } => url = location,
                 fulgur_raikiri::web::Response::Body { bytes, content_type, url } => {
                     return Ok((decode_as(bytes, encoding, content_type.as_deref())?, Base::Url(url)));

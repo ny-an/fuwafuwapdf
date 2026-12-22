@@ -186,7 +186,7 @@ pub fn print_scale(opts: &Opts) -> f32 {
     zoom.unwrap_or(1.0) * smart
 }
 
-fn css_string(s: &str) -> String {
+pub fn css_string(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
         match c {
@@ -219,8 +219,45 @@ impl Now {
     }
 }
 
+/// What the text of a header or footer is made of.
+pub enum Texts<'a> {
+    /// Page numbers counted by the layout: one input, numbered from 1.
+    Counted { title: &'a str, webpage: &'a str },
+    /// Strings set on each page ([`string_name`]), for a page of its own.
+    Set,
+    /// None: they are drawn afterwards.
+    Later,
+}
+
+/// The CSS string that holds the text of `--{place}-{side}` in [`Texts::Set`].
+pub fn string_name(place: &str, side: &str) -> String {
+    format!("fw-{place}-{side}")
+}
+
+/// `text` with each `[name]` that `value` knows replaced, whatever its case.
+pub fn expand(text: &str, value: &dyn Fn(&str) -> Option<String>) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find('[') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let known = rest.find(']').and_then(|end| Some((end, value(&rest[1..end].to_ascii_lowercase())?)));
+        match known {
+            Some((end, value)) => {
+                out.push_str(&value);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('[');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out + rest
+}
+
 /// wkhtml header/footer text ("[page] / [topage]") as CSS `content`.
-fn header_content(text: &str, title: &str) -> String {
+fn header_content(text: &str, title: &str, webpage: &str) -> String {
     let now = Now::read();
     let mut parts = Vec::new();
     let mut rest = text;
@@ -230,8 +267,8 @@ fn header_content(text: &str, title: &str) -> String {
             parts.push(css_string(rest));
             break;
         };
-        let key = &rest[s + 1..e];
-        let var = match key {
+        let key = rest[s + 1..e].to_ascii_lowercase();
+        let var = match key.as_str() {
             "page" | "sitepage" => Some("counter(page)".to_owned()),
             "topage" | "sitepages" => Some("counter(pages)".to_owned()),
             "frompage" => Some("\"1\"".to_owned()),
@@ -239,7 +276,8 @@ fn header_content(text: &str, title: &str) -> String {
             "isodate" => Some(css_string(&now.isodate)),
             "time" => Some(css_string(&now.time)),
             "title" | "doctitle" => Some(css_string(title)),
-            "webpage" | "section" | "subsection" | "subsubsection" => Some("\"\"".to_owned()),
+            "webpage" => Some(css_string(webpage)),
+            "section" | "subsection" | "subsubsection" => Some("\"\"".to_owned()),
             _ => None,
         };
         match var {
@@ -268,7 +306,7 @@ fn imp(decls: &[String]) -> String {
 /// physical sizes here are divided by `scale`.
 ///
 /// `page` is the paper and the margins ([`page_box`]).
-pub fn build(opts: &Opts, title: &str, ((w, h), [mt, mr, mb, ml]): PageBox, scale: f32) -> String {
+pub fn build(opts: &Opts, content: &Texts<'_>, ((w, h), [mt, mr, mb, ml]): PageBox, scale: f32) -> String {
     let k = 1.0 / scale;
     let rules = vec![
         format!("size: {}mm {}mm", w * k, h * k),
@@ -287,6 +325,9 @@ pub fn build(opts: &Opts, title: &str, ((w, h), [mt, mr, mb, ml]): PageBox, scal
             font.push(format!("font-family: {}", css_string(v)));
         }
         let line = opts.flag(&format!("{place}-line")) && !opts.flag(&format!("no-{place}-line"));
+        if matches!(content, Texts::Later) {
+            continue;
+        }
         let texts: Vec<Option<&str>> =
             ["left", "center", "right"].iter().map(|h| opts.value(&format!("{place}-{h}"))).collect();
         // The line runs under the header (over the footer) across the page
@@ -296,7 +337,10 @@ pub fn build(opts: &Opts, title: &str, ((w, h), [mt, mr, mb, ml]): PageBox, scal
         let inner = if vpos == "top" { "bottom" } else { "top" };
         for (hpos, text) in ["left", "center", "right"].iter().zip(&texts) {
             let content = match text {
-                Some(text) => header_content(text, title),
+                Some(text) => match content {
+                    Texts::Counted { title, webpage } => header_content(text, title, webpage),
+                    _ => format!("string({})", string_name(place, hpos)),
+                },
                 None if line => "\"\"".to_owned(),
                 None => continue,
             };
@@ -334,8 +378,14 @@ mod tests {
 
     #[test]
     fn header_variables() {
-        assert_eq!(header_content("[page] / [topage]", ""), "counter(page) \" / \" counter(pages)");
-        assert_eq!(header_content("[x] y", ""), "\"[\" \"x] y\"");
+        assert_eq!(header_content("[page] / [toPage]", "", ""), "counter(page) \" / \" counter(pages)");
+        assert_eq!(header_content("[x] y", "", ""), "\"[\" \"x] y\"");
+    }
+
+    #[test]
+    fn expanded_text() {
+        let value = |name: &str| (name == "page").then(|| "3".to_owned());
+        assert_eq!(expand("[[Page]] [x] [page", &value), "[3] [x] [page");
     }
 
     #[test]

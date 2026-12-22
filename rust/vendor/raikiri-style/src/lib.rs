@@ -78,6 +78,15 @@ pub static WK_CELL_MAX_WIDTH: std::sync::atomic::AtomicBool = std::sync::atomic:
 /// themselves are kept; nothing reads them then.
 pub static WK_IGNORE_VAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// fuwafuwapdf: the smallest font size in px, as `f32` bits (`--minimum-font-size`).
+pub static WK_MIN_FONT_SIZE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// `size`, or [`WK_MIN_FONT_SIZE`] when smaller. Text of size zero stays hidden.
+pub(crate) fn at_least_min_font_size(size: resolve::ComputedLength) -> resolve::ComputedLength {
+    let min = f32::from_bits(WK_MIN_FONT_SIZE.load(std::sync::atomic::Ordering::Relaxed));
+    if size.0 > 0.0 && size.0 < min { resolve::ComputedLength(min) } else { size }
+}
+
 mod layer;
 mod logical;
 

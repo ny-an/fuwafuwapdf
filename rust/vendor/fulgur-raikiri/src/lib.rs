@@ -8,6 +8,8 @@ use fulgur_core::units::F32Units;
 use fulgur_core::{AssetBundle, Config, Error, Result};
 pub use raikiri_html::SvgRendering;
 pub use url::Url;
+/// fuwafuwapdf: switches of the command line.
+pub use {bundle::NO_IMAGES, paint::GRAYSCALE};
 use raikiri_html::{
     LayoutConfig, LayoutOptions, LayoutStatus, PageDefaults, RenderResources, layout,
     parse_html_with_resources,
@@ -488,6 +490,14 @@ pub static WK_IMAGE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::Ato
 /// fuwafuwapdf: slant a synthetic italic by 0.3, as Qt (wkhtmltopdf) does,
 /// not by the angle that the font matching gives.
 pub static WK_SLANT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// fuwafuwapdf: cut the content of a page at the sides of the page area, as
+/// wkhtmltopdf does, and measure it for [`CONTENT_WIDTH`].
+pub static WK_PAGE_AREA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// fuwafuwapdf: how wide the content of the documents drawn since this was
+/// zero is, against the page area it is on, as the bits of an `f32`. Clipped
+/// content and boxes fixed to the page do not count, as in WebKit 2012.
+pub static CONTENT_WIDTH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 pub mod web;
 

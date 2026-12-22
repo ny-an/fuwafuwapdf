@@ -16,7 +16,7 @@ Swap the `binary` and your current documents come out looking the same. On top o
 | Development | Ended in 2023 | Active |
 | Runs JavaScript | ✓ | ✗ (charts work through [ECharts](#charts-echarts)) |
 | `--header-html`, `--footer-html` | ✓ | ✓ |
-| `--toc` | ✓ | ✗ |
+| Table of contents (`toc`), bookmarks | ✓ | ✓ |
 
 We compared 8 real-world business documents with the official wkhtmltopdf 0.12.6.1. In every one, 95% of the characters land within 1.5 mm of the original.
 
@@ -35,6 +35,21 @@ sudo apt install fontconfig fonts-dejavu   # Alpine: apk add fontconfig font-dej
 For Japanese, Chinese or Korean text, add `fonts-noto-cjk` (Alpine: `font-noto-cjk`).
 
 Runs on Linux (x86_64 and arm64, glibc and musl) and macOS (Intel and Apple silicon). On Windows, pip installs 0.1.9, the last Python version.
+
+### Docker
+
+The image has both commands and fonts for Latin and Japanese text (x86_64 and arm64).
+
+```bash
+docker run --rm -i ghcr.io/ny-an/fuwafuwapdf - - < in.html > out.pdf
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ny-an/fuwafuwapdf in.html out.pdf
+```
+
+To add the commands to your own Debian or Ubuntu image, copy them and install fontconfig and fonts there.
+
+```dockerfile
+COPY --from=ghcr.io/ny-an/fuwafuwapdf /usr/local/bin/ /usr/local/bin/
+```
 
 ## Use it with Laravel snappy
 
@@ -96,6 +111,7 @@ For new documents, use `--fuwafuwapdf-modern` (or set `FUWAFUWAPDF_MODERN=1`). L
 ## Moving from wkhtmltopdf
 
 - `--header-html` and `--footer-html` work as they are. Page numbers and dates go into elements of class `page`, `topage`, `date` and so on; other scripts do not run.
+- The table of contents (`toc`), bookmarks, `--cookie`, `--custom-header`, `--page-offset`, `--copies`, `--grayscale` and others work too. `--xsl-style-sheet`, which restyles the table of contents, does not. Options that are not supported are ignored with a warning.
 - To read local images and CSS, add `--enable-local-file-access` or `--allow <folder>`, as in wkhtmltopdf.
 - Convert untrusted HTML in a container with limited network and memory.
 

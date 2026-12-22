@@ -347,9 +347,9 @@ pub(crate) struct Index {
     spacing: RangeIndex,
     hanging_advances: Vec<i64>,
     hanging_units: Vec<usize>,
-    last_content: Vec<usize>,
-    last_preserved: Vec<usize>,
-    last_blocked_preserved: Vec<usize>,
+    last_content: Vec<u32>,
+    last_preserved: Vec<u32>,
+    last_blocked_preserved: Vec<u32>,
     atomics: Vec<usize>,
     obstructed: Vec<bool>,
     /// Units whose width saturated while the costs were built, with the
@@ -488,12 +488,17 @@ fn build(data: &ParagraphData, atomics: &AtomicSizes, cx: &mut LayoutContext) ->
 
 fn build_index(data: &ParagraphData, cx: &mut LayoutContext) -> Index {
     count!(cx.ruby_range_build_units += data.units.len());
-    let mut advances = vec![0_i64];
-    let mut hanging_advances = vec![0_i64];
+    let mut advances = Vec::with_capacity(data.units.len() + 1);
+    advances.push(0_i64);
+    let mut hanging_advances = Vec::with_capacity(data.units.len() + 1);
+    hanging_advances.push(0_i64);
     let mut hanging_units = Vec::new();
-    let mut last_content = vec![0];
-    let mut last_preserved = vec![0];
-    let mut last_blocked_preserved = vec![0];
+    let mut last_content = Vec::with_capacity(data.units.len() + 1);
+    last_content.push(0_u32);
+    let mut last_preserved = Vec::with_capacity(data.units.len() + 1);
+    last_preserved.push(0_u32);
+    let mut last_blocked_preserved = Vec::with_capacity(data.units.len() + 1);
+    last_blocked_preserved.push(0_u32);
     let mut atomics = Vec::new();
     let mut saturated = Vec::new();
     let mut running = Saturation::default();
@@ -531,12 +536,12 @@ fn build_index(data: &ParagraphData, cx: &mut LayoutContext) -> Index {
             hanging_units.push(i);
         }
         last_content.push(if !hanging && !super::whitespace::transparent(data, i) {
-            i + 1
+            i as u32 + 1
         } else {
             *last_content.last().unwrap()
         });
         last_preserved.push(if hanging && super::whitespace::preserved(data, i) {
-            i + 1
+            i as u32 + 1
         } else {
             *last_preserved.last().unwrap()
         });
@@ -904,10 +909,10 @@ fn geometry(
 ) -> Natural {
     let mut stop = range
         .start
-        .max(costs.last_content[range.end])
-        .max(costs.last_blocked_preserved[range.end]);
+        .max(costs.last_content[range.end] as usize)
+        .max(costs.last_blocked_preserved[range.end] as usize);
     if costs.obstructed[range.end] {
-        stop = stop.max(costs.last_preserved[range.end]);
+        stop = stop.max(costs.last_preserved[range.end] as usize);
     }
     let next = costs.hanging_units.partition_point(|u| *u < stop);
     let hang = costs

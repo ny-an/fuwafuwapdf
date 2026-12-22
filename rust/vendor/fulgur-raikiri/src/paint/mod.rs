@@ -11,6 +11,7 @@ mod border_image;
 mod box_shadow;
 mod canvas;
 mod clip;
+mod extent;
 mod decoration;
 mod gradient;
 mod margin;
@@ -333,6 +334,10 @@ impl<'a> Painter<'a> {
                 RootSpace::Moved(matrix) => Some(Some(matrix)),
                 RootSpace::Collapsed => None,
             };
+            let area = extent::page_area(page);
+            if let Some(area) = &area {
+                surface.push_clip_path(area, &FillRule::NonZero);
+            }
             if let Some(matrix) = matrix {
                 transform::with(surface, matrix, |surface| {
                     paint_body(
@@ -347,6 +352,9 @@ impl<'a> Painter<'a> {
                         runs,
                     )
                 })?;
+            }
+            if area.is_some() {
+                surface.pop();
             }
             if group.is_some() {
                 surface.pop();
@@ -701,6 +709,7 @@ fn paint_ordered(
     }
     let mut batch = Vec::new();
     let mut event_clips = Vec::new();
+    let mut extent = extent::Extent::new(page);
     // The enclosing transforms composed, outermost first; the last one is
     // the space the current events are drawn in.
     let mut spaces = vec![PaintTransform::IDENTITY];
@@ -724,6 +733,9 @@ fn paint_ordered(
             );
             continue;
         }
+        for run in &batch {
+            extent.include_run(run, text_clip::run_element(dom, run));
+        }
         // Clip, opacity, transform, box and stacking steps delimit a text
         // paint batch.
         paint_text_batch(
@@ -739,6 +751,7 @@ fn paint_ordered(
         batch.clear();
         match event {
             PaintEvent::Box(fragment) => {
+                extent.include(fragment.node(), fragment.paint_rect(), space);
                 if let Some(style) = page.computed(fragment.node()) {
                     let canvas_style;
                     let style = if Some(fragment.node()) == canvas_owner {
@@ -826,6 +839,7 @@ fn paint_ordered(
             PaintEvent::Replaced(fragment) => {
                 let chain = clips.chain(page, Some(fragment.node()), fragment.paint_rect());
                 active.apply(surface, &clips, &chain);
+                extent.include(fragment.node(), fragment.paint_rect(), space);
                 paint_replaced(surface, page, fragment, svg, raster, tags, true)?;
             }
             PaintEvent::ColumnRule(rule) => {
@@ -866,10 +880,14 @@ fn paint_ordered(
                     surface.push_clip_path(path, &FillRule::NonZero);
                 }
                 event_clips.push(path.is_some());
+                extent.push_clip(shape, space);
             }
-            PaintEvent::PopClip if event_clips.pop() == Some(true) => {
-                active.clear(surface);
-                surface.pop();
+            PaintEvent::PopClip => {
+                extent.pop_clip();
+                if event_clips.pop() == Some(true) {
+                    active.clear(surface);
+                    surface.pop();
+                }
             }
             PaintEvent::PushOpacity(alpha) => {
                 // Clips and opacity groups share the surface stack. Close clips
@@ -898,6 +916,9 @@ fn paint_ordered(
             // Other events have already been rejected by `order::supported`.
             _ => {}
         }
+    }
+    for run in &batch {
+        extent.include_run(run, text_clip::run_element(dom, run));
     }
     paint_text_batch(
         surface,
@@ -1421,9 +1442,28 @@ fn padding(style: &ComputedValues, rect: PaintRect, content: Option<PaintRect>) 
     }
 }
 
+/// fuwafuwapdf: whether everything is drawn in grey (`--grayscale`).
+pub static GRAYSCALE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A colour as it is drawn: under [`GRAYSCALE`], the grey Qt (wkhtmltopdf)
+/// makes of it.
+pub(crate) fn drawn([r, g, b]: [u8; 3]) -> [u8; 3] {
+    if !GRAYSCALE.load(std::sync::atomic::Ordering::Relaxed) {
+        return [r, g, b];
+    }
+    let grey = (u32::from(r) * 11 + u32::from(g) * 16 + u32::from(b) * 5) / 32;
+    [grey as u8; 3]
+}
+
+/// The PDF colour of [`drawn`].
+pub(crate) fn drawn_color(r: u8, g: u8, b: u8) -> rgb::Color {
+    let [r, g, b] = drawn([r, g, b]);
+    rgb::Color::new(r, g, b)
+}
+
 pub(crate) fn fill(color: CssColor) -> Fill {
     Fill {
-        paint: rgb::Color::new(color.r, color.g, color.b).into(),
+        paint: drawn_color(color.r, color.g, color.b).into(),
         opacity: NormalizedF32::new(f32::from(color.a) / 255.0).unwrap_or(NormalizedF32::ONE),
         rule: Default::default(),
     }
