@@ -195,7 +195,7 @@
         <tr><th>Time, report with charts (1000 rows)</th><td class="worse">{{V:r1000:fw:s}} s</td><td>{{V:r1000:wk:s}} s</td><td>{{V:r1000:cr:s}} s</td></tr>
       </tbody>
     </table>
-    <p class="note">Red marks where fuwafuwapdf loses to wkhtmltopdf. fuwafuwapdf lays out every page before writing, so its memory grows with the page count; at 1000 rows (20 pages) it uses more than twice what wkhtmltopdf does. For documents of a few pages it needs about the same memory and time as wkhtmltopdf, or less. Against Chromium it uses a fraction of the memory on every document, down to less than a tenth.</p>
+    <p class="note">Red marks where fuwafuwapdf loses to wkhtmltopdf. fuwafuwapdf lays out every page before writing, so its memory grows with the page count; at 1000 rows (20 pages) it uses more than twice what wkhtmltopdf does, and for a table of 5000 rows more than five times (about 370 MB). For documents of a few pages it needs about the same memory and time as wkhtmltopdf, or less. Against Chromium it uses a fraction of the memory on every document, down to less than a tenth.</p>
     <div class="chart">{{MEM_CHART}}</div>
     <div class="chart">{{TIME_CHART}}</div>
     <table>

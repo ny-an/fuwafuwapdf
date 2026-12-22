@@ -127,6 +127,10 @@ Changes that no switch controls:
   `paint_rules/negative_levels.rs`): no walk over all the rows before each
   cell, nor over the whole document for each page when no `z-index` is
   negative.
+- Memory of long tables: `shodo` `line/range.rs` and
+  `line/spacing_summary.rs` allocate their tables at their exact size, with
+  positions as `u32`; `raikiri-dom` `page_projection/paint_order/structure.rs`
+  keeps at most `KEPT_STRUCTURES` paint structures.
 - `fulgur-raikiri` `paint/extent.rs` and `CONTENT_WIDTH`: how wide the content
   of the pages is against the page area, found while they are painted, for
   smart shrinking, and `WK_PAGE_AREA`: cut at the sides of the page area.
