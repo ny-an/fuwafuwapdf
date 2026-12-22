@@ -2151,6 +2151,11 @@ pub struct ComputedValues {
 }
 
 impl ComputedValues {
+    /// fuwafuwapdf: whether the box is `position: fixed`.
+    pub fn is_fixed(&self) -> bool {
+        matches!(self.position, PositionValue::Fixed)
+    }
+
     /// Whether the column properties ask for columns: a column count, a
     /// column width or a column height (CSS Multi-column Layout 2 §3.2) that
     /// is not `auto`.

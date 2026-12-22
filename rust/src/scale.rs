@@ -14,6 +14,10 @@ use lopdf::{Document, Object, ObjectId, Stream, dictionary};
 /// WebKit's printingMinimumShrinkFactor.
 pub const SMART_SHRINK: f32 = 1.0 / 1.25;
 
+/// How much wider than that wide content makes a page at the most:
+/// printingMaximumShrinkFactor (2) over printingMinimumShrinkFactor.
+pub const MAX_WIDEN: f32 = 2.0 * SMART_SHRINK;
+
 /// Scale every page of `pdf` by `s` around the origin: page boxes, contents,
 /// annotation areas and the places links jump to.
 pub fn scale_pages(pdf: &[u8], s: f32) -> Result<Vec<u8>, lopdf::Error> {

@@ -11,6 +11,7 @@ mod border_image;
 mod box_shadow;
 mod canvas;
 mod clip;
+mod extent;
 mod decoration;
 mod gradient;
 mod margin;
@@ -701,6 +702,7 @@ fn paint_ordered(
     }
     let mut batch = Vec::new();
     let mut event_clips = Vec::new();
+    let mut extent = extent::Extent::new(page);
     // The enclosing transforms composed, outermost first; the last one is
     // the space the current events are drawn in.
     let mut spaces = vec![PaintTransform::IDENTITY];
@@ -724,6 +726,9 @@ fn paint_ordered(
             );
             continue;
         }
+        for run in &batch {
+            extent.include_run(run, text_clip::run_element(dom, run));
+        }
         // Clip, opacity, transform, box and stacking steps delimit a text
         // paint batch.
         paint_text_batch(
@@ -739,6 +744,7 @@ fn paint_ordered(
         batch.clear();
         match event {
             PaintEvent::Box(fragment) => {
+                extent.include(fragment.node(), fragment.paint_rect(), space);
                 if let Some(style) = page.computed(fragment.node()) {
                     let canvas_style;
                     let style = if Some(fragment.node()) == canvas_owner {
@@ -826,6 +832,7 @@ fn paint_ordered(
             PaintEvent::Replaced(fragment) => {
                 let chain = clips.chain(page, Some(fragment.node()), fragment.paint_rect());
                 active.apply(surface, &clips, &chain);
+                extent.include(fragment.node(), fragment.paint_rect(), space);
                 paint_replaced(surface, page, fragment, svg, raster, tags, true)?;
             }
             PaintEvent::ColumnRule(rule) => {
@@ -866,10 +873,14 @@ fn paint_ordered(
                     surface.push_clip_path(path, &FillRule::NonZero);
                 }
                 event_clips.push(path.is_some());
+                extent.push_clip(shape, space);
             }
-            PaintEvent::PopClip if event_clips.pop() == Some(true) => {
-                active.clear(surface);
-                surface.pop();
+            PaintEvent::PopClip => {
+                extent.pop_clip();
+                if event_clips.pop() == Some(true) {
+                    active.clear(surface);
+                    surface.pop();
+                }
             }
             PaintEvent::PushOpacity(alpha) => {
                 // Clips and opacity groups share the surface stack. Close clips
@@ -898,6 +909,9 @@ fn paint_ordered(
             // Other events have already been rejected by `order::supported`.
             _ => {}
         }
+    }
+    for run in &batch {
+        extent.include_run(run, text_clip::run_element(dom, run));
     }
     paint_text_batch(
         surface,

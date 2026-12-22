@@ -90,6 +90,20 @@ pub fn render(
     })
 }
 
+/// [`render`], and how wide the content is against the page area: over 1 when
+/// some of it runs off the right of the page.
+pub fn render_measured(
+    html: &str,
+    base: &Base,
+    config: &fulgur_core::config::Config,
+    user_css: Option<&str>,
+) -> Result<(Vec<u8>, f32), Box<dyn std::error::Error>> {
+    use std::sync::atomic::Ordering::Relaxed;
+    fulgur_raikiri::CONTENT_WIDTH.store(0, Relaxed);
+    let pdf = render(html, base, config, user_css)?;
+    Ok((pdf, f32::from_bits(fulgur_raikiri::CONTENT_WIDTH.load(Relaxed))))
+}
+
 /// Whether to lay out as the current CSS specifications say rather than as
 /// WebKit 2012 (wkhtmltopdf) did: `--fuwafuwapdf-modern` among the arguments,
 /// or `FUWAFUWAPDF_MODERN` set to anything but empty or `0` (for callers such
