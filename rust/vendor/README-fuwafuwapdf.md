@@ -114,6 +114,10 @@ Changes that no switch controls:
   `paint_rules/negative_levels.rs`): no walk over all the rows before each
   cell, nor over the whole document for each page when no `z-index` is
   negative.
+- Memory of long tables: `shodo` `line/range.rs` and
+  `line/spacing_summary.rs` allocate their tables at their exact size, with
+  positions as `u32`; `raikiri-dom` `page_projection/paint_order/structure.rs`
+  keeps at most `KEPT_STRUCTURES` paint structures.
 - `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
   the height of the body, for the margin a `--header-html` page needs.
 
