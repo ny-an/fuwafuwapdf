@@ -363,6 +363,10 @@ pub struct Document {
     /// containing block of fixed boxes, and the initial containing block
     /// orthogonal flows size against; `None` before any layout.
     pub(crate) fixed_page_area: Option<(f32, f32)>,
+    /// fuwafuwapdf: the height of the document on its pages, which boxes
+    /// outside the flow are laid out against (see `crate::WK_FIXED_ONCE`);
+    /// `None` for that of the page area.
+    pub(crate) wk_document_height: Option<f32>,
     /// For each fixed box placed at its static position along the block
     /// axis, where the page that holds that position begins in the flow,
     /// when that is not the first page. Set by the most recent paged layout.
@@ -661,6 +665,7 @@ impl Document {
             layout_cascade_generation: None,
             layout_paged: false,
             fixed_page_area: None,
+            wk_document_height: None,
             fixed_static_page_origins: HashMap::new(),
             sticky_offsets: HashMap::new(),
             quirks_percentage_height_bases: Vec::new(),
@@ -2163,6 +2168,7 @@ impl Document {
             layout_cascade_generation: _,
             layout_paged: _,
             fixed_page_area: _,
+            wk_document_height: _,
             fixed_static_page_origins: _,
             sticky_offsets: _,
             quirks_percentage_height_bases: _,

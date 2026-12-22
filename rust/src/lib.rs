@@ -105,6 +105,8 @@ pub fn set_wk_compat(modern: bool, pdf: bool) -> bool {
     let on = !modern;
     // Margins at the top of a page are truncated, as in wkhtmltopdf.
     raikiri_dom::WK_PAGE_TOP_MARGINS.store(on && pdf, Relaxed);
+    // Fixed boxes are placed once, against the whole document.
+    raikiri_dom::WK_FIXED_ONCE.store(on && pdf, Relaxed);
     // Table columns and cells sized as WebKit 2012 sizes them.
     raikiri_dom::WK_FIXED_TABLE_WIDTHS.store(on, Relaxed);
     raikiri_dom::WK_CELL_PADDING_BASIS.store(on, Relaxed);

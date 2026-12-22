@@ -88,6 +88,14 @@ border) on the image's pixel grid (`paint/mod.rs` `wk_snap`, while
 `WK_IMAGE_SCALE` is set), as WebKit 2012 paints boxes: borders stay whole
 device pixels and touching boxes leave no seam.
 
+`WK_FIXED_ONCE` (PDF): `raikiri-dom` draws a `position: fixed` box once, where
+it lies in the document, as WebKit 2012 cuts one long page into sheets
+(`layout/page_pipeline/source_walk.rs`), and gives the boxes placed against the
+initial containing block, fixed or absolute, the height of the whole document
+(`layout/page_pipeline.rs` `document_height_for_positioned`). That height is
+known once the pages are laid out, so a document with such a box placed by
+`bottom` or a percentage is laid out twice.
+
 Changes that no switch controls:
 
 - Links (`raikiri-dom` `layout/page_pipeline/link_events.rs`,

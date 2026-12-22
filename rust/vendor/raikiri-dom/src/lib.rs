@@ -105,6 +105,17 @@ pub(crate) fn wk_viewport_height() -> Option<f32> {
     (height > 0.0 && height.is_finite()).then_some(height)
 }
 
+/// fuwafuwapdf: print as wkhtmltopdf (WebKit 2012) does, which cuts one long
+/// page into sheets: the initial containing block of a `position: fixed` or
+/// absolute box is as tall as the document, and a fixed box is drawn once,
+/// where it lies in the document, not on every page.
+pub static WK_FIXED_ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether [`WK_FIXED_ONCE`] is on.
+pub(crate) fn wk_fixed_once() -> bool {
+    WK_FIXED_ONCE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Whether [`WK_FIXED_TABLE_WIDTHS`] is on.
 pub(crate) fn wk_fixed_table_widths() -> bool {
     WK_FIXED_TABLE_WIDTHS.load(std::sync::atomic::Ordering::Relaxed)
