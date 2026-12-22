@@ -8,7 +8,8 @@
 
 use std::collections::HashMap;
 
-/// The document with the marker attributes, and the CSS for them.
+/// The document with the marker attributes, and the CSS for them, after
+/// WebKit 2012's own default styles when they are in use.
 pub fn rewrite(source: &str) -> (String, String) {
     let mut out = String::with_capacity(source.len() + 64);
     let mut rules: HashMap<String, usize> = HashMap::new();
@@ -68,12 +69,9 @@ pub fn rewrite(source: &str) -> (String, String) {
         }
     }
     out.push_str(&source[copied..]);
-    let css = order
-        .iter()
-        .enumerate()
-        .map(|(n, d)| format!(":where([data-fwh=\"{n}\"]){{{d}}}"))
-        .collect();
-    (out, css)
+    let defaults = if crate::WK_COMPAT.load(std::sync::atomic::Ordering::Relaxed) { crate::page_css::WK_CSS } else { "" };
+    let rules = order.iter().enumerate().map(|(n, d)| format!(":where([data-fwh=\"{n}\"]){{{d}}}"));
+    (out, std::iter::once(defaults.to_owned()).chain(rules).collect())
 }
 
 /// A start tag of [`Tags`].
@@ -275,6 +273,18 @@ fn font_size(v: &str) -> Option<&'static str> {
     Some(["x-small", "small", "medium", "large", "x-large", "xx-large", "48px"][n.clamp(1, 7) as usize - 1])
 }
 
+/// `type` of a list or an item, where the case of a letter counts.
+fn list_type(v: &str) -> Option<&'static str> {
+    Some(match v.trim() {
+        "1" => "decimal",
+        "a" => "lower-alpha",
+        "A" => "upper-alpha",
+        "i" => "lower-roman",
+        "I" => "upper-roman",
+        t => ["disc", "circle", "square"].into_iter().find(|k| t.eq_ignore_ascii_case(k))?,
+    })
+}
+
 fn attr<'a>(attrs: &'a [(String, String)], k: &str) -> Option<&'a str> {
     attrs.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str())
 }
@@ -298,7 +308,29 @@ fn hints(name: &str, attrs: &[(String, String)], cellpadding: Option<String>, cs
         add("background-image", get("background").and_then(url));
     }
     match name {
-        "body" => add("color", get("text").and_then(color)),
+        "body" => {
+            add("color", get("text").and_then(color));
+            for (side, own, both) in [
+                ("margin-top", "topmargin", "marginheight"),
+                ("margin-bottom", "bottommargin", "marginheight"),
+                ("margin-left", "leftmargin", "marginwidth"),
+                ("margin-right", "rightmargin", "marginwidth"),
+            ] {
+                add(side, get(own).or_else(|| get(both)).and_then(px));
+            }
+        }
+        "ol" | "ul" | "li" => add("list-style-type", get("type").and_then(list_type).map(str::to_owned)),
+        "textarea" => {
+            let cols = get("cols").and_then(|v| v.trim().parse::<u16>().ok()).filter(|&n| n > 0);
+            add("width", cols.map(|n| format!("{n}ch")));
+        }
+        "input" => {
+            let text = get("type").is_none_or(|t| {
+                ["text", "password", "search", "email", "url", "tel", "number"].iter().any(|k| t.trim().eq_ignore_ascii_case(k))
+            });
+            let size = get("size").and_then(|v| v.trim().parse::<u16>().ok()).filter(|&n| n > 0 && text);
+            add("width", size.map(|n| format!("{n}ch")));
+        }
         "font" | "basefont" => {
             add("font-size", get("size").and_then(font_size).map(str::to_owned));
             add("color", get("color").and_then(color));
@@ -343,17 +375,16 @@ fn hints(name: &str, attrs: &[(String, String)], cellpadding: Option<String>, cs
             }
         }
         "hr" => {
-            if let Some(h) = get("size").and_then(px) {
-                add("height", Some(h));
-                add("border-width", Some("0".into()));
+            // `size` counts the two borders of 1px.
+            match get("size").and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok()) {
+                Some(size) if size > 1.0 => add("height", Some(format!("{}px", (size - 2.0).max(0.0)))),
+                Some(_) => add("border-bottom-width", Some("0".into())),
+                None => {}
             }
-            if let Some(c) = get("color").and_then(color) {
-                add("background-color", Some(c.clone()));
-                add("border-color", Some(c));
-            }
-            if get("noshade").is_some() {
+            if let Some(c) = get("color").and_then(color).or_else(|| get("noshade").map(|_| "gray".into())) {
                 add("border-style", Some("solid".into()));
-                add("background-color", Some("gray".into()));
+                add("border-color", Some(c.clone()));
+                add("background-color", Some(c));
             }
             match get("align").map(|a| a.trim().to_ascii_lowercase()).as_deref() {
                 Some("left") => add("margin-left", Some("0".into())),

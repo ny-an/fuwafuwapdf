@@ -1598,6 +1598,14 @@ fn paint_glyph_run(surface: &mut Surface<'_>, run: &PositionedGlyphRun<'_>, font
             ..Default::default()
         }));
     }
+    // fuwafuwapdf: likewise a synthetic italic, slanted about the baseline.
+    // Qt slants by 0.3 whatever the angle asked for.
+    let slant = run.synthesis.skew.map(|degrees| {
+        if crate::WK_SLANT.load(std::sync::atomic::Ordering::Relaxed) { 0.3 } else { degrees.to_radians().tan() }
+    });
+    if let Some(slant) = slant {
+        surface.push_transform(&Transform::from_row(1.0, 0.0, -slant, 1.0, slant * run.origin.1, 0.0));
+    }
     surface.draw_glyphs(
         krilla::geom::Point::from_xy(run.origin.0, run.origin.1),
         &glyphs,
@@ -1608,6 +1616,9 @@ fn paint_glyph_run(surface: &mut Surface<'_>, run: &PositionedGlyphRun<'_>, font
         // extractable glyphs, while the other paints their outlines.
         !run.owns_text,
     );
+    if slant.is_some() {
+        surface.pop();
+    }
     if embolden {
         surface.set_stroke(None);
     }
