@@ -546,7 +546,7 @@ fn byte(value: f32) -> u8 {
 }
 
 fn color(value: PaintColor) -> rgb::Color {
-    rgb::Color::new(byte(value.red), byte(value.green), byte(value.blue))
+    crate::paint::drawn_color(byte(value.red), byte(value.green), byte(value.blue))
 }
 
 fn fill_rule(rule: Option<scene::FillRule>) -> FillRule {

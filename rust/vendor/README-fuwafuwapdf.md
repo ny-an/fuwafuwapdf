@@ -96,6 +96,15 @@ initial containing block, fixed or absolute, the height of the whole document
 known once the pages are laid out, so a document with such a box placed by
 `bottom` or a percentage is laid out twice.
 
+Switches for wkhtmltopdf's own options, off unless the option is given:
+
+- `raikiri-style` `WK_MIN_FONT_SIZE` (`--minimum-font-size`): no computed
+  font size is smaller, zero aside (`specified.rs`).
+- `fulgur-raikiri` `GRAYSCALE` (`--grayscale`): every colour and picture is
+  drawn in the grey Qt makes of it (`paint/mod.rs` `drawn`); `NO_IMAGES`
+  (`--no-images`): no picture is loaded (`bundle.rs`); `REQUEST_OPTIONS`
+  (`web.rs`): cookies, headers, login, POST fields and proxy.
+
 Changes that no switch controls:
 
 - Links (`raikiri-dom` `layout/page_pipeline/link_events.rs`,

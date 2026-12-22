@@ -9,7 +9,6 @@
 use super::shape::RoundedRect;
 use super::surface::Surface;
 use super::tiling;
-use krilla::color::rgb;
 use krilla::geom::{Path, Transform};
 use krilla::num::NormalizedF32;
 use krilla::paint::{
@@ -701,7 +700,7 @@ fn mix_premultiplied(a: CssColor, b: CssColor, t: f32) -> CssColor {
 fn stop(offset: f32, color: CssColor) -> Stop {
     Stop {
         offset: NormalizedF32::new(offset.clamp(0.0, 1.0)).unwrap_or(NormalizedF32::ZERO),
-        color: rgb::Color::new(color.r, color.g, color.b).into(),
+        color: crate::paint::drawn_color(color.r, color.g, color.b).into(),
         opacity: NormalizedF32::new(f32::from(color.a) / 255.0).unwrap_or(NormalizedF32::ONE),
     }
 }

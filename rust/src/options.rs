@@ -29,7 +29,7 @@ const BOOL_OPTS: &[&str] = &[
     "disable-smart-shrinking", "enable-smart-shrinking", "stop-slow-scripts",
     "no-stop-slow-scripts", "disable-toc-back-links", "enable-toc-back-links", "footer-line",
     "no-footer-line", "header-line", "no-header-line", "disable-dotted-lines",
-    "disable-toc-links", "lowquality", "toc",
+    "disable-toc-links", "lowquality",
     // wkhtmltoimage
     "transparent", "disable-smart-width", "enable-smart-width",
     // fuwafuwapdf's own
@@ -52,8 +52,8 @@ const SILENT: &[&str] = &[
     "load-media-error-handling", "print-media-type", "no-print-media-type",
     "disable-smart-shrinking", "enable-smart-shrinking", "use-xserver", "quiet", "images",
     "enable-external-links", "enable-internal-links", "outline", "background",
-    "no-pdf-compression", "lowquality", "collate", "no-collate", "encoding", "log-level",
-    "enable-plugins", "disable-plugins", "viewport-size", "outline-depth", "dpi",
+    "no-pdf-compression", "lowquality", "collate", "encoding",
+    "enable-plugins", "disable-plugins", "viewport-size", "dpi", "disable-toc-back-links",
     "image-dpi", "image-quality", "version", "help",
 ];
 /// Options this version maps to CSS or uses itself.
@@ -65,6 +65,13 @@ const HANDLED: &[&str] = &[
     "no-footer-line", "header-spacing", "footer-spacing", "header-html", "footer-html", "title", "allow", "zoom",
     "user-style-sheet", "encoding", "viewport-size", "print-media-type", "fuwafuwapdf-font",
     "fuwafuwapdf-chart-font", "fuwafuwapdf-timing", "fuwafuwapdf-modern", "enable-local-file-access",
+    "cookie", "custom-header", "custom-header-propagation", "no-custom-header-propagation",
+    "username", "password", "post", "proxy", "bypass-proxy-for", "page-offset", "replace",
+    "copies", "no-collate", "grayscale", "no-background", "no-images", "minimum-font-size",
+    "default-header", "disable-external-links", "disable-internal-links", "outline",
+    "no-outline", "outline-depth", "dump-outline", "exclude-from-outline", "include-in-outline",
+    "toc-header-text", "toc-level-indentation", "toc-text-size-shrink", "disable-dotted-lines",
+    "disable-toc-links", "load-error-handling", "log-level", "read-args-from-stdin",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,6 +88,12 @@ pub struct Opts {
     pub positional: Vec<String>,
     /// Which of `positional` are covers: pages without header and footer.
     pub covers: Vec<usize>,
+    /// Which of `positional` are tables of contents (`toc`).
+    pub tocs: Vec<usize>,
+    /// Which of `positional` stay out of the outline: the page before
+    /// `--exclude-from-outline`, or every page when none is.
+    pub unlisted: Vec<usize>,
+    pub unlisted_by_default: bool,
 }
 
 impl Opts {
@@ -93,6 +106,22 @@ impl Opts {
             Some(Value::Text(v)) if !v.is_empty() => Some(v),
             _ => None,
         }
+    }
+
+    /// The value of a switch with an opposite: the one given last, or `default`.
+    pub fn switch(&self, on: &str, off: &str, default: bool) -> bool {
+        self.order.iter().rev().find(|n| *n == on || *n == off).map_or(default, |n| n == on)
+    }
+
+    /// The pairs of an option taking a name and a value.
+    pub fn pairs(&self, name: &str) -> Vec<(String, String)> {
+        let given = self.multi.get(name).into_iter().flatten();
+        given.filter_map(|pair| pair.split_once('=')).map(|(k, v)| (k.to_owned(), v.to_owned())).collect()
+    }
+
+    /// Whether input `index` is listed in the outline and the table of contents.
+    pub fn listed(&self, index: usize) -> bool {
+        !self.covers.contains(&index) && !self.unlisted.contains(&index)
     }
 
     /// Options given that this version neither handles nor ignores silently.
@@ -110,6 +139,29 @@ impl Opts {
     }
 }
 
+/// The arguments of a line of `--read-args-from-stdin`: words apart by
+/// spaces, unless in quotes or after a backslash.
+pub fn split_line(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quote = None;
+    let mut chars = line.trim_end_matches(['\r', '\n']).chars();
+    while let Some(c) = chars.next() {
+        match (c, quote) {
+            ('\\', _) => word.get_or_insert_default().extend(chars.next()),
+            (c, Some(q)) if c == q => quote = None,
+            ('"' | '\'', None) => {
+                quote = Some(c);
+                word.get_or_insert_default();
+            }
+            (' ' | '\t', None) => words.extend(word.take()),
+            (c, _) => word.get_or_insert_default().push(c),
+        }
+    }
+    words.extend(word);
+    words
+}
+
 pub fn parse(argv: &[String]) -> Result<Opts, UsageError> {
     let mut o = Opts::default();
     let mut i = 0;
@@ -122,9 +174,20 @@ pub fn parse(argv: &[String]) -> Result<Opts, UsageError> {
             (*long).to_owned()
         } else if a.len() > 2 && a.starts_with("--") {
             a[2..].to_owned()
-        } else if a == "toc" || a == "cover" {
+        } else if a == "toc" {
+            o.tocs.push(o.positional.len());
+            if o.unlisted_by_default {
+                o.unlisted.push(o.positional.len());
+            }
+            o.positional.push(a.to_owned());
+            i += 1;
+            continue;
+        } else if a == "cover" {
             a.to_owned()
         } else {
+            if o.unlisted_by_default {
+                o.unlisted.push(o.positional.len());
+            }
             o.positional.push(a.to_owned());
             i += 1;
             continue;
@@ -163,6 +226,22 @@ pub fn parse(argv: &[String]) -> Result<Opts, UsageError> {
             o.values.remove("enable-local-file-access");
             o.values.remove("disable-local-file-access");
         }
+        match (name.as_str(), o.positional.len()) {
+            ("exclude-from-outline", 0) => o.unlisted_by_default = true,
+            ("include-in-outline", 0) => o.unlisted_by_default = false,
+            ("exclude-from-outline", n) => o.unlisted.push(n - 1),
+            ("include-in-outline", n) => o.unlisted.retain(|i| *i != n - 1),
+            // Short for these, says wkhtmltopdf's manual.
+            ("default-header", _) => {
+                for (name, value) in
+                    [("header-left", "[webpage]"), ("header-right", "[page]/[toPage]"), ("margin-top", "2cm")]
+                {
+                    o.values.insert(name.into(), Value::Text(value.into()));
+                }
+                o.values.insert("header-line".into(), Value::Flag);
+            }
+            _ => {}
+        }
         if REPEAT_OPTS.contains(&name.as_str()) {
             if let Value::Text(v) = &value {
                 o.multi.entry(name.clone()).or_default().push(v.clone());
@@ -197,6 +276,19 @@ mod tests {
     fn flags_do_not_eat_the_input() {
         let o = parse(&args("--enable-local-file-access in.html out.pdf")).unwrap();
         assert_eq!(o.positional, ["in.html", "out.pdf"]);
+    }
+
+    #[test]
+    fn objects_and_their_options() {
+        let o = parse(&args("cover c.html toc a.html --exclude-from-outline b.html out.pdf")).unwrap();
+        assert_eq!(o.positional, ["c.html", "toc", "a.html", "b.html", "out.pdf"]);
+        assert_eq!((&o.covers[..], &o.tocs[..]), (&[0][..], &[1][..]));
+        assert_eq!([0, 1, 2, 3].map(|i| o.listed(i)), [false, true, false, true]);
+    }
+
+    #[test]
+    fn quoted_words_of_a_line() {
+        assert_eq!(split_line("-q  --title 'a b' \"c \\\" d\" '' x\\ y\n"), ["-q", "--title", "a b", "c \" d", "", "x y"]);
     }
 
     #[test]

@@ -70,7 +70,7 @@ pub(super) fn krilla_image(pixels: &DecodedImage, interpolate: bool) -> Result<I
         .any(|pixel| pixel[3] != 255);
     let mut alpha = has_alpha.then(|| Vec::with_capacity(count));
     for pixel in pixels.rgba.as_chunks::<4>().0 {
-        colors.extend_from_slice(&pixel[..3]);
+        colors.extend_from_slice(&super::drawn([pixel[0], pixel[1], pixel[2]]));
         if let Some(alpha) = &mut alpha {
             alpha.push(pixel[3]);
         }

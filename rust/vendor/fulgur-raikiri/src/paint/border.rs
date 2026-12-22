@@ -8,7 +8,6 @@
 use super::fill;
 use super::shape::{Edges, RoundedRect, Slice, polygon, ring};
 use super::surface::Surface;
-use krilla::color::rgb;
 use krilla::geom::{Path, PathBuilder};
 use krilla::num::NormalizedF32;
 use krilla::paint::{FillRule, LineCap, Stroke, StrokeDash};
@@ -343,7 +342,7 @@ fn paint_double(
 fn dash_stroke(side: Side, dash: f32, gap: f32) -> Stroke {
     let dotted = side.style == BorderStyle::Dotted;
     Stroke {
-        paint: rgb::Color::new(side.color.r, side.color.g, side.color.b).into(),
+        paint: crate::paint::drawn_color(side.color.r, side.color.g, side.color.b).into(),
         width: side.width,
         opacity: NormalizedF32::new(f32::from(side.color.a) / 255.0).unwrap_or(NormalizedF32::ONE),
         line_cap: if dotted {

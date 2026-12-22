@@ -1421,9 +1421,28 @@ fn padding(style: &ComputedValues, rect: PaintRect, content: Option<PaintRect>) 
     }
 }
 
+/// fuwafuwapdf: whether everything is drawn in grey (`--grayscale`).
+pub static GRAYSCALE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A colour as it is drawn: under [`GRAYSCALE`], the grey Qt (wkhtmltopdf)
+/// makes of it.
+pub(crate) fn drawn([r, g, b]: [u8; 3]) -> [u8; 3] {
+    if !GRAYSCALE.load(std::sync::atomic::Ordering::Relaxed) {
+        return [r, g, b];
+    }
+    let grey = (u32::from(r) * 11 + u32::from(g) * 16 + u32::from(b) * 5) / 32;
+    [grey as u8; 3]
+}
+
+/// The PDF colour of [`drawn`].
+pub(crate) fn drawn_color(r: u8, g: u8, b: u8) -> rgb::Color {
+    let [r, g, b] = drawn([r, g, b]);
+    rgb::Color::new(r, g, b)
+}
+
 pub(crate) fn fill(color: CssColor) -> Fill {
     Fill {
-        paint: rgb::Color::new(color.r, color.g, color.b).into(),
+        paint: drawn_color(color.r, color.g, color.b).into(),
         opacity: NormalizedF32::new(f32::from(color.a) / 255.0).unwrap_or(NormalizedF32::ONE),
         rule: Default::default(),
     }
