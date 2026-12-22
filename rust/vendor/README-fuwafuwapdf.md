@@ -114,6 +114,9 @@ Changes that no switch controls:
   `paint_rules/negative_levels.rs`): no walk over all the rows before each
   cell, nor over the whole document for each page when no `z-index` is
   negative.
+- `fulgur-raikiri` `WK_SLANT` and `paint/mod.rs` `paint_glyph_run`: a font
+  without an italic is slanted when it is painted, by 0.3 as Qt does when
+  the flag is on, and by the angle the shaper reports otherwise.
 - `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
   the height of the body, for the margin a `--header-html` page needs.
 

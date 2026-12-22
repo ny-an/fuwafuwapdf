@@ -21,6 +21,18 @@ pub const DEFAULT_CSS: &str = concat!(
     ":where(:is(td,th,tr,div,p)[align=right i] table){margin-left:auto}",
     ":where(:is(td,th,tr,div,p)[align=center i] table,center table){margin-left:auto;margin-right:auto}",
     "center{text-align:center}",
+    // Lists as browsers lay them out: Raikiri's own sheet has `ul`, `ol` and
+    // `li`, but not description lists nor what differs inside another list.
+    ":where(dl,dt,dd,dir,menu){display:block}",
+    ":where(dl,dir,menu){margin-block:1em}",
+    ":where(dd){margin-inline-start:40px}",
+    ":where(dir,menu){list-style-type:disc;padding-inline-start:40px}",
+    ":where(:is(ol,ul,dir,menu) :is(ol,ul,dir,menu)){margin-block:0}",
+    ":where(:is(ol,ul,dir,menu) :is(ul,dir,menu)){list-style-type:circle}",
+    ":where(:is(ol,ul,dir,menu) :is(ol,ul,dir,menu) :is(ul,dir,menu)){list-style-type:square}",
+    ":where(nobr){white-space:nowrap}",
+    ":where(q){quotes:'\"' '\"' \"'\" \"'\"}",
+    ":where(q)::before{content:open-quote}:where(q)::after{content:close-quote}",
     // Form controls: Raikiri sizes them but draws no value, check or
     // selection. Show them as browsers print them.
     ":where(input[type=hidden i]){display:none}",
@@ -42,6 +54,38 @@ pub const DEFAULT_CSS: &str = concat!(
     ":where(select:not(:has(option[selected]))) option:first-child{display:inline}",
     ":where(button,input[type=submit i],input[type=button i],input[type=reset i])",
     "{display:inline-block;border:1px solid #767676;background:#efefef;padding:1px 6px;text-align:center}",
+);
+
+/// The rest of WebKit 2012's default style sheet, where today's browsers
+/// differ: headings in sections, and form controls as wkhtmltopdf draws them.
+pub const WK_CSS: &str = concat!(
+    ":where(:is(article,aside,nav,section) h1){font-size:1.5em;margin-block:.83em}",
+    ":where(:is(article,aside,nav,section) :is(article,aside,nav,section) h1)",
+    "{font-size:1.17em;margin-block:1em}",
+    ":where(:is(article,aside,nav,section) :is(article,aside,nav,section) :is(article,aside,nav,section) h1)",
+    "{font-size:1em;margin-block:1.33em}",
+    ":where(input:not([type=checkbox i],[type=radio i]),textarea,select,button){font-family:inherit;font-size:inherit}",
+    ":where(input:not([type=checkbox i],[type=radio i]),textarea,select,button){margin:2px}",
+    ":where(input:not([type]),input:is([type=text i],[type=password i],[type=search i],[type=email i],\
+     [type=url i],[type=tel i],[type=number i]))",
+    "{border:1px solid #000;padding:0 1px;width:20ch}",
+    ":where(input[placeholder]:is(:not([value]),[value=\"\"]))::before{content:attr(placeholder);color:#a9a9a9}",
+    // The room at the right is that of the scroll bar.
+    ":where(textarea){border:1px solid #000;padding:0 16px 0 0;width:20ch}",
+    ":where(hr){border:1px solid;border-color:#9a9a9a #eee #eee #9a9a9a}",
+    // An item outside a list keeps its marker inside.
+    ":where(li:not(ul li,ol li)){list-style-position:inside}",
+    ":where(button,input:is([type=submit i],[type=button i],[type=reset i]))",
+    "{border:1px solid;border-color:#fff #000 #000 #fff;background:#d4d0c8;padding:4px}",
+    // As wide as the widest option, with the chosen one on top.
+    ":where(select){display:inline-grid;border:1px solid #000;padding:1px 22px 1px 3px;",
+    "background:#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E\
+     %3Cpath d='M0 0H16V20H0z' fill='%23d4d0c8'/%3E%3Cpath d='M4 8H12L8 12z'/%3E%3C/svg%3E\") right/16px 100% no-repeat}",
+    ":where(select) option{display:block;grid-area:1/1;visibility:hidden}",
+    ":where(select) option[selected]{display:block;visibility:visible}",
+    ":where(select:not(:has(option[selected]))) option:first-child{display:block;visibility:visible}",
+    ":where(select:is([multiple],[size]:not([size=\"1\"]))) option{grid-area:auto;visibility:visible}",
+    ":where(select:is([multiple],[size]:not([size=\"1\"]))){padding:1px 3px;background:#fff}",
 );
 
 /// A length option in millimetres (`10`, `10mm`, `1in`, `0.5cm`, `20pt`...).

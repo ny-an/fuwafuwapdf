@@ -97,12 +97,17 @@ pub fn modern(argv: &[String]) -> bool {
         || std::env::var("FUWAFUWAPDF_MODERN").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
+/// Whether [`set_wk_compat`] turned the compatibility on.
+pub(crate) static WK_COMPAT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Turn on the engine's wkhtmltopdf compatibility switches, unless `modern`.
 /// `pdf`: the PDF command, which also truncates the margins at the top of a
 /// page. Returns whether they are on.
 pub fn set_wk_compat(modern: bool, pdf: bool) -> bool {
     use std::sync::atomic::Ordering::Relaxed;
     let on = !modern;
+    WK_COMPAT.store(on, Relaxed);
+    fulgur_raikiri::WK_SLANT.store(on, Relaxed);
     // Margins at the top of a page are truncated, as in wkhtmltopdf.
     raikiri_dom::WK_PAGE_TOP_MARGINS.store(on && pdf, Relaxed);
     // Fixed boxes are placed once, against the whole document.

@@ -485,6 +485,10 @@ mod tests;
 /// neither the PDF nor its raster holds the full picture.
 pub static WK_IMAGE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
+/// fuwafuwapdf: slant a synthetic italic by 0.3, as Qt (wkhtmltopdf) does,
+/// not by the angle that the font matching gives.
+pub static WK_SLANT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub mod web;
 
 mod bundle;
