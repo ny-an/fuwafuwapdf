@@ -88,11 +88,22 @@ impl Layout<'_> {
             Some(webpage) => Texts::Counted { title: title.as_deref().unwrap_or(""), webpage },
             None => Texts::Later,
         };
-        let html = inject_head(&source, &format!("<style>{}{legacy}{}</style>", self.base_css(), self.page_css(&texts)));
         let mut config = config(title.as_deref());
         config.bookmarks = outline && (1..=6).any(|level| find_ci(&source, &format!("<h{level}")).is_some());
-        let pdf = fuwafuwapdf::render(&html, base, &config, self.user_css.as_deref())?;
-        let pdf = fuwafuwapdf::scale::scale_pages(&pdf, self.scale)?;
+        let render = |scale: f32| -> Result<(Vec<u8>, f32), Error> {
+            let page_css = page_css::build(self.opts, &texts, self.page, scale);
+            let html = inject_head(&source, &format!("<style>{}{legacy}{page_css}</style>", self.base_css()));
+            Ok(fuwafuwapdf::render_measured(&html, base, &config, self.user_css.as_deref())?)
+        };
+        let (mut pdf, width) = render(self.scale)?;
+        let mut scale = self.scale;
+        if width > 1.0 && !self.opts.flag("disable-smart-shrinking") {
+            // Content wider than the page makes the page wider, and all of
+            // it is drawn smaller.
+            scale /= width.min(fuwafuwapdf::scale::MAX_WIDEN);
+            pdf = render(scale)?.0;
+        }
+        let pdf = fuwafuwapdf::scale::scale_pages(&pdf, scale)?;
         Ok(Part { pdf, title: title.unwrap_or_default() })
     }
 

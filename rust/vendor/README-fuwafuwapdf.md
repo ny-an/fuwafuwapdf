@@ -123,6 +123,10 @@ Changes that no switch controls:
   `paint_rules/negative_levels.rs`): no walk over all the rows before each
   cell, nor over the whole document for each page when no `z-index` is
   negative.
+- `fulgur-raikiri` `paint/extent.rs` and `CONTENT_WIDTH`: how wide the content
+  of the pages is against the page area, found while they are painted, for
+  smart shrinking, and `WK_PAGE_AREA`: cut at the sides of the page area.
+  `raikiri-style` `ComputedValues::is_fixed` serves it.
 - `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
   the height of the body, for the margin a `--header-html` page needs.
 

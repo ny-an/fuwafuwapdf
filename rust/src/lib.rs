@@ -90,6 +90,20 @@ pub fn render(
     })
 }
 
+/// [`render`], and how wide the content is against the page area: over 1 when
+/// some of it runs off the right of the page.
+pub fn render_measured(
+    html: &str,
+    base: &Base,
+    config: &fulgur_core::config::Config,
+    user_css: Option<&str>,
+) -> Result<(Vec<u8>, f32), Box<dyn std::error::Error>> {
+    use std::sync::atomic::Ordering::Relaxed;
+    fulgur_raikiri::CONTENT_WIDTH.store(0, Relaxed);
+    let pdf = render(html, base, config, user_css)?;
+    Ok((pdf, f32::from_bits(fulgur_raikiri::CONTENT_WIDTH.load(Relaxed))))
+}
+
 /// Whether to lay out as the current CSS specifications say rather than as
 /// WebKit 2012 (wkhtmltopdf) did: `--fuwafuwapdf-modern` among the arguments,
 /// or `FUWAFUWAPDF_MODERN` set to anything but empty or `0` (for callers such
@@ -107,6 +121,8 @@ pub fn set_wk_compat(modern: bool, pdf: bool) -> bool {
     let on = !modern;
     // Margins at the top of a page are truncated, as in wkhtmltopdf.
     raikiri_dom::WK_PAGE_TOP_MARGINS.store(on && pdf, Relaxed);
+    // Content is cut at the sides of the page area, and shrinks to fit it.
+    fulgur_raikiri::WK_PAGE_AREA.store(on && pdf, Relaxed);
     // Fixed boxes are placed once, against the whole document.
     raikiri_dom::WK_FIXED_ONCE.store(on && pdf, Relaxed);
     // Table columns and cells sized as WebKit 2012 sizes them.
