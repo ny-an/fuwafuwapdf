@@ -18083,6 +18083,41 @@ fn any_level_before(
     false
 }
 
+/// Whether `found` takes the nearest box that [`any_level_before`] lists at
+/// some level. It looks at a few siblings of each level only.
+fn any_nearest_box_before(
+    document: &Document,
+    cascade: &CascadeResult,
+    body_id: usize,
+    node_id: usize,
+    found: &dyn Fn(usize) -> bool,
+) -> bool {
+    const SIBLINGS: usize = 4;
+    let mut node = node_id;
+    let mut boxes = Vec::new();
+    while node != body_id {
+        let Some(parent) = document.parent_of(node) else {
+            return false;
+        };
+        let children = &document.nodes[parent].children;
+        let Some(index) = children.iter().position(|&child| child == node) else {
+            return false;
+        };
+        for &child in children[..index].iter().rev().take(SIBLINGS) {
+            boxes.clear();
+            push_in_flow_boxes_rev(document, cascade, child, &mut boxes);
+            if let Some(&nearest) = boxes.first() {
+                if found(nearest) {
+                    return true;
+                }
+                break;
+            }
+        }
+        node = parent;
+    }
+    false
+}
+
 /// Whether in-flow content comes before the box `node_id` on the page that
 /// starts at `page_start`: a box before it or before an ancestor of it that
 /// is not the body (see [`any_level_before`]), empty or not, or the lines of
@@ -18153,6 +18188,30 @@ fn content_lies_before(
     let pseudo_lies = |parent: usize, element: usize, pseudo: raikiri_style::PseudoElem| {
         generated_box_lies(document, cascade, &flow_y, parent, element, pseudo, accept)
     };
+    let box_lies = |id: usize| {
+        if document.nodes[id].kind() != NodeKind::Element {
+            // Text has no box of its own: its lines tell where it lies.
+            return document
+                .ifc_text_lines(id)
+                .and_then(|owned| {
+                    let bounds = positioned_owned_text_line_bounds(document, &owned)?;
+                    let root = document.ifc_layout_node(owned.root)?.layout;
+                    let origin = flow_y(owned.root) + root.border.top + root.padding.top;
+                    let (first, _) = *bounds.first()?;
+                    let (_, last) = *bounds.last()?;
+                    Some(accept(origin + first, origin + last))
+                })
+                .unwrap_or(false);
+        }
+        let top = flow_y(id);
+        accept(top, top + document.nodes[id].layout.size.height)
+    };
+    // The box right before is most often on the page already. Looking at it
+    // first spares the walk over every sibling, which for each cell of a
+    // table visits all the rows before it.
+    if any_nearest_box_before(document, cascade, body_id, node_id, &box_lies) {
+        return true;
+    }
     any_level_before(
         document,
         cascade,
@@ -18175,24 +18234,7 @@ fn content_lies_before(
                     let top = flow_y(id);
                     accept(top, top)
                 },
-            ) || boxes.iter().any(|&id| {
-                if document.nodes[id].kind() != NodeKind::Element {
-                    // Text has no box of its own: its lines tell where it lies.
-                    return document
-                        .ifc_text_lines(id)
-                        .and_then(|owned| {
-                            let bounds = positioned_owned_text_line_bounds(document, &owned)?;
-                            let root = document.ifc_layout_node(owned.root)?.layout;
-                            let origin = flow_y(owned.root) + root.border.top + root.padding.top;
-                            let (first, _) = *bounds.first()?;
-                            let (_, last) = *bounds.last()?;
-                            Some(accept(origin + first, origin + last))
-                        })
-                        .unwrap_or(false);
-                }
-                let top = flow_y(id);
-                accept(top, top + document.nodes[id].layout.size.height)
-            }) || (renders_before_pseudo(cascade, parent)
+            ) || boxes.iter().any(|&id| box_lies(id)) || (renders_before_pseudo(cascade, parent)
                 && pseudo_lies(parent, parent, raikiri_style::PseudoElem::Before))
         },
     )
