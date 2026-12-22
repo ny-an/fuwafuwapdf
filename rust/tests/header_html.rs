@@ -101,9 +101,9 @@ fn without_margins_the_page_makes_room_for_both() {
     assert!(pages.len() > 1);
     for page in &pages {
         let [header, footer] = &page.forms[..] else { panic!("{page:?}") };
-        // The header starts at the top of the paper; the footer ends at its foot.
-        assert!((header.2 - A4).abs() < 1.0, "{header:?}");
-        assert!((footer.2 - BAND).abs() < 1.0, "{footer:?}");
+        // The margin is 4/3 of the header, which ends at the page area.
+        assert!((header.2 - (A4 - BAND / 3.0)).abs() < 1.0, "{header:?}");
+        assert!((footer.2 - BAND * 4.0 / 3.0).abs() < 1.0, "{footer:?}");
         assert!((header.1 - 10.0 * 72.0 / 25.4).abs() < 0.1, "{header:?}");
     }
     // Every page has its own number.
@@ -111,11 +111,12 @@ fn without_margins_the_page_makes_room_for_both() {
 }
 
 #[test]
-fn a_given_margin_stays_and_the_header_ends_at_the_page_area() {
+fn the_spacing_adds_to_a_given_margin() {
     let case = Case::new("margin");
     let (doc, _) = case.run(&["--margin-top", "40mm", "--header-spacing", "5", "--header-html", "plain.html", "body.html"]);
     let pages = pages(&doc);
-    let foot = A4 - 35.0 * 72.0 / 25.4;
+    // The header ends 40 mm down, and the page area starts 5 mm lower.
+    let foot = A4 - 40.0 * 72.0 / 25.4;
     for page in &pages {
         assert!((page.forms[0].2 - BAND - foot).abs() < 1.0, "{page:?}");
         // One drawing for all pages.

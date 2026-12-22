@@ -4,8 +4,9 @@
 //! wkhtmltopdf loads the page once for every page of the PDF, with the page
 //! number and the like in its query string (`?page=1&topage=3...`), lays it
 //! out as wide as the page area and puts the bottom of its body on the page
-//! area (the top, for a footer), `--header-spacing` away. Without
-//! `--margin-top` (`--margin-bottom`) the margin becomes as tall as the body.
+//! area (the top, for a footer), `--header-spacing` away. The spacing adds to
+//! `--margin-top` (`--margin-bottom`); without that option the margin follows
+//! the height of the body.
 //!
 //! The script that wkhtmltopdf's manual gives copies the query string into the
 //! elements of class `page`, `topage`...; no script runs here, so those
@@ -27,6 +28,11 @@ const VARIABLES: &[&str] = &[
     "page", "frompage", "topage", "webpage", "section", "subsection", "subsubsection", "date",
     "isodate", "time", "title", "doctitle", "sitepage", "sitepages",
 ];
+
+/// The margin wkhtmltopdf 0.12.6.1 makes for a header or footer without a
+/// given margin, in heights of its body: it reads a height in points at 72 dpi
+/// as one at 96.
+const AUTO_MARGIN: f32 = 96.0 / 72.0;
 
 /// A header or a footer.
 struct Band {
@@ -116,8 +122,9 @@ impl Bands {
             band.height = height * scale * 0.75;
             let (name, side) = if band.footer { ("margin-bottom", 2) } else { ("margin-top", 0) };
             if opts.value(name).is_none() {
-                page.1[side] = band.height * 25.4 / 72.0 + band.spacing;
+                page.1[side] = band.height * AUTO_MARGIN * 25.4 / 72.0;
             }
+            page.1[side] += band.spacing;
         }
         this.page = *page;
         Ok(Some(this))
