@@ -125,7 +125,8 @@ Changes that no switch controls:
   negative.
 - `fulgur-raikiri` `paint/extent.rs` and `CONTENT_WIDTH`: how wide the content
   of the pages is against the page area, found while they are painted, for
-  smart shrinking. `raikiri-style` `ComputedValues::is_fixed` serves it.
+  smart shrinking, and `WK_PAGE_AREA`: cut at the sides of the page area.
+  `raikiri-style` `ComputedValues::is_fixed` serves it.
 - `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
   the height of the body, for the margin a `--header-html` page needs.
 

@@ -334,6 +334,10 @@ impl<'a> Painter<'a> {
                 RootSpace::Moved(matrix) => Some(Some(matrix)),
                 RootSpace::Collapsed => None,
             };
+            let area = extent::page_area(page);
+            if let Some(area) = &area {
+                surface.push_clip_path(area, &FillRule::NonZero);
+            }
             if let Some(matrix) = matrix {
                 transform::with(surface, matrix, |surface| {
                     paint_body(
@@ -348,6 +352,9 @@ impl<'a> Painter<'a> {
                         runs,
                     )
                 })?;
+            }
+            if area.is_some() {
+                surface.pop();
             }
             if group.is_some() {
                 surface.pop();

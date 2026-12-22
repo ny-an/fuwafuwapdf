@@ -60,3 +60,21 @@ fn wide_content_shrinks_the_page() {
     let wide = "<div style='width:1200px'>x</div>";
     assert!((width("off", wide, &["--disable-smart-shrinking"]) - 375.0).abs() < 1.0);
 }
+
+/// The part of the content past the page area is not drawn over the margin.
+#[test]
+fn content_is_cut_at_the_page_area() {
+    let dir = std::env::temp_dir().join(format!("fuwafuwapdf-cut-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.html"), "<body style='margin:0'><div style='width:3000px;background:red'>x</div></body>").unwrap();
+    let clips = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_fuwafuwapdf")).current_dir(&dir).args(args).args(["a.html", "a.pdf"]).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let doc = Document::load(dir.join("a.pdf")).unwrap();
+        let content = Content::decode(&doc.get_page_content(doc.get_pages()[&1])).unwrap();
+        content.operations.iter().filter(|op| op.operator == "W").count()
+    };
+    let (compat, modern) = (clips(&[]), clips(&["--fuwafuwapdf-modern"]));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((compat, modern), (1, 0));
+}

@@ -487,6 +487,10 @@ mod tests;
 /// neither the PDF nor its raster holds the full picture.
 pub static WK_IMAGE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
+/// fuwafuwapdf: cut the content of a page at the sides of the page area, as
+/// wkhtmltopdf does, and measure it for [`CONTENT_WIDTH`].
+pub static WK_PAGE_AREA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// fuwafuwapdf: how wide the content of the documents drawn since this was
 /// zero is, against the page area it is on, as the bits of an `f32`. Clipped
 /// content and boxes fixed to the page do not count, as in WebKit 2012.

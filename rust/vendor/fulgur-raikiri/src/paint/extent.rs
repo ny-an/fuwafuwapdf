@@ -63,11 +63,24 @@ impl Drop for Extent<'_, '_> {
         let area = self.page.geometry().content_box.width;
         // WebKit measures a document in whole pixels.
         let width = (self.right - self.left + 0.01).floor();
-        if area > 0.0 && width > 0.0 {
+        if area > 0.0 && width > 0.0 && crate::WK_PAGE_AREA.load(Relaxed) {
             // The bits of positive numbers are in the order of the numbers.
             crate::CONTENT_WIDTH.fetch_max((width / area).to_bits(), Relaxed);
         }
     }
+}
+
+/// The clip that cuts a page at the sides of its page area, when it is on.
+pub(super) fn page_area(page: &Page<'_>) -> Option<krilla::geom::Path> {
+    if !crate::WK_PAGE_AREA.load(Relaxed) {
+        return None;
+    }
+    let geometry = page.geometry();
+    let (area, sheet) = (geometry.content_box, geometry.page_box);
+    let rect = krilla::geom::Rect::from_xywh(area.x, sheet.y, area.width, sheet.height)?;
+    let mut path = krilla::geom::PathBuilder::new();
+    path.push_rect(rect);
+    path.finish()
 }
 
 fn right_of(rect: PaintRect, space: PaintTransform) -> f32 {
