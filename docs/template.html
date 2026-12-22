@@ -225,7 +225,6 @@
       <div class="ng"><h3>向いていない</h3><ul>
         <li>JavaScript で画面を組み立てるページ</li>
         <li>Chart.js など、ECharts 以外のグラフ</li>
-        <li><code>--toc</code>（目次）に頼っているテンプレート</li>
         <li>縦書き（<code>writing-mode</code>）</li>
         <li>20 ページを超える長い帳票を少ないメモリで作ること</li>
       </ul></div>
@@ -253,7 +252,7 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
     <h3>移行するときに確かめること</h3>
     <ul>
       <li><code>--header-html</code>・<code>--footer-html</code> はそのまま使えます。ページ番号や日付は、クラスが <code>page</code>・<code>topage</code>・<code>date</code> などの要素に入ります。ほかのスクリプトは動きません。</li>
-      <li><code>--toc</code>・<code>--cookie</code> などのオプションは、警告を出して無視します。</li>
+      <li>目次（<code>toc</code>）、しおり、<code>--cookie</code>、<code>--page-offset</code>、<code>--copies</code> なども使えます。目次の見た目を変える <code>--xsl-style-sheet</code> など、対応していないオプションは警告を出して無視します。</li>
       <li><code>echarts.init()</code> でグラフを描いているところは、下の書き方に直します。</li>
       <li>ローカルの画像や CSS は、wkhtmltopdf と同じく既定では読みません。<code>'enable-local-file-access' =&gt; true</code> か <code>'allow' =&gt; [フォルダ]</code> を付けます。</li>
       <li>文字の形（字詰め）は少し違い、表の列の幅は数 px ずれることがあります。出力を一度見比べてください。</li>

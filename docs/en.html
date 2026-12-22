@@ -456,7 +456,6 @@ fill:rgba(0,0,0,0);
       <div class="ng"><h3>Not a fit</h3><ul>
         <li>Pages built by JavaScript</li>
         <li>Charts other than ECharts, such as Chart.js</li>
-        <li>Templates that rely on <code>--toc</code></li>
         <li>Vertical text (<code>writing-mode</code>)</li>
         <li>Long documents of more than about 20 pages on little memory</li>
       </ul></div>
@@ -484,7 +483,7 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
     <h3>What to check when you switch</h3>
     <ul>
       <li><code>--header-html</code> and <code>--footer-html</code> work as they are. Page numbers and dates go into elements of class <code>page</code>, <code>topage</code>, <code>date</code> and so on; other scripts do not run.</li>
-      <li>Options such as <code>--toc</code> and <code>--cookie</code> are ignored with a warning.</li>
+      <li>The table of contents (<code>toc</code>), bookmarks, <code>--cookie</code>, <code>--page-offset</code>, <code>--copies</code> and others work too. Options that are not supported, such as <code>--xsl-style-sheet</code> (which restyles the table of contents), are ignored with a warning.</li>
       <li>Charts drawn with <code>echarts.init()</code> need to be rewritten as shown below.</li>
       <li>As in wkhtmltopdf, local images and CSS are not read by default. Add <code>'enable-local-file-access' =&gt; true</code> or <code>'allow' =&gt; [folder]</code>.</li>
       <li>Glyph spacing differs slightly, and auto-sized table columns can move by a few px. Compare the output once.</li>
