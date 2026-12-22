@@ -106,6 +106,8 @@ Changes that no switch controls:
   `paint_rules/negative_levels.rs`): no walk over all the rows before each
   cell, nor over the whole document for each page when no `z-index` is
   negative.
+- `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
+  the height of the body, for the margin a `--header-html` page needs.
 
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and

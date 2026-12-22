@@ -62,7 +62,7 @@ const HANDLED: &[&str] = &[
     "margin-bottom", "margin-left", "header-left", "header-center", "header-right",
     "footer-left", "footer-center", "footer-right", "header-font-size", "header-font-name",
     "footer-font-size", "footer-font-name", "header-line", "footer-line", "no-header-line",
-    "no-footer-line", "header-spacing", "footer-spacing", "title", "allow", "zoom",
+    "no-footer-line", "header-spacing", "footer-spacing", "header-html", "footer-html", "title", "allow", "zoom",
     "user-style-sheet", "encoding", "viewport-size", "print-media-type", "fuwafuwapdf-font",
     "fuwafuwapdf-chart-font", "fuwafuwapdf-timing", "fuwafuwapdf-modern", "enable-local-file-access",
 ];
@@ -79,6 +79,8 @@ pub struct Opts {
     pub multi: HashMap<String, Vec<String>>,
     pub order: Vec<String>,
     pub positional: Vec<String>,
+    /// Which of `positional` are covers: pages without header and footer.
+    pub covers: Vec<usize>,
 }
 
 impl Opts {
@@ -144,6 +146,7 @@ pub fn parse(argv: &[String]) -> Result<Opts, UsageError> {
         } else if name == "cover" {
             // `cover <page>`: an input page of its own.
             let page = argv.get(i + 1).ok_or_else(|| UsageError("cover needs a page".into()))?;
+            o.covers.push(o.positional.len());
             o.positional.push(page.clone());
             i += 2;
             continue;

@@ -45,7 +45,7 @@ pub const DEFAULT_CSS: &str = concat!(
 );
 
 /// A length option in millimetres (`10`, `10mm`, `1in`, `0.5cm`, `20pt`...).
-fn mm(value: &str) -> Option<f32> {
+pub fn mm(value: &str) -> Option<f32> {
     let v = value.trim().to_ascii_lowercase();
     let split = v.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-')).unwrap_or(v.len());
     let n: f32 = v[..split].parse().ok()?;
@@ -96,10 +96,14 @@ fn paper(name: &str) -> Option<(f32, f32)> {
     })
 }
 
+/// The width and height of the paper, and its top, right, bottom and left
+/// margins, in mm.
+pub type PageBox = ((f32, f32), [f32; 4]);
+
 /// The paper and margins of the options, in mm, as wkhtmltopdf uses them:
 /// A4 portrait with 10 mm margins unless given. The document's own @page
 /// size and margins are ignored, as wkhtmltopdf ignores them.
-fn page_box(opts: &Opts, warn: &dyn Fn(&str)) -> ((f32, f32), [f32; 4]) {
+pub fn page_box(opts: &Opts, warn: &dyn Fn(&str)) -> PageBox {
     let orientation = opts.value("orientation").unwrap_or("").to_ascii_lowercase();
     let mut size = match (opts.value("page-width").and_then(mm), opts.value("page-height").and_then(mm)) {
         (Some(w), Some(h)) => (w, h),
@@ -153,9 +157,27 @@ fn css_string(s: &str) -> String {
     out
 }
 
+/// The time of the run, as headers and footers show it.
+pub struct Now {
+    pub date: String,
+    pub isodate: String,
+    pub time: String,
+}
+
+impl Now {
+    pub fn read() -> Self {
+        let now = chrono::Local::now();
+        Self {
+            date: now.format("%x").to_string(),
+            isodate: now.format("%Y-%m-%d").to_string(),
+            time: now.format("%X").to_string(),
+        }
+    }
+}
+
 /// wkhtml header/footer text ("[page] / [topage]") as CSS `content`.
 fn header_content(text: &str, title: &str) -> String {
-    let now = chrono::Local::now();
+    let now = Now::read();
     let mut parts = Vec::new();
     let mut rest = text;
     while !rest.is_empty() {
@@ -169,9 +191,9 @@ fn header_content(text: &str, title: &str) -> String {
             "page" | "sitepage" => Some("counter(page)".to_owned()),
             "topage" | "sitepages" => Some("counter(pages)".to_owned()),
             "frompage" => Some("\"1\"".to_owned()),
-            "date" => Some(css_string(&now.format("%x").to_string())),
-            "isodate" => Some(css_string(&now.format("%Y-%m-%d").to_string())),
-            "time" => Some(css_string(&now.format("%X").to_string())),
+            "date" => Some(css_string(&now.date)),
+            "isodate" => Some(css_string(&now.isodate)),
+            "time" => Some(css_string(&now.time)),
             "title" | "doctitle" => Some(css_string(title)),
             "webpage" | "section" | "subsection" | "subsubsection" => Some("\"\"".to_owned()),
             _ => None,
@@ -200,10 +222,11 @@ fn imp(decls: &[String]) -> String {
 /// The @page rule for the options. The page is laid out `1 / scale` times
 /// larger than the paper (scale::scale_pages shrinks it back), so all
 /// physical sizes here are divided by `scale`.
-pub fn build(opts: &Opts, title: &str, warn: &dyn Fn(&str), scale: f32) -> String {
+///
+/// `page` is the paper and the margins ([`page_box`]).
+pub fn build(opts: &Opts, title: &str, ((w, h), [mt, mr, mb, ml]): PageBox, scale: f32) -> String {
     let k = 1.0 / scale;
-    let ((w, h), [mt, mr, mb, ml]) = page_box(opts, warn);
-    let mut rules = vec![
+    let rules = vec![
         format!("size: {}mm {}mm", w * k, h * k),
         page_margins((w, h), [mt, mr, mb, ml], k),
     ];
@@ -243,9 +266,6 @@ pub fn build(opts: &Opts, title: &str, warn: &dyn Fn(&str), scale: f32) -> Strin
                 decl.push(format!("border-{inner}: {}pt solid black", 0.5 * k));
             }
             boxes.push(format!("@{vpos}-{hpos} {{ {} }}", imp(&decl)));
-        }
-        if opts.value(&format!("{place}-html")).is_some() {
-            warn(&format!("--{place}-html is not supported; use @page margin boxes or --{place}-left/center/right instead (ignored)"));
         }
     }
     format!("@page {{ {} {} }}", imp(&rules), boxes.join(" "))

@@ -90,6 +90,44 @@ impl<'a> Renderer<'a> {
         render_source(Source::Html { html, base_dir }, config, self)
     }
 
+    /// fuwafuwapdf: [`render_html_with_options`], or [`render_html_at_url`]
+    /// when `url` is given, and the top and height of the document's body box
+    /// on the first page, in CSS px.
+    ///
+    /// # Errors
+    /// As those functions.
+    pub fn render_html_measured(
+        &self,
+        html: &str,
+        base_dir: Option<&Path>,
+        url: Option<&url::Url>,
+        config: &Config,
+    ) -> Result<(Vec<u8>, Option<(f32, f32)>)> {
+        validate_render(config)?;
+        let source = match url {
+            Some(url) => Source::Remote { html, url },
+            None => Source::Html { html, base_dir },
+        };
+        with_layout(
+            source,
+            config,
+            self,
+            LayoutConfig::default(),
+            |status, resources, collector, document_url| {
+                let body = match &status {
+                    LayoutStatus::Completed(document) => document.page(0).and_then(|page| {
+                        let dom = page.dom();
+                        page.fragments()
+                            .find(|fragment| dom.local_name(fragment.node()) == Some("body"))
+                            .map(|fragment| (fragment.rect().y, fragment.rect().height))
+                    }),
+                    _ => None,
+                };
+                Ok((draw(status, resources, config, collector, document_url)?, body))
+            },
+        )
+    }
+
     /// Stream a file with the prepared fonts.
     ///
     /// # Errors
