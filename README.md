@@ -36,6 +36,21 @@ For Japanese, Chinese or Korean text, add `fonts-noto-cjk` (Alpine: `font-noto-c
 
 Runs on Linux (x86_64 and arm64, glibc and musl) and macOS (Intel and Apple silicon). On Windows, pip installs 0.1.9, the last Python version.
 
+### Docker
+
+The image has both commands and fonts for Latin and Japanese text (x86_64 and arm64).
+
+```bash
+docker run --rm -i ghcr.io/ny-an/fuwafuwapdf - - < in.html > out.pdf
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ny-an/fuwafuwapdf in.html out.pdf
+```
+
+To add the commands to your own Debian or Ubuntu image, copy them and install fontconfig and fonts there.
+
+```dockerfile
+COPY --from=ghcr.io/ny-an/fuwafuwapdf /usr/local/bin/ /usr/local/bin/
+```
+
 ## Use it with Laravel snappy
 
 ```bash

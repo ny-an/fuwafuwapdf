@@ -34,6 +34,21 @@ sudo apt install fontconfig fonts-ipaexfont   # Alpine なら apk add fontconfig
 
 対応：Linux（x86_64・arm64、glibc・musl）、macOS（Intel・Apple シリコン）。Windows では Python 版の 0.1.9 が入ります。
 
+### Docker
+
+2 つのコマンドと、欧文・日本語のフォントが入ったイメージです（x86_64・arm64）。
+
+```bash
+docker run --rm -i ghcr.io/ny-an/fuwafuwapdf - - < in.html > out.pdf
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ny-an/fuwafuwapdf in.html out.pdf
+```
+
+自分の Debian・Ubuntu のイメージに足すなら、コマンドをコピーして、fontconfig とフォントを入れます。
+
+```dockerfile
+COPY --from=ghcr.io/ny-an/fuwafuwapdf /usr/local/bin/ /usr/local/bin/
+```
+
 ## Laravel（snappy）で使う
 
 ```bash
