@@ -304,6 +304,9 @@ fn join(layout: &Layout<'_>, parts: Vec<Input>, bands: Option<&Bands>, run: Join
             lists.iter().map(|(title, page, entries)| outline::Part { title, page: *page, entries }).collect();
         std::fs::write(path, outline::xml(&lists, run.offset))?;
     }
+    // The first input that is no `toc` names the document.
+    let named = parts.iter().find(|part| !opts.tocs.contains(&part.index)).or(parts.first());
+    let title = named.map(|part| part.title.clone()).unwrap_or_default();
     let mut sections = outline::sections(&entries, total).into_iter();
     let mut pages = Vec::new();
     for part in &parts {
@@ -322,12 +325,13 @@ fn join(layout: &Layout<'_>, parts: Vec<Input>, bands: Option<&Bands>, run: Join
     let mut doc = if docs.len() == 1 { docs.remove(0) } else { merge::merge(docs)? };
     let ids: Vec<_> = doc.get_pages().into_values().collect();
     if !opts.tocs.is_empty() {
+        merge::set_title(&mut doc, &title);
         toc::link(&mut doc, &entries, &ids);
     }
     let shown: Vec<Entry> = entries.into_iter().filter(|entry| run.listed && entry.depth < run.depth).collect();
     outline::write(&mut doc, &shown)?;
     let variables =
-        Variables { pages: &pages, offset: run.offset, replace: opts.pairs("replace"), now: page_css::Now::read() };
+        Variables { pages: &pages, title, offset: run.offset, replace: opts.pairs("replace"), now: page_css::Now::read() };
     if header_html::has_texts(opts) {
         let css = format!("{}{}", layout.base_css(), layout.page_css(&Texts::Set));
         header_html::draw_texts(&mut doc, opts, &variables, &css, layout.user_css.as_deref(), layout.scale)?;

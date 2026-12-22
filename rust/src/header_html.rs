@@ -77,6 +77,8 @@ pub struct PageInfo {
 /// What the variables of headers and footers stand for in a run.
 pub struct Variables<'a> {
     pub pages: &'a [PageInfo],
+    /// The title of the document: of its first input that is no `toc`.
+    pub title: String,
     /// `--page-offset`.
     pub offset: i64,
     /// `--replace`.
@@ -96,7 +98,7 @@ impl Variables<'_> {
             "sitepages" => page.sitepages.to_string(),
             "webpage" => page.webpage.clone(),
             "title" => page.title.clone(),
-            "doctitle" => self.pages[0].title.clone(),
+            "doctitle" => self.title.clone(),
             "section" => page.sections[0].clone(),
             "subsection" => page.sections[1].clone(),
             "subsubsection" => page.sections[2].clone(),

@@ -156,3 +156,11 @@ fn is_link(doc: &Document, object: &Object, external: bool, internal: bool) -> b
     });
     if action.is_some_and(|action| action.has(b"URI")) { external } else { internal }
 }
+
+/// Give `doc` the title `title`.
+pub fn set_title(doc: &mut Document, title: &str) {
+    let id = doc.trailer.get(b"Info").and_then(Object::as_reference).ok();
+    if let Some(info) = id.and_then(|id| doc.get_dictionary_mut(id).ok()) {
+        info.set("Title", lopdf::text_string(title));
+    }
+}

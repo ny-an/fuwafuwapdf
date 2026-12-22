@@ -87,6 +87,18 @@ fn a_table_of_contents_takes_its_place() {
 }
 
 #[test]
+fn the_first_page_after_a_table_of_contents_names_the_document() {
+    let case = Case::new("title");
+    let title = |args: &[&str]| {
+        let doc = case.pdf(args);
+        let info = doc.trailer.get(b"Info").and_then(lopdf::Object::as_reference).unwrap();
+        lopdf::decode_text_string(doc.get_dictionary(info).unwrap().get(b"Title").unwrap()).unwrap()
+    };
+    assert_eq!(title(&["toc", "a.html", "b.html"]), "A");
+    assert_eq!(title(&["cover", "b.html", "toc", "a.html"]), "B");
+}
+
+#[test]
 fn a_long_table_of_contents_moves_the_pages_after_it() {
     let case = Case::new("longtoc");
     let headings: String = (0..120).map(|i| format!("<h1>H{i}</h1>")).collect();
