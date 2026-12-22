@@ -1,10 +1,10 @@
 # fuwafuwapdf
 
-**wkhtmltopdf をそのまま置き換える、HTML → PDF・画像の変換コマンド。**
+**wkhtmltopdf をそのまま置き換えて、Chromium より 18 倍軽い。HTML → PDF・画像の変換コマンド。**
 
 - **snappy の `binary` を差し替えるだけ。** 引数は wkhtmltopdf と同じです。
 - **見た目も wkhtmltopdf と同じ。** 公式版 0.12.6.1 と実務の帳票で突き合わせ、文字の 95% が 1.5mm 以内に収まります。
-- **1 ファイルで軽い。** Python も Node.js もブラウザも要りません。請求書 1 枚が 28MB・0.1 秒です。
+- **ブラウザなしで軽い。** 請求書 1 枚のメモリは 28MB（Chromium は 519MB、wkhtmltopdf は 38MB）。Python も Node.js も要りません。
 - **画像も作れる。** `fuwafuwapdf-image` が wkhtmltoimage の代わりになります。
 
 ## インストール
