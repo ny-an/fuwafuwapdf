@@ -310,7 +310,8 @@ impl<'a> SourceWalk<'a> {
             // preserve that geometry and mark the records as complete repeats
             // instead of clipping them as in-flow content.
             is_repeat: visit.repeat
-                || crate::layout::fixed::is_page_fixed(document, cascade, node_id),
+                || !crate::wk_fixed_once()
+                    && crate::layout::fixed::is_page_fixed(document, cascade, node_id),
         };
         let own_overflow_source = self.placement_overflow_source(&reached, visit.overflow_chain);
         let content_overflow_chain = own_overflow_source.or(visit.overflow_chain);

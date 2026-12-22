@@ -4,9 +4,11 @@
 //! wkhtmltopdf loads the page once for every page of the PDF, with the page
 //! number and the like in its query string (`?page=1&topage=3...`), lays it
 //! out as wide as the page area and puts the bottom of its body on the page
-//! area (the top, for a footer), `--header-spacing` away. The spacing adds to
-//! `--margin-top` (`--margin-bottom`); without that option the margin follows
-//! the height of the body.
+//! area (the top, for a footer), `--header-spacing` away. When a header or a
+//! footer has no `--margin-top` (`--margin-bottom`), wkhtmltopdf works out both
+//! margins: the height of the body stands in for a missing one, the spacing
+//! adds to it, and a side without a page of its own gets no margin at all,
+//! whatever its option says. With the margins given, it leaves them alone.
 //!
 //! The script that wkhtmltopdf's manual gives copies the query string into the
 //! elements of class `page`, `topage`...; no script runs here, so those
@@ -115,16 +117,25 @@ impl Bands {
         }
         let mut this =
             Self { bands, config: crate::config(None), user_css: user_css.map(str::to_owned), page: *page, scale };
+        let given = |footer: bool| opts.value(if footer { "margin-bottom" } else { "margin-top" }).is_some();
+        let measured = this.bands.iter().any(|band| !given(band.footer));
+        for (side, footer) in [(0, false), (2, true)] {
+            if measured && !this.bands.iter().any(|band| band.footer == footer) {
+                page.1[side] = 0.0;
+            }
+        }
         for i in 0..this.bands.len() {
             let html = fill(&this.bands[i].html, &|_| Some("1".into())).0;
             let (_, height) = this.render(&this.bands[i], &html)?;
             let band = &mut this.bands[i];
             band.height = height * scale * 0.75;
-            let (name, side) = if band.footer { ("margin-bottom", 2) } else { ("margin-top", 0) };
-            if opts.value(name).is_none() {
+            let side = if band.footer { 2 } else { 0 };
+            if !given(band.footer) {
                 page.1[side] = band.height * AUTO_MARGIN * 25.4 / 72.0;
             }
-            page.1[side] += band.spacing;
+            if measured {
+                page.1[side] += band.spacing;
+            }
         }
         this.page = *page;
         Ok(Some(this))

@@ -111,18 +111,33 @@ fn without_margins_the_page_makes_room_for_both() {
 }
 
 #[test]
-fn the_spacing_adds_to_a_given_margin() {
+fn a_given_margin_holds_the_header_and_its_spacing() {
     let case = Case::new("margin");
-    let (doc, _) = case.run(&["--margin-top", "40mm", "--header-spacing", "5", "--header-html", "plain.html", "body.html"]);
-    let pages = pages(&doc);
-    // The header ends 40 mm down, and the page area starts 5 mm lower.
-    let foot = A4 - 40.0 * 72.0 / 25.4;
-    for page in &pages {
-        assert!((page.forms[0].2 - BAND - foot).abs() < 1.0, "{page:?}");
-        // One drawing for all pages.
-        assert_eq!(page.forms[0].0, pages[0].forms[0].0);
-        assert!(page.text.contains("line"));
+    let given = ["--margin-top", "40mm", "--header-spacing", "5", "--header-html", "plain.html"];
+    let (alone, _) = case.run(&[&given[..], &["body.html"]].concat());
+    let (both, _) = case.run(&[&given[..], &["--footer-html", "plain.html", "body.html"]].concat());
+    // The header ends 5 mm above the page area, 40 mm down. When the footer
+    // has no margin, the spacing adds to the margin of the header instead.
+    for (doc, end) in [(alone, 35.0), (both, 40.0)] {
+        let pages = pages(&doc);
+        let foot = A4 - end * 72.0 / 25.4;
+        for page in &pages {
+            assert!((page.forms[0].2 - BAND - foot).abs() < 1.0, "{page:?}");
+            // One drawing for all pages.
+            assert_eq!(page.forms[0].0, pages[0].forms[0].0);
+            assert!(page.text.contains("line"));
+        }
     }
+}
+
+#[test]
+fn a_side_without_a_page_gets_no_margin_when_the_other_is_measured() {
+    let case = Case::new("side");
+    let lines = |args: &[&str]| pages(&case.run(args).0)[0].text.matches("line").count();
+    let alone = lines(&["--header-html", "plain.html", "body.html"]);
+    assert_eq!(alone, lines(&["--header-html", "plain.html", "--margin-bottom", "60mm", "body.html"]));
+    let top = ["--header-html", "plain.html", "--margin-top", "15mm"];
+    assert!(lines(&[&top[..], &["body.html"]].concat()) > lines(&[&top[..], &["--margin-bottom", "60mm", "body.html"]].concat()));
 }
 
 #[test]

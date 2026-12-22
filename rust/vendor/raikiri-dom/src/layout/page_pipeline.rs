@@ -1894,6 +1894,13 @@ fn layout_single_page_with_table_projection(
         project_explicit_table_parts,
         paged,
     )?;
+    // fuwafuwapdf: only the boxes outside the flow take this height; the
+    // initial containing block itself keeps that of the page area.
+    let content_height = document.wk_document_height.unwrap_or(content_height);
+    let available_space = Size {
+        height: AvailableSpace::Definite(content_height),
+        ..available_space
+    };
     crate::layout::dispatch::compute_root_layout_with_content_limits(
         document,
         protocol::NodeId::from(icb),
@@ -5321,14 +5328,58 @@ pub fn layout_pages_with_options(
         document.mark_in_document_flags();
         resolve_document_images(document, cascade, images.resolver, images.base_url)?;
     }
-    layout_pages_core(
+    document.wk_document_height = None;
+    let mut slices = layout_pages_core(
         document,
         cascade,
         page_box,
         options.page_steps,
         options.page_widths,
         control,
-    )
+    )?;
+    if crate::wk_fixed_once()
+        && let Some(height) = document_height_for_positioned(document, cascade)
+    {
+        document.wk_document_height = Some(height);
+        document.layout_dirty = true;
+        slices = layout_pages_core(
+            document,
+            cascade,
+            page_box,
+            options.page_steps,
+            options.page_widths,
+            control,
+        )?;
+        document.wk_document_height = None;
+    }
+    Ok(slices)
+}
+
+/// fuwafuwapdf: the height of the laid out document on its pages, when a box
+/// placed against the initial containing block depends on it.
+fn document_height_for_positioned(document: &Document, cascade: &CascadeResult) -> Option<f32> {
+    let icb = document.nodes.initial_containing_block_key()?;
+    let root = super::initial_containing_block::root_element(document)?;
+    if document.nodes[root].used_writing_mode.is_vertical() {
+        return None;
+    }
+    let relative = |length: &ComputedLengthPercentageOrAuto| {
+        matches!(
+            length,
+            ComputedLengthPercentageOrAuto::Percent(_) | ComputedLengthPercentageOrAuto::Calc(_)
+        )
+    };
+    let depends = document.oof_coordinates.iter().any(|(&id, coordinate)| {
+        coordinate.owner == icb
+            && cascade.computed.get(id).is_some_and(|cv| {
+                !inset_is_auto(&cv.bottom)
+                    || [&cv.top, &cv.height, &cv.min_height, &cv.max_height]
+                        .into_iter()
+                        .any(relative)
+            })
+    });
+    let layout = &document.nodes[root].layout;
+    depends.then_some(layout.location.y + layout.size.height + layout.margin.bottom)
 }
 
 /// Resolve the intrinsic sizes of the document's `<img>` elements. A root
@@ -6470,7 +6521,7 @@ fn note_fixed_static_page_origins(
     cascade: &CascadeResult,
     page_origins: &PageOrigins,
 ) {
-    if document.context.pagination_on_transposed_axes {
+    if document.context.pagination_on_transposed_axes || crate::wk_fixed_once() {
         return;
     }
     let origins: Vec<(usize, f32)> = document

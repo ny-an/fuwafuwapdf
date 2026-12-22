@@ -158,6 +158,8 @@ fn texts(body: &str) -> Vec<String> {
     (1..=doc.get_pages().len() as u32).map(|n| doc.extract_text(&[n]).unwrap_or_default()).collect()
 }
 
+/// As the CSS specifications say, and with `--fuwafuwapdf-modern`; see
+/// `fixed_once.rs` for what wkhtmltopdf does.
 #[test]
 fn text_fixed_to_the_page_is_on_every_page() {
     let flow = "<p>line</p>".repeat(60);
