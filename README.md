@@ -1,37 +1,41 @@
 # fuwafuwapdf
 
-**wkhtmltopdf をそのまま置き換えて、Chromium より 18 倍軽い。HTML → PDF・画像の変換コマンド。**
+[日本語](https://github.com/ny-an/fuwafuwapdf/blob/main/README.ja.md) · [Website](https://ny-an.github.io/fuwafuwapdf/en.html)
 
-今の帳票は `binary` を差し替えるだけで同じ見た目のまま出ます。そのうえで、wkhtmltopdf では崩れる Flexbox や Grid が使えます。
+**Replaces wkhtmltopdf as is, with 18x less memory than Chromium. A command that turns HTML into PDF and images.**
+
+Swap the `binary` and your current documents come out looking the same. On top of that, you can use the Flexbox and Grid that wkhtmltopdf breaks.
 
 | | wkhtmltopdf | fuwafuwapdf |
 |---|:-:|:-:|
-| snappy から呼ぶ・今のテンプレートを使う | ○ | ○ |
-| Flexbox・Grid | × | ○ |
-| CSS 変数・`calc()`・`:has()`・`transform` | × | ○ |
-| PNG・JPG・BMP に変換 | ○ | ○ |
-| 請求書 1 枚のメモリ（Chromium は 519MB） | 38MB | **28MB** |
-| 開発 | 2023 年に終了 | 継続中 |
-| JavaScript の実行 | ○ | ×（グラフは [ECharts](#グラフecharts) で描けます） |
-| `--header-html`・`--toc` | ○ | × |
+| Works with Laravel snappy and your current templates | ✓ | ✓ |
+| Flexbox, Grid | ✗ | ✓ |
+| CSS variables, `calc()`, `:has()`, `transform` | ✗ | ✓ |
+| PNG, JPG, BMP output | ✓ | ✓ |
+| Memory for a one-page invoice (Chromium: 519 MB) | 38 MB | **28 MB** |
+| Development | Ended in 2023 | Active |
+| Runs JavaScript | ✓ | ✗ (charts work through [ECharts](#charts-echarts)) |
+| `--header-html`, `--toc` | ✓ | ✗ |
 
-見た目は公式版 0.12.6.1 と実務の帳票 8 種で突き合わせ、どれも文字の 95% が 1.5mm 以内に収まっています。
+We compared 8 real-world business documents with the official wkhtmltopdf 0.12.6.1. In every one, 95% of the characters land within 1.5 mm of the original.
 
-## インストール
+## Install
 
 ```bash
 pip install fuwafuwapdf
 ```
 
-Linux では fontconfig とフォントを入れておきます。
+On Linux, also install fontconfig and a font.
 
 ```bash
-sudo apt install fontconfig fonts-ipaexfont   # Alpine なら apk add fontconfig font-noto-cjk
+sudo apt install fontconfig fonts-dejavu   # Alpine: apk add fontconfig font-dejavu
 ```
 
-対応：Linux（x86_64・arm64、glibc・musl）、macOS（Intel・Apple シリコン）。Windows では Python 版の 0.1.9 が入ります。
+For Japanese, Chinese or Korean text, add `fonts-noto-cjk` (Alpine: `font-noto-cjk`).
 
-## Laravel（snappy）で使う
+Runs on Linux (x86_64 and arm64, glibc and musl) and macOS (Intel and Apple silicon). On Windows, pip installs 0.1.9, the last Python version.
+
+## Use it with Laravel snappy
 
 ```bash
 sudo python3 -m venv /opt/fuwafuwapdf
@@ -56,9 +60,9 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 ],
 ```
 
-`PDF::loadView()` も `setOption()` も、今のコードのまま動きます。
+`PDF::loadView()`, `setOption()` and the rest of your code stay as they are.
 
-## コマンドで使う
+## Use it from the command line
 
 ```bash
 fuwafuwapdf in.html out.pdf
@@ -66,58 +70,58 @@ fuwafuwapdf --page-size A4 --orientation Landscape --footer-center "[page] / [to
 fuwafuwapdf-image --width 800 --format jpg in.html out.jpg
 ```
 
-## グラフ（ECharts）
+## Charts (ECharts)
 
-文書の JavaScript は実行しません。グラフは ECharts の option を JSON で書けば、SVG にして埋め込みます。
+fuwafuwapdf does not run the page's JavaScript. For charts, write the ECharts option as JSON and it is embedded as SVG.
 
 ```html
 <script type="application/x-echarts" data-width="600" data-height="300">
 {
-  "xAxis": { "type": "category", "data": ["1月", "2月", "3月"] },
+  "xAxis": { "type": "category", "data": ["Jan", "Feb", "Mar"] },
   "yAxis": { "type": "value" },
   "series": [{ "type": "bar", "data": [120, 200, 150] }]
 }
 </script>
 ```
 
-Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書けます。JSON なので `formatter` には関数でなく `"{b}: {c}件"` のような文字列を使います。
+In Blade, write `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}`. Because it is JSON, `formatter` takes a string such as `"{b}: {c}"`, not a function.
 
-## 今の CSS で組む
+## Modern CSS
 
-Flexbox・Grid・`:has()` は、何も付けなくても使えます。画像で CSS 変数を使うときは `--fuwafuwapdf-css-var` を付けます。
+Flexbox, Grid and `:has()` work with no extra options. To use CSS variables in images, add `--fuwafuwapdf-css-var`.
 
-新しく作る帳票には `--fuwafuwapdf-modern`（または環境変数 `FUWAFUWAPDF_MODERN=1`）がおすすめです。行の高さや表の列幅も、古い WebKit ではなく今の CSS の仕様どおりに組みます。
+For new documents, use `--fuwafuwapdf-modern` (or set `FUWAFUWAPDF_MODERN=1`). Line heights and table columns then follow today's CSS instead of wkhtmltopdf's old WebKit.
 
-## 移行するときに
+## Moving from wkhtmltopdf
 
-- `--header-html`・`--footer-html` は、`--header-center` などの文字の指定に書き換えます。
-- ローカルの画像や CSS を読むには、wkhtmltopdf と同じく `--enable-local-file-access` か `--allow <フォルダ>` を付けます。
-- 信頼できない HTML は、ネットワークとメモリを絞ったコンテナで変換してください。
+- Replace `--header-html` and `--footer-html` with text options such as `--header-center`.
+- To read local images and CSS, add `--enable-local-file-access` or `--allow <folder>`, as in wkhtmltopdf.
+- Convert untrusted HTML in a container with limited network and memory.
 
-## 環境変数
+## Environment variables
 
-| 変数 | 意味 |
+| Variable | Meaning |
 |---|---|
-| `FUWAFUWAPDF_FONT` | 既定のフォント（例：`"IPAexGothic", sans-serif`） |
-| `FUWAFUWAPDF_CHART_FONT` | グラフのフォント |
-| `FUWAFUWAPDF_MODERN` | `1` で `--fuwafuwapdf-modern` と同じ |
+| `FUWAFUWAPDF_FONT` | Default font, e.g. `"DejaVu Sans", sans-serif` |
+| `FUWAFUWAPDF_CHART_FONT` | Font for charts |
+| `FUWAFUWAPDF_MODERN` | `1` is the same as `--fuwafuwapdf-modern` |
 
-## ソースから作る
+## Build from source
 
 ```bash
 cd rust && cargo build --release
 ```
 
-Rust 1.89 以上が要ります。帳票の見た目の比較は `rust/tests/real/compare.sh` で回せます。
+Needs Rust 1.89 or later. `rust/tests/real/compare.sh` runs the comparison with wkhtmltopdf.
 
-## 変更履歴
+## Changelog
 
-- **0.2.3** `--fuwafuwapdf-modern` を追加。画像の罫線がにじまないようにした
-- **0.2.2** 画像の表・行の高さ・`var()` を wkhtmltoimage に合わせた。大きな画像のメモリを減らした
-- **0.2.1** 画像で Bootstrap の段組みが崩れるのを直した。Alpine 向けの wheel を追加
-- **0.2.0** Rust で作り直し、1 つの実行ファイルにした
-- **0.1.x** Python 版（WeasyPrint・Node.js を使用）
+- **0.2.3** Added `--fuwafuwapdf-modern`. Borders in images are no longer blurred
+- **0.2.2** Tables, line heights and `var()` in images now match wkhtmltoimage. Large pictures use less memory
+- **0.2.1** Fixed Bootstrap grids breaking in images. Added wheels for Alpine
+- **0.2.0** Rewritten in Rust as a single binary
+- **0.1.x** Python version (WeasyPrint and Node.js)
 
-## ライセンス
+## License
 
-MIT（[LICENSE](LICENSE)）。同梱しているライブラリのライセンスは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に、wkhtmltopdf に合わせるために手を入れたソースは `rust/vendor/` にあります。
+MIT ([LICENSE](https://github.com/ny-an/fuwafuwapdf/blob/main/LICENSE)). Licenses of the bundled libraries are in [THIRD-PARTY-NOTICES.md](https://github.com/ny-an/fuwafuwapdf/blob/main/THIRD-PARTY-NOTICES.md). The sources we changed to match wkhtmltopdf are in `rust/vendor/`.
