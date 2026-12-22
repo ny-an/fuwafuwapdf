@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>fuwafuwapdf — wkhtmltopdf の代わりになる軽量 PDF 生成</title>
+<title>fuwafuwapdf — wkhtmltopdf をそのまま置き換えて、今の CSS も使える PDF 生成</title>
 <style>
   :root { --ink:#1d2731; --sub:#5b6b7a; --line:#e3e8ee; --accent:#2a9d8f; --bg:#f7f9fb; }
   * { box-sizing: border-box; }
@@ -125,11 +125,11 @@
   <div class="wrap">
     <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.2</span><a class="lang" href="en.html">English</a></p>
     <h1>コードそのまま<br>Chromeなし<br>PDF化がふわふわに</h1>
-    <p class="lead"><code>PDF::loadView()</code> はそのまま、snappy の binary を替えるだけ。wkhtmltopdf の代わりに使える、HTML を PDF と画像に変換するコマンドです。</p>
+    <p class="lead">wkhtmltopdf をそのまま置き換えて、Chromium より 18.4 倍軽い。今の帳票は同じ見た目のまま、wkhtmltopdf では崩れる Flexbox や Grid も使えます。</p>
     <p class="cta"><a class="main" href="#laravel">snappy に組み込む手順を見る</a><a href="#perf">性能を見る</a><a href="https://github.com/ny-an/fuwafuwapdf">GitHub</a></p>
     <div class="stats">
       <div><b>18.4倍</b><span>Chromium よりメモリが軽い<br>請求書 1 枚</span></div>
-      <div><b>13.2倍</b><span>Chromium よりメモリが軽い<br>グラフ入りのレポート</span></div>
+      <div><b>Flex・Grid</b><span>wkhtmltopdf では崩れる<br>今の CSS も使える</span></div>
       <div><b>8/8</b><span>実務の帳票で、文字の 95% が<br>公式版 wkhtmltopdf から 1.5mm 以内</span></div>
       <div><b>1 行</b><span>config/snappy.php の書き換え<br>PHP の呼び出しはそのまま</span></div>
     </div>
@@ -158,7 +158,7 @@
           <g class="good"><rect x="22" y="30" width="68" height="14" rx="2"/><rect x="22" y="50" width="32" height="22" rx="2"/><rect x="58" y="50" width="32" height="22" rx="2"/><rect x="22" y="78" width="68" height="20" rx="2"/></g>
           <g class="good"><rect x="150" y="30" width="68" height="14" rx="2"/><rect x="150" y="50" width="32" height="22" rx="2"/><rect x="186" y="50" width="32" height="22" rx="2"/><rect x="150" y="78" width="68" height="20" rx="2"/></g>
           <path d="M110 60h20M110 68h20" class="arw"/></svg></div>
-        <h3>wkhtmltopdf と同じ見た目</h3>
+        <h3>今の帳票は同じ見た目のまま</h3>
         <p>0.8 倍の縮小、画面用 CSS、古い HTML の属性まで公式版 0.12.6.1 に合わせています。今のテンプレートをそのまま使えます。</p>
       </a>
       <a class="card3" href="#image">
@@ -446,6 +446,7 @@ fill:rgba(0,0,0,0);
       <div class="ok"><h3>向いている</h3><ul>
         <li>請求書・見積書・納品書・月次レポートなどの帳票</li>
         <li>wkhtmltopdf 向けに作った今のテンプレートを、そのまま使い続けたいとき</li>
+        <li>今のテンプレートに Flexbox や Grid を足していきたいとき</li>
         <li>JavaScript を使うのがグラフだけのページ</li>
         <li>メモリの少ないサーバー</li>
       </ul></div>
@@ -498,14 +499,14 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 </section>
 <section>
   <div class="wrap">
-    <h2 id="look">見た目の合わせ方</h2>
+    <h2 id="look">wkhtmltopdf と同じ見た目、その先の CSS</h2>
     <p>実務でよく作る帳票を 10 種（請求書、長い納品書、古い HTML 属性の発注書、横向きの勤怠表、4 ページの契約書、ラベル、quirks モードの見積書、英文請求書など）用意し、公式版 wkhtmltopdf 0.12.6.1 と同じオプションで PDF にして、文字ごとの位置を突き合わせています（<code>rust/tests/real/</code>）。</p>
     <div class="kpis">
       <div class="kpi"><small>比べられる帳票</small><b>8 / 8</b><small>ページ数が同じで、文字の 95% が公式版の位置から 1.5mm 以内</small></div>
       <div class="kpi"><small>比べる対象から外した帳票</small><b>2</b><small>公式版のほうが Flexbox と JavaScript のグラフに対応しておらず崩れるもの</small></div>
     </div>
     <p>合わせているのは、0.8 倍の縮小（smart shrinking）、画面用 CSS（<code>screen</code>）でのメディアクエリ、ページ上端の余白の切り詰め、行の高さの端数の切り捨て、表の列幅の決め方、<code>bgcolor</code>・<code>align</code>・<code>cellpadding</code> などの古い属性です。画像では、罫線を画素の境目にそろえる描き方まで wkhtmltoimage に合わせています。</p>
-    <p>新しく作る帳票を今の CSS の仕様どおりに組みたいときは、<code>--fuwafuwapdf-modern</code> を付けるか、環境変数 <code>FUWAFUWAPDF_MODERN=1</code> を設定すると、こうした合わせ込みをやめます。</p>
+    <p>Flexbox・Grid・<code>:has()</code> などは、この見た目のまま足して使えます。新しく作る帳票を丸ごと今の CSS の仕様どおりに組みたいときは、<code>--fuwafuwapdf-modern</code> を付けるか、環境変数 <code>FUWAFUWAPDF_MODERN=1</code> を設定すると、こうした合わせ込みをやめます。</p>
   </div>
 </section>
 <section>
@@ -530,7 +531,7 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 <tr><td>グラフ（ECharts）</td><td class="c p">△</td><td class="c y">○</td><td class="c y">○</td><td class="note">JSON で書き、実行ファイルの中で SVG にする。関数は書けない</td></tr>
       </tbody>
     </table>
-    <p class="note">○ は期待どおり、△ は条件つき、× は効かない。wkhtmltopdf は公式版 0.12.6.1（patched Qt）です。fuwafuwapdf の Flexbox・Grid などは、wkhtmltopdf と見比べる帳票では使わないでください（公式版では崩れます）。</p>
+    <p class="note">○ は期待どおり、△ は条件つき、× は効かない。wkhtmltopdf は公式版 0.12.6.1（patched Qt）です。</p>
   </div>
 </section>
 <section>

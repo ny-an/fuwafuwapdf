@@ -2,10 +2,20 @@
 
 **wkhtmltopdf をそのまま置き換えて、Chromium より 18 倍軽い。HTML → PDF・画像の変換コマンド。**
 
-- **snappy の `binary` を差し替えるだけ。** 引数は wkhtmltopdf と同じです。
-- **見た目も wkhtmltopdf と同じ。** 公式版 0.12.6.1 と実務の帳票で突き合わせ、文字の 95% が 1.5mm 以内に収まります。
-- **ブラウザなしで軽い。** 請求書 1 枚のメモリは 28MB（Chromium は 519MB、wkhtmltopdf は 38MB）。Python も Node.js も要りません。
-- **画像も作れる。** `fuwafuwapdf-image` が wkhtmltoimage の代わりになります。
+今の帳票は `binary` を差し替えるだけで同じ見た目のまま出ます。そのうえで、wkhtmltopdf では崩れる Flexbox や Grid が使えます。
+
+| | wkhtmltopdf | fuwafuwapdf |
+|---|:-:|:-:|
+| snappy から呼ぶ・今のテンプレートを使う | ○ | ○ |
+| Flexbox・Grid | × | ○ |
+| CSS 変数・`calc()`・`:has()`・`transform` | × | ○ |
+| PNG・JPG・BMP に変換 | ○ | ○ |
+| 請求書 1 枚のメモリ（Chromium は 519MB） | 38MB | **28MB** |
+| 開発 | 2023 年に終了 | 継続中 |
+| JavaScript の実行 | ○ | ×（グラフは [ECharts](#グラフecharts) で描けます） |
+| `--header-html`・`--toc` | ○ | × |
+
+見た目は公式版 0.12.6.1 と実務の帳票 8 種で突き合わせ、どれも文字の 95% が 1.5mm 以内に収まっています。
 
 ## インストール
 
@@ -72,18 +82,17 @@ fuwafuwapdf-image --width 800 --format jpg in.html out.jpg
 
 Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書けます。JSON なので `formatter` には関数でなく `"{b}: {c}件"` のような文字列を使います。
 
-## wkhtmltopdf との違い
+## 今の CSS で組む
 
-- `--header-html`・`--footer-html`・`--toc` は使えません（警告を出して無視します）。ヘッダーとフッターは `--header-center` などの文字の指定で書きます。
-- ローカルの画像や CSS は、wkhtmltopdf と同じく `--enable-local-file-access` か `--allow <フォルダ>` を付けたときだけ読みます。
-- Flexbox・Grid・`:has()` なども使えます。ただし公式版では崩れるので、両方で出す帳票には使わないでください。
-- 縦書き（`writing-mode`）には対応していません。
+Flexbox・Grid・`:has()` は、何も付けなくても使えます。画像で CSS 変数を使うときは `--fuwafuwapdf-css-var` を付けます。
 
-信頼できない HTML を変換するときは、ネットワークとメモリを絞ったコンテナで動かしてください。
+新しく作る帳票には `--fuwafuwapdf-modern`（または環境変数 `FUWAFUWAPDF_MODERN=1`）がおすすめです。行の高さや表の列幅も、古い WebKit ではなく今の CSS の仕様どおりに組みます。
 
-### 今の CSS どおりに組む
+## 移行するときに
 
-`--fuwafuwapdf-modern`（または環境変数 `FUWAFUWAPDF_MODERN=1`）を付けると、行の高さの切り捨てや表の列幅の計算など、wkhtmltopdf に合わせている動きをやめます。新しく作る帳票向けです。
+- `--header-html`・`--footer-html` は、`--header-center` などの文字の指定に書き換えます。
+- ローカルの画像や CSS を読むには、wkhtmltopdf と同じく `--enable-local-file-access` か `--allow <フォルダ>` を付けます。
+- 信頼できない HTML は、ネットワークとメモリを絞ったコンテナで変換してください。
 
 ## 環境変数
 
