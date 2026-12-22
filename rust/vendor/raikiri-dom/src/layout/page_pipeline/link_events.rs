@@ -1,10 +1,9 @@
 //! Page-local link events projected from page snapshots.
 
 use super::{
-    Document, HashMap, HashSet, NodeId, NodeKind, PageFragment, PageFragmentEvent,
+    Document, HashMap, NodeId, NodeKind, PageFragment, PageFragmentEvent,
     PageFragmentItem, PageFragmentKind, PageFragmentLink, PageFragmentLinkEvent, find_body,
 };
-use crate::document::ancestors::{AncestorCursor, ParentRelation};
 
 /// Collect deterministic page-local link events from page snapshots.
 ///
@@ -13,9 +12,10 @@ use crate::document::ancestors::{AncestorCursor, ParentRelation};
 /// layout engine's internal tree. `anchor_node_id` preserves the owning `<a>`
 /// identity when a link wraps text or replaced descendants. Raw trimmed
 /// `href` values, including empty and relative values, are not URL-parsed.
-/// A box ancestor is omitted when a more specific text or replaced placement
-/// already represents the same link, retaining one useful hit rectangle per
-/// visible leaf and a fallback for empty/non-text links.
+/// A link is represented by its outermost boxes that are not inline (the
+/// anchor itself when it is a block), as browsers make a whole box clickable,
+/// and by the text directly in its lines, whose placements
+/// `Document::place_inline_links` then cuts to the anchor's part of each line.
 pub(crate) fn page_fragment_events_from_pages(
     document: &Document,
     pages: &[PageFragment],
@@ -66,30 +66,15 @@ pub(crate) fn page_fragment_events_from_pages(
                     && item.rect.height > 0.0
             })
             .collect();
-        let mut suppressed_boxes = HashSet::new();
-        if linked_items
+        // The outermost boxes of the links on this page: a block, inline-block,
+        // table or replaced box inside the anchor (or the anchor itself) is
+        // clickable all over, so it stands for everything inside it.
+        let placed_boxes: HashMap<usize, super::PageFragmentRect> = linked_items
             .iter()
-            .any(|item| item.kind == PageFragmentKind::Box)
-        {
-            for item in &linked_items {
-                let node_id = usize::try_from(item.node_id.0)
-                    .expect("linked item NodeId must fit the local arena index");
-                let owner = owners.get(&node_id);
-                // Start at the parent: another fragment of this node is not
-                // a descendant. A marked ancestor's remaining chain has
-                // already been visited for this page and anchor identity.
-                let mut parent =
-                    AncestorCursor::new(document.parent_of(node_id), ParentRelation::Source);
-                while let Some(id) = parent.current() {
-                    #[cfg(all(test, debug_assertions))]
-                    super::tests::link_ancestor_tests::note_probe();
-                    if owners.get(&id) != owner || !suppressed_boxes.insert(id) {
-                        break;
-                    }
-                    parent.advance(document);
-                }
-            }
-        }
+            .filter(|item| item.kind != PageFragmentKind::Text)
+            .filter_map(|item| Some((usize::try_from(item.node_id.0).ok()?, item.rect)))
+            .filter(|(id, _)| !flows_inline(document, *id))
+            .collect();
         for item in linked_items.iter().copied() {
             // `linked_items` has already validated all three lookups above.
             // Keeping the invariant explicit here avoids a second set of
@@ -102,12 +87,21 @@ pub(crate) fn page_fragment_events_from_pages(
             let href = hrefs
                 .get(&anchor_id)
                 .expect("anchor owner must retain its href");
-            if item.kind == PageFragmentKind::Box {
-                #[cfg(all(test, debug_assertions))]
-                super::tests::link_ancestor_tests::note_probe();
-                if suppressed_boxes.contains(&placement_node_id) {
-                    continue;
-                }
+            let covering = document
+                .inclusive_ancestors(placement_node_id)
+                .take_while(|id| owners.get(id) == Some(&anchor_id))
+                .filter(|id| *id != placement_node_id)
+                .filter_map(|id| placed_boxes.get(&id))
+                .last();
+            let own_box = placed_boxes.contains_key(&placement_node_id);
+            let shown = match covering {
+                Some(outer) => own_box && !contains(outer, &item.rect),
+                // Text and inline elements in the anchor's own lines: the
+                // text stands for them until the lines are known.
+                None => own_box || item.kind == PageFragmentKind::Text,
+            };
+            if !shown {
+                continue;
             }
             events.push(PageFragmentEvent::Link(PageFragmentLinkEvent::new(
                 NodeId::new(anchor_id as u64),
@@ -133,4 +127,20 @@ pub(crate) fn page_fragment_events_from_pages(
             .then_with(|| left.fragment_index.cmp(&right.fragment_index)),
     });
     events
+}
+
+/// Whether `id` is an inline element, whose box is a part of its lines.
+fn flows_inline(document: &Document, id: usize) -> bool {
+    document
+        .get_node(id)
+        .is_some_and(|node| node.display().is_inline_flow())
+        && !crate::paint_rules::is_replaced_element(document, id)
+}
+
+/// Whether `outer` holds `inner`, but for rounding.
+fn contains(outer: &super::PageFragmentRect, inner: &super::PageFragmentRect) -> bool {
+    inner.x >= outer.x - 0.5
+        && inner.y >= outer.y - 0.5
+        && inner.x + inner.width <= outer.x + outer.width + 0.5
+        && inner.y + inner.height <= outer.y + outer.height + 0.5
 }

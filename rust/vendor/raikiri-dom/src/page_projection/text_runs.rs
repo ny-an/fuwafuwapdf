@@ -10,9 +10,8 @@ use crate::layout::{PositionedLine, PositionedRun};
 use crate::node::FormattingContext;
 use raikiri_layout_style::values::{Float, Position};
 use raikiri_style::property::{
-    ColumnCountValue, CssColor, Direction, PositionValue, TextShadowColor,
+    ColumnCountValue, CssColor, PositionValue, TextShadowColor,
 };
-use raikiri_style::resolve::ComputedLengthPercentageOrAuto;
 use raikiri_style::{CascadeResult, ComputedValues, PseudoElem};
 use raikiri_traits::{NodeId, NodeKind, PaintTransform};
 use shodo::geometry::WritingMode;
@@ -575,7 +574,6 @@ pub(crate) enum TextRunOmission {
     SingularTransform,
     FragmentedTransform,
     ShiftedClip,
-    FixedPlacement,
 }
 
 impl TextRunOmission {
@@ -597,10 +595,6 @@ impl TextRunOmission {
             Self::ShiftedClip => {
                 "inside columns, a relative offset or translation moves an overflow or column \
                  clip around it"
-            }
-            Self::FixedPlacement => {
-                "it is inside a fixed box not placed by `top` and `left` lengths, \
-                 or inside a box that is transformed, filtered or moved"
             }
         }
     }
@@ -625,17 +619,12 @@ pub(super) struct RunContext {
     pub(super) body: Option<usize>,
     /// The HTML root whose CSS transform is applied around the canvas.
     canvas_root: Option<usize>,
-    /// Whether the page areas differ between pages. Layout places fixed
-    /// boxes against the first page area, while the painter places them
-    /// from their `right` and `bottom` insets against each page's.
-    page_areas_vary: bool,
 }
 
 impl RunContext {
     pub(super) fn new(
         document: &Document,
         roots: &[ProjectedTextRoot],
-        pages: &[PageFragment],
     ) -> Self {
         let mut placements = HashMap::<usize, HashMap<Option<usize>, usize>>::new();
         for root in roots {
@@ -702,7 +691,6 @@ impl RunContext {
             fragment_clipped,
             body,
             canvas_root: crate::layout::canvas_root_element(document),
-            page_areas_vary: page_areas_vary(document, pages),
         }
     }
 }
@@ -847,52 +835,6 @@ fn used_columns(document: &Document, id: usize) -> usize {
         .map_or(1, |context| context.column_count)
 }
 
-/// Whether the page area of some page differs from the one layout placed
-/// fixed boxes against.
-fn page_areas_vary(document: &Document, pages: &[PageFragment]) -> bool {
-    let (laid_out_width, laid_out_height) = document.fixed_page_area.unwrap_or_default();
-    pages.iter().any(|page| {
-        let (margins, insets) = (page.margins, page.content_insets);
-        let width = page.page_box.width - margins.left - margins.right - insets.left - insets.right;
-        let height =
-            page.page_box.height - margins.top - margins.bottom - insets.top - insets.bottom;
-        (width - laid_out_width).abs() > 1e-3 || (height - laid_out_height).abs() > 1e-3
-    })
-}
-
-/// Whether the painter places `cv`'s box on each page differently than
-/// layout does.
-fn fixed_omission(
-    cv: &ComputedValues,
-    position: &PositionValue,
-    page_areas_vary: bool,
-    rtl: bool,
-) -> Option<TextRunOmission> {
-    // The painter places a fixed box on each page from its `left` length, or
-    // its `right` length when `left` is auto, and likewise from `top` or
-    // `bottom`, as layout does against the page area. It places a box from
-    // other insets differently than layout, and one from `right` or
-    // `bottom` against each page's area, which layout cannot follow when
-    // the page areas differ. A right-to-left page area places a box with
-    // both horizontal insets from `right`.
-    let length = |inset: &ComputedLengthPercentageOrAuto| {
-        matches!(inset, ComputedLengthPercentageOrAuto::Px(_))
-    };
-    let placed = |start: &ComputedLengthPercentageOrAuto,
-                  end: &ComputedLengthPercentageOrAuto,
-                  from_end: bool| {
-        (length(start) && !from_end)
-            || (!page_areas_vary
-                && (from_end || matches!(start, ComputedLengthPercentageOrAuto::Auto))
-                && length(end))
-    };
-    let horizontal_from_end = rtl && length(&cv.left) && length(&cv.right);
-    (position == &PositionValue::Fixed
-        && !(placed(&cv.left, &cv.right, horizontal_from_end)
-            && placed(&cv.top, &cv.bottom, false)))
-    .then_some(TextRunOmission::FixedPlacement)
-}
-
 /// Whether a column of element `id` clips its content: the element is a
 /// multi-column container with more than one column, or a column fragment
 /// the painter clips where it draws it.
@@ -958,12 +900,6 @@ pub(super) fn paint_shift(
     context: &RunContext,
     root: usize,
 ) -> Result<(f32, f32), TextRunOmission> {
-    // The page area takes the direction of the root element.
-    let rtl = context
-        .body
-        .and_then(|body| document.parent_of(body))
-        .and_then(|html| cascade.computed.get(html))
-        .is_some_and(|cv| cv.direction == Direction::Rtl);
     let (mut dx, mut dy) = (0.0, 0.0);
     // Whether a clip was among the boxes passed so far. The runs do not
     // model where the painter puts the clips inside columns, so an offset
@@ -975,24 +911,9 @@ pub(super) fn paint_shift(
             continue; // cov:ignore: the cascade has a value for every arena node
         };
         if fixed {
-            // spec: https://www.w3.org/TR/css-transforms-1/#containing-block-for-all-descendants
-            // An ancestor that is the containing block of fixed boxes makes
-            // the fixed box local to it, while the projection repeats it on
-            // every page. Any other ancestor neither moves the fixed box in
-            // layout, which places it against the page area, nor in the
-            // painter, which places it from its insets.
-            if crate::layout::establishes_fixed_containing_block_for_layout(document, id, cv) {
-                return Err(TextRunOmission::FixedPlacement);
-            }
+            // The projection repeats a fixed box where layout put it against
+            // the page area, whatever moves its ancestors.
             continue;
-        }
-        if let Some(reason) = fixed_omission(
-            cv,
-            document.nodes[id].position(),
-            context.page_areas_vary,
-            rtl,
-        ) {
-            return Err(reason);
         }
         let shift = context.box_shift(document, cascade, id, cv)?;
         if shift.general && super::paint_transform::is_singular(cv) {
@@ -1016,7 +937,7 @@ pub(super) fn paint_shift(
             dx += shift.offset.0;
             dy += shift.offset.1;
         }
-        fixed = document.nodes[id].position() == &PositionValue::Fixed;
+        fixed = crate::layout::is_page_fixed(document, cascade, id);
     }
     Ok((dx, dy))
 }
@@ -1042,7 +963,7 @@ pub(super) fn run_translation_y(
         let Some(cv) = cascade.computed.get(id) else {
             continue; // cov:ignore: the cascade has a value for every arena node
         };
-        if document.nodes[id].position() == &PositionValue::Fixed {
+        if crate::layout::is_page_fixed(document, cascade, id) {
             dy = 0.0;
         }
         if let Ok(shift) = context.box_shift(document, cascade, id, cv)
@@ -1076,10 +997,10 @@ pub(super) fn run_transform(
         let Some(cv) = cascade.computed.get(id) else {
             continue; // cov:ignore: the cascade has a value for every arena node
         };
-        if document.nodes[id].position() == &PositionValue::Fixed {
-            // The painter places a fixed box from its insets, whatever moves
-            // its ancestors; one that an ancestor contains is omitted
-            // first.
+        if crate::layout::is_page_fixed(document, cascade, id) {
+            // A fixed box is where layout put it against the page area,
+            // whatever moves its ancestors; one that an ancestor contains
+            // moves with it.
             transform = PaintTransform::IDENTITY;
             ancestors = (0.0, 0.0);
         }
@@ -1925,6 +1846,66 @@ fn root_runs<'a>(
         }
     }
     Some(())
+}
+
+/// The border boxes of the inline elements of `root` that `wanted` selects,
+/// one per line of `selection` they are on, in page-local CSS px where layout
+/// put the lines (as [`crate::Fragment::rect`]), moved by the elements' own
+/// relative offsets.
+pub(super) fn inline_box_rects(
+    document: &Document,
+    cascade: &CascadeResult,
+    page: &PageFragment,
+    selection: &super::text_index::PageLines,
+    root: &ProjectedTextRoot,
+    wanted: impl Fn(u64) -> bool,
+    mut found: impl FnMut(u64, raikiri_traits::PaintRect),
+) {
+    let shift = match (root.is_repeat, page.flow_range) {
+        (true, _) => (0.0, 0.0),
+        (false, Some((start, _))) => page.flow_axis.page_shift(start),
+        (false, None) => return,
+    };
+    let Some(positioned) = document
+        .page_projection
+        .text_index
+        .view(document, cascade, root)
+    else {
+        return;
+    };
+    let offsets = document
+        .ifc_layout_node(root.node)
+        .map_or(&[][..], |node| node.ifc_relative_offsets());
+    for index in selection.indices(&positioned) {
+        let Some(line) = positioned.line_at(index) else {
+            continue;
+        };
+        for fragment in line.line.fragments() {
+            let shodo::Fragment::InlineBox(piece) = fragment else {
+                continue;
+            };
+            if !wanted(piece.node.0) {
+                continue;
+            }
+            let rect = line.converter.rect(shodo::geometry::LogicalRect {
+                block_start: piece.rect.block_start + line.line.block_offset(),
+                ..piece.rect
+            });
+            if rect.width > 0.0 && rect.height > 0.0 {
+                let relative =
+                    crate::cumulative_offset(document, root.node, offsets, piece.node.0 as usize);
+                found(
+                    piece.node.0,
+                    raikiri_traits::PaintRect::new(
+                        page.content_box.x + root.x + shift.0 + line.offset.0 + relative.0 + rect.x,
+                        page.content_box.y + root.y + shift.1 + line.offset.1 + relative.1 + rect.y,
+                        rect.width,
+                        rect.height,
+                    ),
+                );
+            }
+        }
+    }
 }
 
 /// Whether `page`, whose slice of the flow is `range`, carries the text of

@@ -112,7 +112,7 @@ pub use canvas_background::{CanvasBoxUse, canvas_background_owner, canvas_box_us
 pub use fixed::generates_inline_box;
 pub use fixed::{establishes_fixed_containing_block, has_applied_transform, is_transformable};
 pub(crate) use fixed::{
-    establishes_fixed_containing_block_for_layout, is_transformable_for_layout,
+    establishes_fixed_containing_block_for_layout, is_page_fixed, is_transformable_for_layout,
 };
 /// Boxes of the inline elements of a paragraph laid out by the inline engine.
 #[doc(hidden)]

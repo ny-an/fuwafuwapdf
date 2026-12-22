@@ -290,6 +290,10 @@ impl<'a> SourceWalk<'a> {
             .fragment
             .filter(|_| visit.is_fragment_visit)
             .map(|index| &fragments[index]);
+        // A fixed box without `top` and `bottom` whose place in the flow is
+        // past the first page: a repeat is placed against the page, so it
+        // takes its place on that page.
+        let static_page = document.fixed_static_page_origin(node_id).unwrap_or(0.0);
         // The box where the walk reached the node, before the lines of its
         // paragraph move it.
         let reached = PlacedBox {
@@ -297,7 +301,7 @@ impl<'a> SourceWalk<'a> {
             node,
             area: PaintRect::new(
                 visit.parent_origin.0 + layout.location.x,
-                visit.parent_origin.1 + layout.location.y,
+                visit.parent_origin.1 + layout.location.y - static_page,
                 finite_nonnegative(own_fragment.map_or(layout.size.width, |f| f.rect.width)),
                 finite_nonnegative(own_fragment.map_or(layout.size.height, |f| f.rect.height)),
             ),
