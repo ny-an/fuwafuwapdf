@@ -94,7 +94,8 @@ it lies in the document, as WebKit 2012 cuts one long page into sheets
 initial containing block, fixed or absolute, the height of the whole document
 (`layout/page_pipeline.rs` `document_height_for_positioned`). That height is
 known once the pages are laid out, so a document with such a box placed by
-`bottom` or a percentage is laid out twice.
+`bottom` or a percentage is laid out twice. A fixed box below the end of
+the document adds no page (`in_wk_fixed_box`).
 
 Switches for wkhtmltopdf's own options, off unless the option is given:
 
@@ -119,6 +120,9 @@ Changes that no switch controls:
   placed by a percentage, or by neither inset of an axis, is drawn where its
   box is, not left out; a box with neither `top` nor `bottom` whose place in
   the flow is past the first page takes its place on that page.
+- Boxes placed by their insets (`layout/page_pipeline.rs`
+  `placed_against_another`): such a box stays where it is when the lines of
+  the paragraph it stands in move to a later page.
 - Long tables (`layout/page_pipeline.rs` `any_nearest_box_before`,
   `paint_rules/negative_levels.rs`): no walk over all the rows before each
   cell, nor over the whole document for each page when no `z-index` is
