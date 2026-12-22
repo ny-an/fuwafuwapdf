@@ -15,7 +15,8 @@ Swap the `binary` and your current documents come out looking the same. On top o
 | Memory for a one-page invoice (Chromium: 519 MB) | 38 MB | **28 MB** |
 | Development | Ended in 2023 | Active |
 | Runs JavaScript | ✓ | ✗ (charts work through [ECharts](#charts-echarts)) |
-| `--header-html`, `--toc` | ✓ | ✗ |
+| `--header-html`, `--footer-html` | ✓ | ✓ |
+| `--toc` | ✓ | ✗ |
 
 We compared 8 real-world business documents with the official wkhtmltopdf 0.12.6.1. In every one, 95% of the characters land within 1.5 mm of the original.
 
@@ -90,11 +91,11 @@ In Blade, write `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}`. Because 
 
 Flexbox, Grid and `:has()` work with no extra options. To use CSS variables in images, add `--fuwafuwapdf-css-var`.
 
-For new documents, use `--fuwafuwapdf-modern` (or set `FUWAFUWAPDF_MODERN=1`). Line heights and table columns then follow today's CSS instead of wkhtmltopdf's old WebKit.
+For new documents, use `--fuwafuwapdf-modern` (or set `FUWAFUWAPDF_MODERN=1`). Line heights and table columns then follow today's CSS instead of wkhtmltopdf's old WebKit, and `position: fixed` appears on every page.
 
 ## Moving from wkhtmltopdf
 
-- Replace `--header-html` and `--footer-html` with text options such as `--header-center`.
+- `--header-html` and `--footer-html` work as they are. Page numbers and dates go into elements of class `page`, `topage`, `date` and so on; other scripts do not run.
 - To read local images and CSS, add `--enable-local-file-access` or `--allow <folder>`, as in wkhtmltopdf.
 - Convert untrusted HTML in a container with limited network and memory.
 
@@ -116,6 +117,7 @@ Needs Rust 1.89 or later. `rust/tests/real/compare.sh` runs the comparison with 
 
 ## Changelog
 
+- **0.2.4** Added `--header-html` and `--footer-html`. `position: fixed` appears once, as in wkhtmltopdf. Link areas fit their text. Long tables take half the time
 - **0.2.3** Added `--fuwafuwapdf-modern`. Borders in images are no longer blurred
 - **0.2.2** Tables, line heights and `var()` in images now match wkhtmltoimage. Large pictures use less memory
 - **0.2.1** Fixed Bootstrap grids breaking in images. Added wheels for Alpine

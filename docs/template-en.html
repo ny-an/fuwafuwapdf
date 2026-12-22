@@ -228,7 +228,7 @@
       <div class="ng"><h3>Not a fit</h3><ul>
         <li>Pages built by JavaScript</li>
         <li>Charts other than ECharts, such as Chart.js</li>
-        <li>Templates that rely on <code>--header-html</code>, <code>--footer-html</code> or <code>--toc</code></li>
+        <li>Templates that rely on <code>--toc</code></li>
         <li>Vertical text (<code>writing-mode</code>)</li>
         <li>Long documents of more than about 20 pages on little memory</li>
       </ul></div>
@@ -255,7 +255,8 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 ],</code></pre>
     <h3>What to check when you switch</h3>
     <ul>
-      <li>Options such as <code>--header-html</code>, <code>--footer-html</code>, <code>--toc</code> and <code>--cookie</code> are ignored with a warning. Use text headers and footers (<code>--header-center</code> and so on) or CSS <code>@page</code> instead.</li>
+      <li><code>--header-html</code> and <code>--footer-html</code> work as they are. Page numbers and dates go into elements of class <code>page</code>, <code>topage</code>, <code>date</code> and so on; other scripts do not run.</li>
+      <li>Options such as <code>--toc</code> and <code>--cookie</code> are ignored with a warning.</li>
       <li>Charts drawn with <code>echarts.init()</code> need to be rewritten as shown below.</li>
       <li>As in wkhtmltopdf, local images and CSS are not read by default. Add <code>'enable-local-file-access' =&gt; true</code> or <code>'allow' =&gt; [folder]</code>.</li>
       <li>Glyph spacing differs slightly, and auto-sized table columns can move by a few px. Compare the output once.</li>
@@ -357,7 +358,7 @@ fuwafuwapdf-image --width 2400 --zoom 3 certificate.html certificate.png</code><
 <tr><th>Install size</th><td>About 80 MB (one binary for PDF, one for images)</td><td>About 90 MB</td><td>Chromium about 360 MB, Node about 120 MB</td></tr>
 <tr><th>Memory</th><td>Low; grows with the page count</td><td>Low</td><td>High (hundreds of MB)</td></tr>
 <tr><th>Speed</th><td>Fast; long documents somewhat slower</td><td>Fast</td><td>Medium; start-up takes time</td></tr>
-<tr><th>Headers and footers</th><td>Text options (<code>--header-*</code>, <code>--footer-*</code>) or CSS <code>@page</code></td><td><code>--header-html</code> and others</td><td><code>headerTemplate</code> and others</td></tr>
+<tr><th>Headers and footers</th><td><code>--header-html</code>, <code>--header-center</code> and others, or CSS <code>@page</code></td><td><code>--header-html</code> and others</td><td><code>headerTemplate</code> and others</td></tr>
 <tr><th>Look</th><td>Matches wkhtmltopdf (today's CSS with <code>--fuwafuwapdf-modern</code>)</td><td>Differs from today's browsers (old WebKit and shrinking)</td><td>Close to the browser's print preview</td></tr>
 <tr><th>Development</th><td>Active</td><td>Ended in 2023 (repository archived)</td><td>Active</td></tr>
 <tr><th>Security</th><td>Does not read local files by default (as wkhtmltopdf); runs no JavaScript</td><td>Old WebKit with no updates</td><td>Can be kept on the latest Chromium</td></tr>

@@ -15,7 +15,8 @@
 | 請求書 1 枚のメモリ（Chromium は 519MB） | 38MB | **28MB** |
 | 開発 | 2023 年に終了 | 継続中 |
 | JavaScript の実行 | ○ | ×（グラフは [ECharts](#グラフecharts) で描けます） |
-| `--header-html`・`--toc` | ○ | × |
+| `--header-html`・`--footer-html` | ○ | ○ |
+| `--toc` | ○ | × |
 
 見た目は公式版 0.12.6.1 と実務の帳票 8 種で突き合わせ、どれも文字の 95% が 1.5mm 以内に収まっています。
 
@@ -88,11 +89,11 @@ Blade なら `{!! json_encode($option, JSON_UNESCAPED_UNICODE) !!}` で書けま
 
 Flexbox・Grid・`:has()` は、何も付けなくても使えます。画像で CSS 変数を使うときは `--fuwafuwapdf-css-var` を付けます。
 
-新しく作る帳票には `--fuwafuwapdf-modern`（または環境変数 `FUWAFUWAPDF_MODERN=1`）がおすすめです。行の高さや表の列幅も、古い WebKit ではなく今の CSS の仕様どおりに組みます。
+新しく作る帳票には `--fuwafuwapdf-modern`（または環境変数 `FUWAFUWAPDF_MODERN=1`）がおすすめです。行の高さや表の列幅も、古い WebKit ではなく今の CSS の仕様どおりに組み、`position: fixed` は全ページに出ます。
 
 ## 移行するときに
 
-- `--header-html`・`--footer-html` は、`--header-center` などの文字の指定に書き換えます。
+- `--header-html`・`--footer-html` はそのまま使えます。ページ番号や日付は、クラスが `page`・`topage`・`date` などの要素に入ります。ほかのスクリプトは動きません。
 - ローカルの画像や CSS を読むには、wkhtmltopdf と同じく `--enable-local-file-access` か `--allow <フォルダ>` を付けます。
 - 信頼できない HTML は、ネットワークとメモリを絞ったコンテナで変換してください。
 
@@ -114,6 +115,7 @@ Rust 1.89 以上が要ります。帳票の見た目の比較は `rust/tests/rea
 
 ## 変更履歴
 
+- **0.2.4** `--header-html`・`--footer-html` に対応。`position: fixed` を wkhtmltopdf と同じく 1 回だけ出すようにした。リンクの範囲を文字に合わせた。長い表の時間を半分にした
 - **0.2.3** `--fuwafuwapdf-modern` を追加。画像の罫線がにじまないようにした
 - **0.2.2** 画像の表・行の高さ・`var()` を wkhtmltoimage に合わせた。大きな画像のメモリを減らした
 - **0.2.1** 画像で Bootstrap の段組みが崩れるのを直した。Alpine 向けの wheel を追加
