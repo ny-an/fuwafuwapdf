@@ -88,6 +88,27 @@ border) on the image's pixel grid (`paint/mod.rs` `wk_snap`, while
 `WK_IMAGE_SCALE` is set), as WebKit 2012 paints boxes: borders stay whole
 device pixels and touching boxes leave no seam.
 
+Changes that no switch controls:
+
+- Links (`raikiri-dom` `layout/page_pipeline/link_events.rs`,
+  `page_projection.rs` `place_inline_links`, `page_projection/text_runs.rs`
+  `inline_box_rects`): the area of a link in a line of text is its own part of
+  each line, not the whole width of the paragraph, and a link that is a box
+  (a block, an inline-block, a block inside the anchor) is clickable all over.
+  `fulgur-raikiri` (`paint/navigation.rs` `links`) writes one annotation per
+  line.
+- Fixed boxes (`page_projection/text_runs.rs` `paint_shift`,
+  `layout/page_pipeline/source_walk.rs`): the text of a `position: fixed` box
+  placed by a percentage, or by neither inset of an axis, is drawn where its
+  box is, not left out; a box with neither `top` nor `bottom` whose place in
+  the flow is past the first page takes its place on that page.
+- Long tables (`layout/page_pipeline.rs` `any_nearest_box_before`,
+  `paint_rules/negative_levels.rs`): no walk over all the rows before each
+  cell, nor over the whole document for each page when no `z-index` is
+  negative.
+- `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
+  the height of the body, for the margin a `--header-html` page needs.
+
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
 run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`

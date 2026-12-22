@@ -23,6 +23,14 @@ impl NegativeLevels {
         separate_first_line: bool,
     ) -> Self {
         let mut result = Self::default();
+        // Only an element of a negative level can fill the index. The walk
+        // below visits the whole document, and runs once for every page.
+        let negative = |cv: &ComputedValues| {
+            matches!(cv.z_index, ZIndexValue::Integer(level) if level < 0)
+        };
+        if !cascade.computed.iter().any(negative) {
+            return result;
+        }
         let mut pending = vec![(root, root, false, None, None)];
         let mut first_line_atoms = HashMap::new();
         let mut tree_order = DocumentOrder::new(document);

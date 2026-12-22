@@ -10,6 +10,7 @@ use percent_encoding::percent_decode_str;
 use raikiri_html::{NodeId, Page, PaintRect};
 
 /// Where a link on a page points.
+#[derive(Clone)]
 pub(crate) enum Href {
     /// An anchor of the document itself, by its percent-decoded name.
     Internal(String),
@@ -298,7 +299,16 @@ pub(crate) fn links(
             .iter()
             .filter_map(|corners| placement.place(through(space, *corners)?))
             .collect();
-        if !areas.is_empty() {
+        // A link over several lines becomes one annotation per line, as
+        // Chromium writes it: many viewers only read an annotation's `Rect`,
+        // and one around all its lines would cover the text beside it.
+        if areas.len() > 1 && areas.iter().all(|area| matches!(area, Area::Rect(_))) {
+            links.extend(areas.into_iter().map(|area| PageLink {
+                owner: link.owner,
+                href: href.clone(),
+                areas: vec![area],
+            }));
+        } else if !areas.is_empty() {
             links.push(PageLink {
                 owner: link.owner,
                 href,

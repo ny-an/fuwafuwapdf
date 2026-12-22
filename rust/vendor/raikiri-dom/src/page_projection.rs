@@ -399,7 +399,7 @@ impl Document {
             &mut work,
         )?;
         let continuation_lines = continuation::prepare_lines(self, &pages, &mut work)?;
-        let run_context = text_runs::RunContext::new(self, &text_roots, &pages);
+        let run_context = text_runs::RunContext::new(self, &text_roots);
         let transform_boxes = paint_transform::transform_boxes(self, cascade, &pages);
         let mut opacity_layers: Vec<_> = cascade
             .computed
@@ -493,7 +493,84 @@ impl Document {
             transform_boxes,
             scene_geometry: Default::default(),
         };
+        self.place_inline_links(cascade);
         Ok(())
+    }
+
+    /// Replace the areas of the link text that lies directly in the lines of
+    /// a paragraph, whose placements span the paragraph's whole width, with
+    /// the part of each line that the anchor's inline box takes.
+    ///
+    /// The text of a paragraph whose lines cannot be placed keeps its area.
+    fn place_inline_links(&mut self, cascade: &CascadeResult) {
+        let mut placed = Vec::new();
+        for (position, links) in self.page_projection.links.iter().enumerate() {
+            // The anchors with text in lines, and the paragraphs of the text.
+            let mut anchors = HashSet::new();
+            let mut roots = HashSet::new();
+            for (anchor, _, _, placements) in links {
+                for id in placements.iter().filter_map(|id| usize::try_from(id.0).ok()) {
+                    if self.is_text_node(id) {
+                        anchors.insert(anchor.0);
+                        roots.extend(self.ifc_root_of(id));
+                    }
+                }
+            }
+            if anchors.is_empty() {
+                continue;
+            }
+            let mut boxes: HashMap<u64, Vec<PaintRect>> = HashMap::new();
+            let page = &self.page_projection.pages[position];
+            let candidates = self.page_projection.text_roots_by_page.get(position);
+            for &index in candidates.into_iter().flatten() {
+                let mut root = self.page_projection.text_roots[index];
+                if !roots.contains(&root.node) {
+                    continue;
+                }
+                if let Some(shift) = self
+                    .table_objects
+                    .headers
+                    .shift(text_runs::text_source(self, root.node), page.content_origin_y)
+                {
+                    let Some(shift) = shift else { continue };
+                    root.y += shift - page.content_origin_y;
+                    root.is_repeat = true;
+                }
+                let Some(lines) = self.page_projection.text_index.lines(position, index) else {
+                    continue;
+                };
+                text_runs::inline_box_rects(
+                    self,
+                    cascade,
+                    page,
+                    lines,
+                    &root,
+                    |node| anchors.contains(&node),
+                    |node, rect| boxes.entry(node).or_default().push(rect),
+                );
+            }
+            placed.push((position, boxes));
+        }
+        for (position, mut boxes) in placed {
+            let mut links = std::mem::take(&mut self.page_projection.links[position]);
+            for (anchor, _, quads, placements) in &mut links {
+                let Some(rects) = boxes.remove(&anchor.0) else {
+                    continue;
+                };
+                let kept = std::mem::take(quads)
+                    .into_iter()
+                    .zip(std::mem::take(placements))
+                    .filter(|(_, id)| !usize::try_from(id.0).is_ok_and(|id| self.is_text_node(id)));
+                let all = rects.into_iter().map(|rect| (rect, *anchor)).chain(kept);
+                (*quads, *placements) = all.unzip();
+            }
+            self.page_projection.links[position] = links;
+        }
+    }
+
+    fn is_text_node(&self, id: usize) -> bool {
+        self.get_node(id)
+            .is_some_and(|node| node.kind() == crate::NodeKind::Text)
     }
 
     /// Borrow the final placements on one page.

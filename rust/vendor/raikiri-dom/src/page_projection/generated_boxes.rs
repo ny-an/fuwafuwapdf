@@ -105,7 +105,7 @@ pub(super) fn prepare(
     work: &mut crate::layout::ProjectionWork<'_, '_>,
 ) -> Result<(GeneratedBoxes, InlineBoxes), raikiri_traits::LayoutError> {
     let mut prepared = Vec::new();
-    let context = RunContext::new(document, roots, pages);
+    let context = RunContext::new(document, roots);
     let mut eligible = HashMap::new();
     for root in roots {
         work.check()?;

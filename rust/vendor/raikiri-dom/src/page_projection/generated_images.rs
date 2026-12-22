@@ -103,7 +103,7 @@ pub(super) fn prepare(
         return Ok(placements);
     }
     // The painter moves an image with its paragraph's text.
-    let context = super::text_runs::RunContext::new(document, roots, pages);
+    let context = super::text_runs::RunContext::new(document, roots);
     let mut roots = Vec::with_capacity(prepared.len());
     for (root, images) in prepared {
         work.charge(

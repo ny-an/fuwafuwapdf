@@ -1,6 +1,7 @@
 //! Shared parts of the `fuwafuwapdf` and `fuwafuwapdf-image` commands.
 
 pub mod charts;
+pub mod header_html;
 pub mod legacy;
 pub mod merge;
 pub mod options;

@@ -170,7 +170,7 @@ fn containable(
 }
 
 /// Whether this fixed box uses the page area instead of an ancestor box.
-pub(super) fn is_page_fixed(document: &Document, cascade: &CascadeResult, id: usize) -> bool {
+pub(crate) fn is_page_fixed(document: &Document, cascade: &CascadeResult, id: usize) -> bool {
     document.nodes[id].position() == &PositionValue::Fixed
         && matches!(
             select_fixed_containing_block_from_ancestors(document, cascade, id),

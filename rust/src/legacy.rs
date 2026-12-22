@@ -76,6 +76,101 @@ pub fn rewrite(source: &str) -> (String, String) {
     (out, css)
 }
 
+/// A start tag of [`Tags`].
+pub struct Tag {
+    /// In lower case.
+    pub name: String,
+    pub attrs: Vec<(String, String)>,
+    /// The position after its `>`.
+    pub end: usize,
+}
+
+impl Tag {
+    pub fn attr(&self, name: &str) -> Option<&str> {
+        attr(&self.attrs, name)
+    }
+}
+
+/// The start tags of a document, in order, without those in comments and raw
+/// text.
+pub struct Tags<'a> {
+    source: &'a str,
+    at: usize,
+}
+
+impl<'a> Tags<'a> {
+    pub fn new(source: &'a str) -> Self {
+        Self { source, at: 0 }
+    }
+
+    pub fn skip_to(&mut self, at: usize) {
+        self.at = at;
+    }
+
+    /// The next start tag, or the name of the next end tag and where it
+    /// starts.
+    fn step(&mut self) -> Option<Result<Tag, (String, usize)>> {
+        let s = self.source;
+        loop {
+            let lt = self.at + s[self.at..].find('<')?;
+            let rest = &s[lt..];
+            let past = |end: &str| rest.find(end).map_or(s.len(), |e| lt + e + end.len());
+            let word = |from: usize| -> String {
+                rest[from..].chars().take_while(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase()
+            };
+            if rest.starts_with("<!--") {
+                self.at = past("-->");
+            } else if rest.starts_with("<!") || rest.starts_with("<?") {
+                self.at = past(">");
+            } else if rest.starts_with("</") {
+                self.at = past(">");
+                return Some(Err((word(2), lt)));
+            } else if rest[1..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                let name = word(1);
+                let (attrs, end) = parse_attrs(s, lt + 1 + name.len());
+                self.at = end;
+                if matches!(name.as_str(), "script" | "style" | "textarea" | "title" | "xmp") {
+                    self.at += s[end..].to_ascii_lowercase().find(&format!("</{name}")).unwrap_or(s.len() - end);
+                }
+                return Some(Ok(Tag { name, attrs, end }));
+            } else {
+                self.at = lt + 1;
+            }
+        }
+    }
+
+    /// Where the end tag of `tag`, which [`Iterator::next`] just gave, starts.
+    pub fn end_of(&self, tag: &Tag) -> Option<usize> {
+        let mut inside = Tags { source: self.source, at: tag.end };
+        let mut open = 1;
+        while let Some(next) = inside.step() {
+            match next {
+                Ok(start) if start.name == tag.name => open += 1,
+                Err((name, at)) if name == tag.name => {
+                    open -= 1;
+                    if open == 0 {
+                        return Some(at);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+}
+
+impl Iterator for Tags<'_> {
+    type Item = Tag;
+
+    fn next(&mut self) -> Option<Tag> {
+        loop {
+            if let Ok(tag) = self.step()? {
+                return Some(tag);
+            }
+        }
+    }
+}
+
 /// Attributes of a start tag from `pos` (just after its name), and the
 /// position after its `>`.
 fn parse_attrs(s: &str, mut pos: usize) -> (Vec<(String, String)>, usize) {

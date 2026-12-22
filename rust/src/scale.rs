@@ -14,8 +14,8 @@ use lopdf::{Document, Object, ObjectId, Stream, dictionary};
 /// WebKit's printingMinimumShrinkFactor.
 pub const SMART_SHRINK: f32 = 1.0 / 1.25;
 
-/// Scale every page of `pdf` by `s` around its top-left corner... the
-/// origin: page boxes, contents and annotation rectangles.
+/// Scale every page of `pdf` by `s` around the origin: page boxes, contents,
+/// annotation areas and the places links jump to.
 pub fn scale_pages(pdf: &[u8], s: f32) -> Result<Vec<u8>, lopdf::Error> {
     if (s - 1.0).abs() < 1e-6 {
         return Ok(pdf.to_vec());
@@ -44,18 +44,45 @@ pub fn scale_pages(pdf: &[u8], s: f32) -> Result<Vec<u8>, lopdf::Error> {
             for a in annots {
                 if let Ok(aid) = a.as_reference()
                     && let Ok(Object::Dictionary(d)) = doc.get_object_mut(aid)
-                    && let Ok(Object::Array(r)) = d.get(b"Rect")
                 {
-                    let r = scaled(r, s);
-                    d.set("Rect", r);
+                    for key in ["Rect", "QuadPoints"] {
+                        if let Ok(Object::Array(r)) = d.get(key.as_bytes()) {
+                            let r = scaled(r, s);
+                            d.set(key, r);
+                        }
+                    }
                 }
             }
         }
         doc.objects.insert(id, Object::Dictionary(page));
     }
+    for object in doc.objects.values_mut() {
+        scale_destinations(object, s);
+    }
     let mut out = Vec::new();
     doc.save_to(&mut out)?;
     Ok(out)
+}
+
+/// Scale the coordinates of every `[page /XYZ x y zoom]` in `object`.
+fn scale_destinations(object: &mut Object, s: f32) {
+    match object {
+        Object::Array(items) => {
+            if let [Object::Reference(_), Object::Name(kind), x, y, ..] = items.as_mut_slice()
+                && kind.as_slice() == b"XYZ"
+            {
+                for v in [x, y] {
+                    if let Ok(f) = v.as_float() {
+                        *v = Object::Real(f * s);
+                    }
+                }
+            } else {
+                items.iter_mut().for_each(|item| scale_destinations(item, s));
+            }
+        }
+        Object::Dictionary(dict) => dict.iter_mut().for_each(|(_, item)| scale_destinations(item, s)),
+        _ => {}
+    }
 }
 
 fn resolve<'a>(doc: &'a Document, o: &'a Object) -> Result<&'a Object, lopdf::Error> {
