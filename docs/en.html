@@ -162,7 +162,7 @@
           <g class="good"><rect x="150" y="30" width="68" height="14" rx="2"/><rect x="150" y="50" width="32" height="22" rx="2"/><rect x="186" y="50" width="32" height="22" rx="2"/><rect x="150" y="78" width="68" height="20" rx="2"/></g>
           <path d="M110 60h20M110 68h20" class="arw"/></svg></div>
         <h3>Your documents keep their look</h3>
-        <p>Smart shrinking, screen CSS and old HTML attributes all follow the official 0.12.6.1, so your current templates keep working.</p>
+        <p>Smart shrinking, screen CSS and old HTML attributes all follow wkhtmltopdf 0.12.6.1, so your current templates keep working.</p>
       </a>
       <a class="card3" href="#image">
         <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
@@ -432,14 +432,14 @@ fill:rgba(0,0,0,0);
 <tr><td>Chromium (Browsershot-style)</td><td class="n">-</td><td class="n">568</td><td class="n">232</td><td class="n">1.61</td></tr>
       </tbody>
     </table>
-    <p class="note">Setup: Docker (Debian 12 / arm64 on Apple Silicon), fuwafuwapdf 0.2 (Linux binary), official wkhtmltopdf and wkhtmltoimage 0.12.6.1 (patched Qt), Chromium (Debian package) with puppeteer-core 24, ECharts 6.1. Median of 5 runs after one warm-up. Memory is the highest total PSS (shared memory split between processes) of all processes, children included, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts and 0 on the others (that 300 ms is included in its times). "Largest process RSS" counts shared memory, so for one-process tools it is slightly above the total PSS. In the charts, "wkhtmltopdf" means wkhtmltoimage on the image rows. wkhtmltopdf and fuwafuwapdf shrink pages to 0.8, so they produce fewer pages than Chromium. The scripts are in <code>bench/</code>. Times depend on machine load; treat them as a rough guide.</p>
+    <p class="note">Setup: Docker (Debian 12 / arm64 on Apple Silicon), fuwafuwapdf 0.2 (Linux binary), wkhtmltopdf and wkhtmltoimage 0.12.6.1 (patched Qt), Chromium (Debian package) with puppeteer-core 24, ECharts 6.1. Median of 5 runs after one warm-up. Memory is the highest total PSS (shared memory split between processes) of all processes, children included, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts and 0 on the others (that 300 ms is included in its times). "Largest process RSS" counts shared memory, so for one-process tools it is slightly above the total PSS. In the charts, "wkhtmltopdf" means wkhtmltoimage on the image rows. wkhtmltopdf and fuwafuwapdf shrink pages to 0.8, so they produce fewer pages than Chromium. The scripts are in <code>bench/</code>. Times depend on machine load; treat them as a rough guide.</p>
   </div>
 </section>
 <section>
   <div class="wrap">
     <h2>Why</h2>
     <p>Laravel apps often make their PDFs with <code>wkhtmltopdf</code> through snappy. wkhtmltopdf was discontinued in 2023, and its WebKit is old. The usual replacements, Browsershot and Gotenberg, run Chromium and use hundreds of MB of memory.</p>
-    <p>Most business documents need JavaScript only for charts. So fuwafuwapdf draws charts to SVG inside its own binary and lays pages out with <a href="https://github.com/fulgur-rs/fulgur">Raikiri</a>, a Rust layout engine (fulgur's new backend), with no browser. On top of that it matches the official wkhtmltopdf's output, so existing templates move over unchanged.</p>
+    <p>Most business documents need JavaScript only for charts. So fuwafuwapdf draws charts to SVG inside its own binary and lays pages out with <a href="https://github.com/fulgur-rs/fulgur">Raikiri</a>, a Rust layout engine (fulgur's new backend), with no browser. On top of that it matches wkhtmltopdf's output, so existing templates move over unchanged.</p>
   </div>
 </section>
 <section>
@@ -503,10 +503,10 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 <section>
   <div class="wrap">
     <h2 id="look">wkhtmltopdf's look, plus modern CSS</h2>
-    <p>We keep 10 real-world documents (an invoice, a long delivery note, a purchase order with old HTML attributes, a landscape timesheet, a 4-page contract, labels, a quirks-mode quote, an English invoice and more), render them with the official wkhtmltopdf 0.12.6.1 and fuwafuwapdf using the same options, and compare the position of every character (<code>rust/tests/real/</code>).</p>
+    <p>We keep 10 real-world documents (an invoice, a long delivery note, a purchase order with old HTML attributes, a landscape timesheet, a 4-page contract, labels, a quirks-mode quote, an English invoice and more), render them with wkhtmltopdf 0.12.6.1 and fuwafuwapdf using the same options, and compare the position of every character (<code>rust/tests/real/</code>).</p>
     <div class="kpis">
-      <div class="kpi"><small>Comparable documents</small><b>8 / 8</b><small>same page count, 95% of characters within 1.5 mm of the official output</small></div>
-      <div class="kpi"><small>Left out of the comparison</small><b>2</b><small>the official build breaks them: it has no Flexbox and cannot run the JavaScript charts</small></div>
+      <div class="kpi"><small>Comparable documents</small><b>8 / 8</b><small>same page count, 95% of characters within 1.5 mm of the wkhtmltopdf output</small></div>
+      <div class="kpi"><small>Left out of the comparison</small><b>2</b><small>wkhtmltopdf breaks them: it has no Flexbox and cannot run the JavaScript charts</small></div>
     </div>
     <p>It follows wkhtmltopdf's smart shrinking (0.8), screen-media queries, trimmed top margins, truncated line heights, table column sizing, and old attributes such as <code>bgcolor</code>, <code>align</code> and <code>cellpadding</code>. In images it also puts borders on whole pixels, as wkhtmltoimage does.</p>
     <p>You can add Flexbox, Grid, <code>:has()</code> and more on top of that look. For new documents that should follow today's CSS throughout, add <code>--fuwafuwapdf-modern</code> or set <code>FUWAFUWAPDF_MODERN=1</code> to turn these adjustments off.</p>
@@ -534,7 +534,7 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 <tr><td>Charts (ECharts)</td><td class="c p">△</td><td class="c y">✓</td><td class="c y">✓</td><td class="note">Written as JSON and drawn to SVG inside the binary; no functions</td></tr>
       </tbody>
     </table>
-    <p class="note">✓ works, △ partly, ✗ does not work. wkhtmltopdf is the official 0.12.6.1 (patched Qt).</p>
+    <p class="note">✓ works, △ partly, ✗ does not work. wkhtmltopdf is version 0.12.6.1 (patched Qt).</p>
   </div>
 </section>
 <section>

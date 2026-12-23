@@ -18,7 +18,7 @@ Swap the `binary` and your current documents come out looking the same. On top o
 | `--header-html`, `--footer-html` | ✓ | ✓ |
 | Table of contents (`toc`), bookmarks | ✓ | ✓ |
 
-We compared 8 real-world business documents with the official wkhtmltopdf 0.12.6.1. In every one, 95% of the characters land within 1.5 mm of the original.
+We compared 8 real-world business documents with wkhtmltopdf 0.12.6.1. In every one, 95% of the characters land within 1.5 mm of the original.
 
 ## Install
 
