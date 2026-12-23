@@ -195,7 +195,7 @@
         <tr><th>Time, report with charts (1000 rows)</th><td class="worse">1.07 s</td><td>0.70 s</td><td>2.24 s</td></tr>
       </tbody>
     </table>
-    <p class="note">Red marks where fuwafuwapdf loses to wkhtmltopdf. fuwafuwapdf lays out every page before writing, so its memory grows with the page count; at 1000 rows (20 pages) it uses more than twice what wkhtmltopdf does, and for a table of 5000 rows about five times (about 330 MB). For documents of a few pages it needs about the same memory and time as wkhtmltopdf, or less. Against Chromium it uses a fraction of the memory on every document, down to less than a tenth.</p>
+    <p class="note">Red marks where fuwafuwapdf loses to wkhtmltopdf. At 1000 rows (20 pages) it used more than twice the memory of wkhtmltopdf. Since 0.4.1 long tables are laid out and written a part at a time, so a table of 5000 rows takes about 115 MB instead of 330 MB, a little under twice what wkhtmltopdf does. For documents of a few pages it needs about the same memory and time as wkhtmltopdf, or less. Against Chromium it uses a fraction of the memory on every document, down to less than a tenth.</p>
     <div class="chart"><div class="fuwafuwapdf-chart"><svg width="820" height="610" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" baseProfile="full" viewBox="0 0 820 610">
 <rect width="820" height="610" x="0" y="0" fill="none"></rect>
 <path d="M190.5 64L190.5 580" fill="none" pointer-events="visible" stroke="#dbdee4" class="zr0-cls-0"></path>

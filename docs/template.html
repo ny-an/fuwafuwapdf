@@ -192,7 +192,7 @@
         <tr><th>グラフ入りレポート（明細 1000 行）の時間</th><td class="worse">{{V:r1000:fw:s}} 秒</td><td>{{V:r1000:wk:s}} 秒</td><td>{{V:r1000:cr:s}} 秒</td></tr>
       </tbody>
     </table>
-    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。fuwafuwapdf は全ページを組んでから書き出すため、メモリはページ数に比例して増え、明細 1000 行（20 ページ）では wkhtmltopdf の倍、5000 行の表では 5 倍（約 330MB）ほどです。数ページの帳票では、メモリも時間も wkhtmltopdf と同じくらいか少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
+    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。明細 1000 行（20 ページ）では wkhtmltopdf の倍のメモリを使っています。0.4.1 からは長い表を区切って組み、できたページから書き出すので、5000 行の表は約 330MB から約 115MB に減り、wkhtmltopdf の 2 倍弱です。数ページの帳票では、メモリも時間も wkhtmltopdf と同じくらいか少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
     <div class="chart">{{MEM_CHART}}</div>
     <div class="chart">{{TIME_CHART}}</div>
     <table>
