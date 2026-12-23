@@ -36,6 +36,7 @@ pub(crate) use continuation::Continuation;
 mod execute;
 mod first_page;
 mod page_layout;
+pub(crate) mod row_windows;
 mod stop;
 
 /// What every stage of one layout run reads.
@@ -60,6 +61,8 @@ struct Run<'r, 'a> {
     /// The CSS image requests of the document, which the run's preloads
     /// count with.
     image_requests: Arc<ImageRequests>,
+    /// fuwafuwapdf: whether the run lays long tables out in windows.
+    windowing: row_windows::Windowing,
 }
 
 struct FallbackRecordingResolver<'a> {
@@ -906,6 +909,44 @@ pub(crate) fn run_pipeline(
     .unwrap_or(PipelineRun::Aborted))
 }
 
+/// fuwafuwapdf: lay `doc` out in windows of the rows of its long tables, when
+/// they have `least_cells` cells, and
+/// hand each to `take`. `Some(false)` when it has to be laid out whole, and
+/// `None` when the abort signal fired.
+pub(crate) fn run_in_row_windows(
+    doc: &HtmlDocument,
+    least_cells: usize,
+    defaults: PageDefaults,
+    config: &LayoutConfig,
+    resources: Option<&RenderResources<'_>>,
+    consumer_properties: &[ConsumerPropertyRegistration],
+    preload_background_images: bool,
+    take: &mut dyn FnMut(row_windows::Window) -> Result<(), RenderError>,
+) -> Result<Option<bool>, RenderError> {
+    let done = with_prepared_run(
+        doc,
+        defaults,
+        config,
+        (resources, None),
+        || {
+            build_rule_tree_with_limits(
+                &doc.uncascaded,
+                consumer_properties,
+                &config.limits.rule_tree_limits(),
+            )
+        },
+        |run| {
+            Ok(run.lay_out_in_windows(least_cells, consumer_properties, preload_background_images, take))
+        },
+    )?;
+    match done {
+        None | Some(Err(stop::Stop::Aborted)) => Ok(None),
+        Some(Ok(done)) => Ok(Some(done)),
+        Some(Err(stop::Stop::NotResumed)) => Ok(Some(false)),
+        Some(Err(stop::Stop::Failed(error))) => Err(error),
+    }
+}
+
 pub(crate) fn measure_table_columns(
     doc: &HtmlDocument,
     defaults: PageDefaults,
@@ -1031,6 +1072,7 @@ fn with_prepared_run<T, R: std::borrow::Borrow<RuleTree>>(
         discovery_control: &discovery_control,
         image_requests: shared_fetches
             .map_or_else(Arc::default, |fetches| Arc::clone(&fetches.images)),
+        windowing: row_windows::Windowing::default(),
     };
     execute(&run).map(Some)
 }

@@ -77,14 +77,38 @@ pub fn render(
     config: &fulgur_core::config::Config,
     user_css: Option<&str>,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    render_pages(html, base, config, user_css, true)
+}
+
+/// [`render`] for a document that is to come on one tall page, which holds
+/// the whole of a long table.
+pub fn render_one_page(
+    html: &str,
+    base: &Base,
+    config: &fulgur_core::config::Config,
+    user_css: Option<&str>,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    render_pages(html, base, config, user_css, false)
+}
+
+fn render_pages(
+    html: &str,
+    base: &Base,
+    config: &fulgur_core::config::Config,
+    user_css: Option<&str>,
+    row_windows: bool,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let mut bundle = fulgur_core::AssetBundle::default();
     if let Some(css) = user_css {
         bundle.add_css(css);
     }
-    let options = fulgur_raikiri::RenderOptions {
+    let mut options = fulgur_raikiri::RenderOptions {
         assets: user_css.map(|_| &bundle),
         ..Default::default()
     };
+    if !row_windows {
+        options.row_windows = None;
+    }
     Ok(match base {
         Base::Dir(dir) => fulgur_raikiri::render_html_with_options(html, dir.as_deref(), config, &options)?,
         Base::Url(url) => fulgur_raikiri::render_html_at_url(html, url, config, &options)?,

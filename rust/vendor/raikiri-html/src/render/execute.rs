@@ -91,7 +91,7 @@ impl Run<'_, '_> {
     /// the page contexts of `slices`, and the images the margin boxes of those
     /// pages show with `content`. Returns the authored URLs of the latter, each
     /// once.
-    fn preload_page_background_images(
+    pub(super) fn preload_page_background_images(
         &self,
         cascader: &PageCascader<'_>,
         slices: &[PageSlice],
@@ -130,7 +130,7 @@ impl Run<'_, '_> {
     /// `content`, that `document` has no size for: a box represents nothing for
     /// such an image, and nothing else says why. An image the fetch already
     /// reported is named again here, with what it means for the box.
-    fn warn_about_unloaded_margin_box_images(&self, document: &Document, urls: &[String]) {
+    pub(super) fn warn_about_unloaded_margin_box_images(&self, document: &Document, urls: &[String]) {
         let mut reported = HashSet::new();
         for raw in urls {
             if document.margin_box_image_size(raw).is_some() {
@@ -172,7 +172,7 @@ impl Run<'_, '_> {
 
     /// Every warning of the run: those found parsing the document, then those
     /// reported since.
-    fn all_warnings(&self) -> Vec<RenderWarning> {
+    pub(super) fn all_warnings(&self) -> Vec<RenderWarning> {
         let mut all = self.doc.uncascaded.warnings.clone();
         all.extend(
             self.warnings

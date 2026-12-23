@@ -727,6 +727,7 @@ impl TableWindows {
         }
 
         let measurements = TableColumnMeasurements::default();
+        let table = self.table();
         let mut glyphs = glyph_store::GlyphStore::new(glyph_budget);
         let mut next_cell = 0;
         let len = self.len();
@@ -769,10 +770,14 @@ impl TableWindows {
                         .and_then(|store| store.window(first_cell, sources.ids))
                     {
                         measurements
-                            .measure_window_with_recorder(&mut document.dom, recorder.clone());
+                            .measure_window_with_recorder(
+                                &mut document.dom,
+                                table,
+                                recorder.clone(),
+                            );
                         recorders.push(recorder);
                     } else {
-                        measurements.measure_window(&mut document.dom);
+                        measurements.measure_window(&mut document.dom, table);
                     }
                     if last == end {
                         measure(document)?;
@@ -971,7 +976,7 @@ impl TableWindows {
     ) -> io::Result<crate::types::UncascadedDocument> {
         let mut dom = self.shell.dom.clone();
         if let Some(columns) = &self.columns {
-            columns.apply_to_window(&mut dom);
+            columns.apply_to_window(&mut dom, self.table());
         }
         let mut ids: Vec<_> = (0..dom.node_count())
             .map(|id| self.rows.source_id(id))

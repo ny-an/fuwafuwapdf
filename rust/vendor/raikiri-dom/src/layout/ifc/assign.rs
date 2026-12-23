@@ -875,9 +875,13 @@ fn build_all(
 
 /// Store each shaped paragraph on its root and mark the root's subtree.
 fn write_roots(doc: &mut Document, cascade: &CascadeResult, built: Vec<(usize, Box<IfcRoot>)>) {
-    if let Some(crate::layout::table::WindowColumns::Measure(measurements)) = &doc.window_columns
-        && let Some(store) = measurements.glyph_store.as_deref()
-    {
+    let store = doc.window_columns.iter().find_map(|columns| match columns {
+        crate::layout::table::WindowColumns::Measure(measurements) => {
+            measurements.glyph_store.clone()
+        }
+        _ => None,
+    });
+    if let Some(store) = store.as_deref() {
         let mut cx = None;
         for (idx, root) in &built {
             let node = &doc.nodes[*idx];

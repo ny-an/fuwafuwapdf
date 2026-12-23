@@ -124,6 +124,8 @@ fn depth_exit() {
 
 #[derive(Debug, Clone)]
 struct TableGrid {
+    /// fuwafuwapdf: the table's layout key, for [`WindowTables`].
+    table: usize,
     n_cols: u16,
     rows: Vec<usize>, // node ids
     cells: Vec<CellPlacement>,
@@ -3445,6 +3447,7 @@ fn build_table_placement(
     let col_widths = collect_col_widths(doc, table_idx)?;
     n_cols = n_cols.max(col_widths.len() as u16);
     Ok(TableGrid {
+        table: table_idx,
         n_cols,
         rows,
         cells,
@@ -3469,11 +3472,11 @@ fn finish_table_grid(doc: &LayoutSession<'_>, table_idx: usize, grid: TableGrid)
             ..grid
         }
     };
-    if let Some(WindowColumns::Apply(measured)) = &doc.document.window_columns {
+    if let Some(window) = doc.document.window_columns.get(table_idx) {
         // Each measurement vector was allocated from a u16 grid column count.
         grid.n_cols = grid
             .n_cols
-            .max(u16::try_from(measured.len()).expect("table column count"));
+            .max(u16::try_from(window.known_columns()).expect("table column count"));
     }
     grid
 }
@@ -3532,7 +3535,7 @@ fn merged_columns(doc: &LayoutSession<'_>, table_idx: usize, grid: &TableGrid) -
     let fixed = doc.nodes[table_idx].table_layout == TableLayoutValue::Fixed
         && !doc.table_style(table_idx).size().width.is_auto();
     if fixed
-        || doc.document.window_columns.is_some()
+        || doc.document.window_columns.get(table_idx).is_some()
         || table_writing_mode(doc, table_idx).is_vertical()
     {
         return Vec::new();
@@ -4315,8 +4318,12 @@ fn resolve_table_columns(
         vertical_row_widths(grid, &cell_max, pass.border_spacing_x, &floors)
     });
     normalize_fixed_cells(doc, grid, avail, pass.border_spacing_x);
+    let resolve = || resolve_fixed_column_widths(grid, avail, pass.overlap_width);
     ColumnSizing {
-        widths: resolve_fixed_column_widths(grid, avail, pass.overlap_width),
+        widths: match doc.document.window_columns.get(grid.table) {
+            Some(WindowColumns::Fixed(fixed)) => fixed.widths(avail, resolve),
+            _ => resolve(),
+        },
         vertical_rows,
     }
 }
@@ -4496,6 +4503,11 @@ pub(crate) struct ColumnContribution {
     preferred: f32,
     percentage: f32,
     stated_length: Option<f32>,
+    /// fuwafuwapdf: the length the first cell with one states, within the
+    /// cell's `min-width` and `max-width`.
+    first_length: Option<f32>,
+    /// fuwafuwapdf: a cell starts in the column.
+    starts: bool,
 }
 
 impl ColumnContribution {
@@ -4507,6 +4519,8 @@ impl ColumnContribution {
         if let Some(length) = other.stated_length {
             self.stated_length = Some(f32_max_compat(self.stated_length.unwrap_or(0.0), length));
         }
+        self.first_length = self.first_length.or(other.first_length);
+        self.starts |= other.starts;
     }
 
     fn preferred_width(self) -> f32 {
@@ -4528,42 +4542,90 @@ pub trait TableGlyphRecorder: std::fmt::Debug + Send + Sync {
     fn write(&self, source: usize, record: &[u8]);
 }
 
+/// fuwafuwapdf: what a cell that spans columns asks of them.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SpanMeasure {
+    start: u16,
+    span: u16,
+    minimum: f32,
+    preferred: f32,
+    /// The percentage its `width` states.
+    percentage: Option<f32>,
+    /// Whether its `width` is a length.
+    stated_length: bool,
+}
+
+/// What the cells of one table ask of its columns.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ColumnMeasures {
+    columns: Vec<ColumnContribution>,
+    /// The cells that span columns, in document order.
+    spans: Vec<SpanMeasure>,
+}
+
 /// Intrinsic column measurements shared by windows of a single horizontal table.
 #[derive(Clone, Debug, Default)]
 pub struct TableColumnMeasurements {
-    columns: std::sync::Arc<std::sync::Mutex<Vec<ColumnContribution>>>,
+    measures: std::sync::Arc<std::sync::Mutex<ColumnMeasures>>,
     pub(super) glyph_store: Option<std::sync::Arc<dyn TableGlyphRecorder>>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) enum WindowColumns {
     Measure(TableColumnMeasurements),
-    Apply(std::sync::Arc<[ColumnContribution]>),
+    Apply(std::sync::Arc<ColumnMeasures>),
+    /// fuwafuwapdf: the widths of a `table-layout: fixed` table, which its
+    /// first row gives.
+    Fixed(FixedTableColumns),
+}
+
+/// fuwafuwapdf: the tables of a document that is laid out a window of their
+/// rows at a time, by layout key.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct WindowTables(Vec<(usize, WindowColumns)>);
+
+impl WindowTables {
+    pub(crate) fn get(&self, table: usize) -> Option<&WindowColumns> {
+        self.0.iter().find(|(id, _)| *id == table).map(|(_, columns)| columns)
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &WindowColumns> {
+        self.0.iter().map(|(_, columns)| columns)
+    }
+
+    fn set(&mut self, table: usize, columns: WindowColumns) {
+        self.0.retain(|(id, _)| *id != table);
+        self.0.push((table, columns));
+    }
 }
 
 impl TableColumnMeasurements {
     /// Collect column constraints during layout of a fresh single-table window.
-    pub fn measure_window(&self, document: &mut crate::document::Document) {
-        document.window_columns = Some(WindowColumns::Measure(self.clone()));
+    pub fn measure_window(&self, document: &mut crate::document::Document, table: usize) {
+        document.window_columns.set(table, WindowColumns::Measure(self.clone()));
     }
 
     /// Collect column constraints and send reusable glyphs to this window's recorder.
     pub fn measure_window_with_recorder(
         &self,
         document: &mut crate::document::Document,
+        table: usize,
         recorder: std::sync::Arc<dyn TableGlyphRecorder>,
     ) {
-        document.window_columns = Some(WindowColumns::Measure(Self {
-            columns: self.columns.clone(),
-            glyph_store: Some(recorder),
-        }));
+        document.window_columns.set(
+            table,
+            WindowColumns::Measure(Self {
+                measures: self.measures.clone(),
+                glyph_store: Some(recorder),
+            }),
+        );
     }
 
     /// Finish the measurement pass and share its immutable columns across output windows.
     pub fn finish(self) -> MeasuredTableColumns {
-        let columns = self.columns.lock().unwrap();
+        let measures = std::mem::take(&mut *self.measures.lock().unwrap());
         MeasuredTableColumns {
-            columns: columns.as_slice().into(),
+            measures: std::sync::Arc::new(measures),
         }
     }
 }
@@ -4571,38 +4633,91 @@ impl TableColumnMeasurements {
 /// Column constraints for the output windows of a measured single table.
 #[derive(Clone, Debug)]
 pub struct MeasuredTableColumns {
-    columns: std::sync::Arc<[ColumnContribution]>,
+    measures: std::sync::Arc<ColumnMeasures>,
 }
 
 impl MeasuredTableColumns {
     /// Sum of preferred column widths before distribution into the table box.
     pub fn preferred_width(&self) -> f32 {
-        self.columns.iter().map(|column| column.preferred).sum()
+        self.measures.columns.iter().map(|column| column.preferred).sum()
+    }
+
+    /// fuwafuwapdf: whether some cell starts in every column. A column where
+    /// none does can leave a table that is laid out whole.
+    pub fn every_column_starts(&self) -> bool {
+        self.measures.columns.iter().all(|column| column.starts)
     }
 
     /// Use the measured constraints during layout of a fresh single-table window.
-    pub fn apply_to_window(&self, document: &mut crate::document::Document) {
-        document.window_columns = Some(WindowColumns::Apply(self.columns.clone()));
+    pub fn apply_to_window(&self, document: &mut crate::document::Document, table: usize) {
+        document.window_columns.set(table, WindowColumns::Apply(self.measures.clone()));
+    }
+}
+
+/// fuwafuwapdf: the column widths of a `table-layout: fixed` table, kept from
+/// the window that has its first row for the windows that do not.
+#[derive(Clone, Debug, Default)]
+pub struct FixedTableColumns {
+    /// The width the columns share, and their widths.
+    widths: std::sync::Arc<std::sync::Mutex<Option<(f32, Vec<f32>)>>>,
+}
+
+impl FixedTableColumns {
+    /// Take the widths from this window, or give it those of an earlier one.
+    pub fn apply_to_window(&self, document: &mut crate::document::Document, table: usize) {
+        document.window_columns.set(table, WindowColumns::Fixed(self.clone()));
+    }
+
+    /// Forget the widths: the next window has the first row.
+    pub fn clear(&self) {
+        *self.widths.lock().unwrap() = None;
+    }
+
+    fn widths(&self, avail: f32, resolve: impl FnOnce() -> Vec<f32>) -> Vec<f32> {
+        let mut kept = self.widths.lock().unwrap();
+        match &*kept {
+            Some((width, widths)) if *width == avail => widths.clone(),
+            Some(_) => resolve(),
+            None => {
+                let widths = resolve();
+                *kept = Some((avail, widths.clone()));
+                widths
+            }
+        }
     }
 }
 
 impl WindowColumns {
-    fn combine(&self, columns: &mut [ColumnContribution]) {
+    /// How many columns the table is known to have.
+    fn known_columns(&self) -> usize {
+        match self {
+            Self::Measure(_) => 0,
+            Self::Apply(measured) => measured.columns.len(),
+            Self::Fixed(fixed) => {
+                fixed.widths.lock().unwrap().as_ref().map_or(0, |(_, widths)| widths.len())
+            }
+        }
+    }
+
+    fn combine(&self, columns: &mut [ColumnContribution], spans: &mut Vec<SpanMeasure>) {
         match self {
             Self::Measure(measurements) => {
-                let mut measured = measurements.columns.lock().unwrap();
-                if measured.len() < columns.len() {
-                    measured.resize(columns.len(), ColumnContribution::default());
+                let mut measured = measurements.measures.lock().unwrap();
+                if measured.columns.len() < columns.len() {
+                    measured.columns.resize(columns.len(), ColumnContribution::default());
                 }
-                for (total, &column) in measured.iter_mut().zip(columns.iter()) {
+                for (total, &column) in measured.columns.iter_mut().zip(columns.iter()) {
                     total.merge(column);
                 }
+                measured.spans.extend_from_slice(spans);
             }
             Self::Apply(measured) => {
-                for (column, &total) in columns.iter_mut().zip(measured.iter()) {
+                for (column, &total) in columns.iter_mut().zip(measured.columns.iter()) {
                     column.merge(total);
                 }
+                spans.clone_from(&measured.spans);
             }
+            Self::Fixed(_) => {}
         }
     }
 }
@@ -4625,15 +4740,15 @@ fn resolve_column_widths(
 
     // (C.1) Aggregate colspan==1
     let mut contributions = vec![ColumnContribution::default(); n];
-    let measured_columns = match &doc.document.window_columns {
-        Some(WindowColumns::Apply(columns)) if !vertical_writing => columns.len(),
-        _ => 0,
-    };
-    for (i, cell) in grid.cells.iter().enumerate() {
+    let measured = matches!(
+        doc.document.window_columns.get(grid.table),
+        Some(WindowColumns::Apply(_))
+    ) && !vertical_writing;
+    for cell in &grid.cells {
         // The document-wide pass already measured this cell and every other
-        // single-column cell on this track, including rows outside this window.
-        if cell.col_span == 1 && usize::from(cell.col_start) < measured_columns {
-            continue;
+        // one of the table, including rows outside this window.
+        if measured {
+            break;
         }
         #[cfg(test)]
         tests::AUTHORED_LENGTH_CELL_VISITS.with(|count| count.set(count.get() + 1));
@@ -4643,7 +4758,20 @@ fn resolve_column_widths(
             vertical_maxima.push(preferred);
         }
         if cell.col_span > 1 {
-            spans.push((i, cell.col_start, cell.col_span, minimum, preferred));
+            spans.push(SpanMeasure {
+                start: cell.col_start,
+                span: cell.col_span,
+                minimum,
+                preferred,
+                percentage: match cell.specified_width.expand() {
+                    ExpandedDimension::Percent(percent) => Some(percent),
+                    _ => None,
+                },
+                stated_length: matches!(
+                    cell.specified_width.expand(),
+                    ExpandedDimension::Length(_)
+                ),
+            });
             for column in contributions
                 .iter_mut()
                 .skip(usize::from(cell.col_start))
@@ -4665,11 +4793,18 @@ fn resolve_column_widths(
                     0.0
                 },
                 stated_length: matches!(width, ExpandedDimension::Length(_)).then_some(preferred),
+                first_length: matches!(width, ExpandedDimension::Length(_))
+                    .then(|| resolve_dimension(cell.specified_width, None))
+                    .flatten()
+                    .map(|width| within_cell_width_limits(doc, cell.node_id, width)),
+                starts: true,
             });
+        } else if c < n {
+            contributions[c].starts = true;
         }
     }
-    if let Some(window) = &doc.document.window_columns {
-        window.combine(&mut contributions);
+    if let Some(window) = doc.document.window_columns.get(grid.table) {
+        window.combine(&mut contributions, &mut spans);
     }
     let mut col_min: Vec<_> = contributions.iter().map(|column| column.minimum).collect();
     let mut col_max: Vec<_> = contributions
@@ -4685,6 +4820,9 @@ fn resolve_column_widths(
         .map(|column| column.stated_length.is_some())
         .collect();
     let occupied: Vec<bool> = contributions.iter().map(|column| column.occupied).collect();
+    // (C.3) Cell length preferences, shared by each column.
+    let col_len: Vec<Option<f32>> =
+        contributions.iter().map(|column| column.first_length).collect();
     drop(contributions);
     let mut col_min_full = col_min.clone();
     let mut col_max_full = col_max.clone();
@@ -4710,17 +4848,16 @@ fn resolve_column_widths(
     // state none, and the minimum and the maximum are then shared out as
     // widths of the spanned columns, a length-sized cell also growing columns
     // that state a length.
-    spans.sort_by_key(|&(_, start, span, _, _)| (span, start));
-    for (i, col_start, span, minimum, preferred) in spans {
-        let s = col_start as usize;
+    spans.sort_by_key(|cell| (cell.span, cell.start));
+    for SpanMeasure { start, span, minimum, preferred, percentage, stated_length } in spans {
+        let s = start as usize;
         let e = (s + span as usize).min(n);
         if s >= e {
             continue;
         }
         // The spanned columns' separated gaps already give the cell room.
         let gaps = spacing * (e - s - 1) as f32;
-        let cell = &grid.cells[i];
-        if let ExpandedDimension::Percent(p) = cell.specified_width.expand() {
+        if let Some(p) = percentage {
             // What the cell's percentage asks for beyond the percentages its
             // columns already state goes to the columns that state none, in
             // proportion to their max-content widths (equally when those are
@@ -4761,7 +4898,7 @@ fn resolve_column_widths(
             &col_max_full[s..e],
             &col_pct[s..e],
             &authored_length[s..e],
-            matches!(cell.specified_width.expand(), ExpandedDimension::Length(_)),
+            stated_length,
         );
         for (column, maximum) in (s..e).zip(maximums) {
             col_max_full[column] = f32_max_compat(
@@ -4771,19 +4908,6 @@ fn resolve_column_widths(
         }
     }
 
-    // (C.3) Cell length preferences, shared by each column.
-    let mut col_len: Vec<Option<f32>> = vec![None; n];
-    for cell in &grid.cells {
-        let c = cell.col_start as usize;
-        if cell.col_span == 1
-            && c < n
-            && matches!(cell.specified_width.expand(), ExpandedDimension::Length(_))
-            && col_len[c].is_none()
-        {
-            col_len[c] = resolve_dimension(cell.specified_width, None)
-                .map(|width| within_cell_width_limits(doc, cell.node_id, width));
-        }
-    }
     for c in 0..n {
         if let Some(l) = col_len[c] {
             if vertical_writing {
@@ -5192,6 +5316,7 @@ fn without_collapsed_rows(grid: &TableGrid, collapsed: &[bool]) -> TableGrid {
         })
         .collect();
     TableGrid {
+        table: grid.table,
         n_cols: grid.n_cols,
         rows: grid
             .rows
@@ -5238,6 +5363,7 @@ fn without_collapsed_columns(
         })
         .collect();
     TableGrid {
+        table: grid.table,
         n_cols: shown,
         rows: grid.rows.clone(),
         cells,

@@ -90,6 +90,7 @@ pub(super) fn table_grid(
         return Ok(finish_table_grid(doc, table_idx, grid));
     };
     let mut grid = TableGrid {
+        table: table_idx,
         n_cols: template.n_cols,
         rows: template.rows.clone(),
         cells: template.cells.clone(),

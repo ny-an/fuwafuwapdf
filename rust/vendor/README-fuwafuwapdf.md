@@ -157,6 +157,29 @@ Changes that no switch controls:
   - `shodo` `mapping.rs` `text_to_dom`: a paragraph of a few parts is looked
     through without an index.
 
+`raikiri-html/` is raikiri-html 0.0.11 from crates.io (MIT OR Apache-2.0),
+without its tests, benches and examples. Changed, for long tables drawn a
+window of rows at a time:
+
+- `src/render/row_windows.rs` (new): a document with a table of many rows is
+  cascaded whole, then laid out some 2,000 cells at a time. A window is a copy
+  of the part of the document it lays out. The next one begins with the row
+  that the one before has at the top of a page, and both lay that page out: if
+  they do not place everything on it alike, or something in the document could
+  depend on rows left out, the document is laid out whole as before.
+- `src/document_layout/row_windows.rs` (new) `layout_in_row_windows` hands the
+  pages of each window to a `PageSink`, and `document_layout/streaming.rs`
+  `deliver_window`, `StreamSummary::of_windows` do so with what streaming has.
+- `src/render/first_page.rs` `probe_first_window`: the first page's `@page`
+  context is found with the first window.
+- `raikiri-dom` `layout/table.rs` `TableColumnMeasurements`,
+  `MeasuredTableColumns`, `FixedTableColumns` and `Document::window_columns`:
+  the columns of a window are as wide as those of the whole table, which are
+  measured before, a window at a time too.
+- `fulgur-raikiri` `src/stream.rs` `render_in_row_windows` paints them with the
+  sink of its streaming renderer, for documents with `RenderOptions::row_windows`
+  cells in long tables (6,000, or none for images).
+
 `fontique/` is fontique 0.11.1 from crates.io (Apache-2.0 OR MIT), without its
 examples, with this change: with fontconfig, the fonts of a generic family are
 looked up when a document first asks for that family, not those of all eight

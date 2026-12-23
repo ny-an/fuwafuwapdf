@@ -4,12 +4,14 @@ mod dom_view;
 mod inline_svg;
 mod navigation;
 mod page;
+mod row_windows;
 mod running;
 mod streaming;
 
 pub use dom_view::DomView;
 pub use navigation::{Anchor, AnchorIndex, Link};
 pub use page::PlacedRunningElement;
+pub use row_windows::layout_in_row_windows;
 pub use page::{ImageContent, InlineSvg, Page, PageGeometry, PageMode, PlacedImage, RasterImage};
 pub use running::RunningElementLayout;
 #[cfg(feature = "streaming-diagnostics")]
@@ -278,6 +280,21 @@ pub(crate) fn layout_resumed<'r>(
         PipelineRun::NotResumed => return Ok(None),
     };
     out.svg = svg;
+    if signal.as_ref().is_some_and(|signal| signal.is_aborted()) {
+        return Ok(Some(LayoutStatus::Aborted));
+    }
+    let layout = completed_layout(out, max_running_layout_entries);
+    if signal.as_ref().is_some_and(|signal| signal.is_aborted()) {
+        return Ok(Some(LayoutStatus::Aborted)); // cov:ignore: needs the abort signal to fire while the running elements are indexed
+    }
+    Ok(Some(LayoutStatus::Completed(layout)))
+}
+
+/// The layout with the pages of `out`, with what its pages share.
+fn completed_layout(
+    mut out: Box<PipelineOutput>,
+    max_running_layout_entries: usize,
+) -> DocumentLayout {
     // A paragraph or subtree is reported once, however many of the page
     // layouts it appears in.
     let layouts = std::iter::once((&out.document, &out.cascade)).chain(
@@ -307,9 +324,6 @@ pub(crate) fn layout_resumed<'r>(
             )
             .node_id(Some(node))
         }));
-    if signal.as_ref().is_some_and(|signal| signal.is_aborted()) {
-        return Ok(Some(LayoutStatus::Aborted));
-    }
     let rendered = navigation::build_rendered(&out);
     let anchors = navigation::build_anchors(DomView::new(&out.document), &out);
     let running = build_running_index(&out);
@@ -322,17 +336,14 @@ pub(crate) fn layout_resumed<'r>(
     let caches = (0..=out.continuations.len())
         .map(|_| DocumentCaches::new(svg_shared.clone(), running.clone()))
         .collect();
-    if signal.as_ref().is_some_and(|signal| signal.is_aborted()) {
-        return Ok(Some(LayoutStatus::Aborted)); // cov:ignore: needs the abort signal to fire while the running elements are indexed
-    }
-    Ok(Some(LayoutStatus::Completed(DocumentLayout {
+    DocumentLayout {
         out,
         anchors,
         rendered,
         running,
         running_layouts,
         caches,
-    })))
+    }
 }
 
 /// Reports about nodes, in the order first reported, with one report per

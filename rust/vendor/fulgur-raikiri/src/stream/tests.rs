@@ -42,6 +42,7 @@ fn discarding_staged_pages_allows_repainting_from_page_zero() {
         lang: None,
         document_url: &url,
         outline: config.effective_bookmarks().then(OutlineBuilder::default),
+        in_windows: false,
         pages: Vec::new(),
         failure: Rc::new(RefCell::new(None)),
     };

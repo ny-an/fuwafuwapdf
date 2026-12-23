@@ -124,7 +124,7 @@ fn is_flow_block_container(computed: &ComputedValues) -> bool {
 
 /// Whether an element with these computed values takes the height of its
 /// content.
-fn has_content_height(computed: &ComputedValues) -> bool {
+pub(crate) fn has_content_height(computed: &ComputedValues) -> bool {
     let unset = |value: &ComputedLengthPercentageOrAuto| {
         matches!(value, ComputedLengthPercentageOrAuto::Auto)
             || matches!(value, ComputedLengthPercentageOrAuto::Px(px) if *px == 0.0)

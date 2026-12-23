@@ -73,7 +73,7 @@ impl PageLayout<'_, '_> {
     }
 
     /// Whether two pages of the run can have page areas of different sizes.
-    fn page_areas_can_differ(&self) -> bool {
+    pub(super) fn page_areas_can_differ(&self) -> bool {
         self.page_geometries_of_the_run().is_none_or(|geometries| {
             differ(
                 geometries

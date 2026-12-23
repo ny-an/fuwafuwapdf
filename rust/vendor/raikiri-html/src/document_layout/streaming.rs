@@ -2335,9 +2335,51 @@ fn deliver<S: PageSink>(
     Ok(Delivery::Done)
 }
 
+/// fuwafuwapdf: hand `pages` of `laid_out`, a window of the document, to
+/// `sink`, with those of `events` that belong to them.
+pub(super) fn deliver_window<S: PageSink>(
+    sink: &mut S,
+    laid_out: &DocumentLayout,
+    events: Vec<ConsumerPropertyEvent>,
+    pages: std::ops::Range<u32>,
+    page_count_placeholder: Option<u32>,
+) -> Result<(), RenderError> {
+    let (mut by_page, _) = events_by_first_page(laid_out, events);
+    let mut delivered = pages.start;
+    deliver(
+        sink,
+        laid_out,
+        &mut by_page,
+        &mut delivered,
+        pages.end,
+        page_count_placeholder,
+        None,
+    )?;
+    Ok(())
+}
+
+impl StreamSummary {
+    /// fuwafuwapdf: the summary of a document whose last window is `last`,
+    /// without its anchors. The first `deferred` pages were drawn before the
+    /// page count was known.
+    pub(super) fn of_windows(
+        last: &DocumentLayout,
+        deferred: u32,
+    ) -> Result<Option<Self>, RenderError> {
+        let boxes = page_count_margin_boxes(last, deferred, None)?;
+        Ok(boxes.map(|(page_count_margin_boxes, running, layouts)| Self {
+            page_count: last.page_count(),
+            page_count_margin_boxes,
+            page_count_running_elements: running,
+            page_count_running_layouts: layouts,
+            ..Self::default()
+        }))
+    }
+}
+
 /// The number standing for the page count on pages delivered before it is
 /// known: all nines, with as many digits as the page limit has.
-fn page_count_placeholder(config: &LayoutConfig) -> u32 {
+pub(super) fn page_count_placeholder(config: &LayoutConfig) -> u32 {
     let digits = config
         .limits
         .max_document_pages

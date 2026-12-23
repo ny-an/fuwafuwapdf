@@ -168,7 +168,7 @@ fn run(argv: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             layout_height,
         );
         let html = inject_head(&source, &format!("<style>{css}</style>"));
-        Ok(fuwafuwapdf::render(&html, &base, &config(title.as_deref()), user_css.as_deref())?)
+        Ok(fuwafuwapdf::render_one_page(&html, &base, &config(title.as_deref()), user_css.as_deref())?)
     };
 
     let scale = zoom * 96.0 / 72.0; // PDF points -> output px

@@ -96,6 +96,7 @@ pub(super) fn render_prepared(
                 lang: None,
                 document_url,
                 outline: config.effective_bookmarks().then(OutlineBuilder::default),
+                in_windows: false,
                 pages: Vec::new(),
                 failure: Rc::clone(&failure),
             };
@@ -130,6 +131,64 @@ pub(super) fn render_prepared(
     )
 }
 
+/// fuwafuwapdf: draw `document` a window of the rows of its long tables at a
+/// time, or give `None` when it has to be laid out whole (see
+/// [`raikiri_html::layout_in_row_windows`]).
+pub(super) fn render_in_row_windows(
+    document: &raikiri_html::HtmlDocument,
+    resources: &RenderResources<'_>,
+    document_url: &url::Url,
+    config: &Config,
+    renderer: &crate::Renderer<'_>,
+) -> Result<Option<Vec<u8>>> {
+    let Some(least_cells) = renderer.options.row_windows else {
+        return Ok(None);
+    };
+    if config.effective_tagging() {
+        return Ok(None);
+    }
+    let options = &renderer.options;
+    let failure = Rc::new(RefCell::new(None));
+    let registrations = if config.effective_bookmarks() {
+        bookmarks::registrations()
+    } else {
+        Vec::new()
+    };
+    let sink = PdfSink {
+        resources,
+        config,
+        painter: None,
+        lang: None,
+        document_url,
+        outline: config.effective_bookmarks().then(OutlineBuilder::default),
+        in_windows: true,
+        pages: Vec::new(),
+        failure: Rc::clone(&failure),
+    };
+    // The sink takes the events: the observer only goes with the registrations.
+    let mut unused = BookmarkCollector::default();
+    let mut layout_options = raikiri_html::LayoutOptions::new()
+        .resources(resources)
+        .svg_rendering(options.svg_rendering)
+        .svg_raster_scale(options.svg_raster_scale);
+    if config.effective_bookmarks() {
+        layout_options = layout_options.consumer_properties(&registrations, &mut unused);
+    }
+    let rendered = raikiri_html::layout_in_row_windows(
+        document,
+        least_cells,
+        page_defaults(config),
+        LayoutConfig::default(),
+        layout_options,
+        sink,
+    );
+    match rendered {
+        Ok(Some(pdf)) => pdf.map(Some),
+        Ok(None) => Ok(None),
+        Err(error) => Err(failure.take().unwrap_or_else(|| layout_error(error))),
+    }
+}
+
 fn layout_error(error: raikiri_traits::RenderError) -> Error {
     Error::Layout(error.to_string())
 }
@@ -154,6 +213,8 @@ struct PdfSink<'a, 'u> {
     lang: Option<String>,
     document_url: &'u url::Url,
     outline: Option<OutlineBuilder>,
+    /// fuwafuwapdf: whether pages come from windows of the document.
+    in_windows: bool,
     pages: Vec<PendingPage>,
     /// A painting error, kept because the sink can only report IO errors.
     failure: Rc<RefCell<Option<Error>>>,
@@ -195,6 +256,9 @@ impl<'a> PdfSink<'a, '_> {
         };
         let internal_links = painter.page(&page, shown, &targets)?;
         if let Some(outline) = &mut self.outline {
+            if self.in_windows {
+                outline.forget_positions();
+            }
             outline.add_page(&page);
             let mut collector = BookmarkCollector::default();
             for event in events {

@@ -197,6 +197,10 @@ impl Run<'_, '_> {
         page_box: PageBox,
     ) -> Result<(CascadeResult, PageBox), RenderError> {
         let media_context = &self.config.media_context;
+        // fuwafuwapdf: the first window alone tells the first page's name.
+        if let Some(least_cells) = self.windowing.least_cells.get() {
+            return self.probe_first_window(dom, first_query, first_cascade, page_box, least_cells);
+        }
         let mut resolved_initial_context = resolve_initial_page_context(
             dom,
             first_query.page_name.as_ref().map(ToString::to_string),
@@ -216,6 +220,48 @@ impl Run<'_, '_> {
             resolved_initial_context.cascade,
             resolved_initial_context.page_box,
         ))
+    }
+
+    /// fuwafuwapdf: [`Self::probe_initial_page_context`] with a copy of the
+    /// first window of the document, whose plan it leaves in
+    /// [`Run::windowing`].
+    fn probe_first_window(
+        &self,
+        dom: &raikiri_dom::Document,
+        first_query: &mut PageContextQuery,
+        first_cascade: CascadeResult,
+        page_box: PageBox,
+        least_cells: usize,
+    ) -> Result<(CascadeResult, PageBox), RenderError> {
+        let plan = super::row_windows::Plan::new(dom, &first_cascade, least_cells);
+        *self.windowing.plan.borrow_mut() = plan;
+        let plan = self.windowing.plan.borrow();
+        let Some(plan) = &*plan else {
+            return Ok((first_cascade, page_box));
+        };
+        let mut window = plan.first_part(dom, &first_cascade);
+        let resolved = resolve_initial_page_context(
+            &mut window.document,
+            first_query.page_name.as_ref().map(ToString::to_string),
+            window.cascade,
+            page_box,
+            InitialPageProbeResources::new(Some(self.resolver), self.base_url),
+            |page_name, cascade| {
+                first_query.page_name = page_name.map(Atom::from);
+                let page = cascade_page_for_query(
+                    self.tree,
+                    cascade,
+                    &self.config.media_context,
+                    first_query,
+                );
+                let page_box = page_box_for_page(&page, self.defaults);
+                (page, page_box)
+            },
+        )
+        .map_err(map_initial_page_context_error)?;
+        let mut whole = first_cascade;
+        whole.replace_page(resolved.cascade.page.clone());
+        Ok((whole, resolved.page_box))
     }
 
     /// Warn about each `@font-face` family in `skipped`, which had no usable
