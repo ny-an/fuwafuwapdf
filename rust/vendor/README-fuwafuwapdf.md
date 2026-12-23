@@ -162,6 +162,22 @@ examples, with this change: with fontconfig, the fonts of a generic family are
 looked up when a document first asks for that family, not those of all eight
 at the start (`backend/fontconfig.rs` `generic`, `collection/mod.rs`).
 
+Only on Windows, to match wkhtmltopdf for Windows (Qt 4 on GDI). Without
+`shodo::windows::FONTS`, which `../src/windows.rs` sets there, nothing changes:
+
+- `shodo` `src/windows.rs` (new) and `font/matching.rs`: fonts for characters
+  that the element's fonts lack, tried before and after the one DirectWrite
+  proposes (it proposes none for `①` or `〜`); what `monospace`, `Helvetica`,
+  `Times` and `Courier` are; and GDI's family names (`Yu Gothic Medium`,
+  `Arial Black`), which DirectWrite does not know as families.
+- `shodo` `font/metrics.rs`: line heights from the `OS/2` Windows metrics and
+  the `VDMX` table, as GDI's `GetTextMetrics` gives them, and
+  `shape/window.rs`: glyphs a whole number of pixels apart.
+- `fulgur-raikiri` `WK_GDI_BOLD` and `paint/mod.rs` `paint_glyph_run`: a
+  synthetic bold widens the glyphs to the left only.
+- `fulgur-raikiri` `src/bundle.rs` `drive_file`: `C:\a.png` and `C:/a.png` in
+  a document are local files, not URLs of a scheme `c`.
+
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
 run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`

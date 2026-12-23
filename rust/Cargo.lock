@@ -817,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "fuwafuwapdf"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "encoding_rs",
@@ -833,6 +833,7 @@ dependencies = [
  "regex-lite",
  "rquickjs",
  "shodo",
+ "windows-sys 0.61.2",
  "yeslogic-fontconfig-sys",
 ]
 

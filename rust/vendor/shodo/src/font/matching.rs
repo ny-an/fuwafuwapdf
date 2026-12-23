@@ -700,6 +700,13 @@ impl FontCollection {
                 return Some(found);
             }
         }
+        // fuwafuwapdf: the fonts wkhtmltopdf tries on Windows.
+        let windows = crate::windows::FONTS.get();
+        for name in windows.into_iter().flat_map(|fonts| &fonts.first) {
+            if let Some(found) = self.named_match(name, query, cluster) {
+                return Some(found);
+            }
+        }
         let fallback_names = {
             let mut state = self.root().state();
             self.root().ensure_system(&mut state);
@@ -741,6 +748,11 @@ impl FontCollection {
                 return Some(found);
             }
         }
+        for name in windows.into_iter().flat_map(|fonts| &fonts.last) {
+            if let Some(found) = self.named_match(name, query, cluster) {
+                return Some(found);
+            }
+        }
         // Last resort is deterministic registration order, still whole-cluster.
         self.registered_match(None, query, cluster).or_else(|| {
             self.layer
@@ -771,6 +783,12 @@ impl FontCollection {
         let mut state = root.state();
         if let Some(names) = state.generics.get(&generic) {
             return names.clone();
+        }
+        // fuwafuwapdf: `monospace` as wkhtmltopdf has it on Windows.
+        if generic == GenericFamily::Monospace
+            && let Some(name) = crate::windows::FONTS.get().and_then(|fonts| fonts.monospace)
+        {
+            return vec![name.to_owned()];
         }
         root.ensure_system(&mut state);
         let native = match generic {
@@ -866,7 +884,17 @@ impl FontCollection {
     fn native_candidates(&self, name: &str) -> Vec<Candidate> {
         let mut state = self.state();
         self.ensure_system(&mut state);
-        let Some(family) = state.native.family_by_name(name) else {
+        // fuwafuwapdf: on Windows, also the names that GDI has for fonts.
+        let mut gdi_family = false;
+        let family = state.native.family_by_name(name).or_else(|| {
+            crate::windows::FONTS.get()?;
+            if let Some(other) = crate::windows::substitute(name) {
+                return state.native.family_by_name(other);
+            }
+            gdi_family = true;
+            crate::windows::wider_families(name).find_map(|wider| state.native.family_by_name(wider))
+        });
+        let Some(family) = family else {
             return vec![];
         };
         let mut result = Vec::new();
@@ -880,6 +908,12 @@ impl FontCollection {
                 continue;
             };
             let data = FontData::new(blob, info.index());
+            if gdi_family
+                && !FontRef::from_index(data.data.as_ref(), data.index)
+                    .is_ok_and(|font| crate::windows::is_gdi_family(&font, name))
+            {
+                continue;
+            }
             #[cfg(test)]
             matching_tests::record_native_face_id_lookup();
             let index = state

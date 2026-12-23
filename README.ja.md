@@ -32,7 +32,9 @@ Linux では fontconfig とフォントを入れておきます。
 sudo apt install fontconfig fonts-ipaexfont   # Alpine なら apk add fontconfig font-noto-cjk
 ```
 
-対応：Linux（x86_64・arm64、glibc・musl）、macOS（Intel・Apple シリコン）。Windows では Python 版の 0.1.9 が入ります。
+対応：Linux（x86_64・arm64、glibc・musl）、macOS（Intel・Apple シリコン）、Windows（x86_64）。
+
+Windows で追加に入れるものはありません。フォントの指定がない文字は、Windows 用の wkhtmltopdf と同じく Times New Roman と MS UI Gothic で出ます。
 
 ### Docker
 
@@ -73,6 +75,8 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
     'env'     => [],
 ],
 ```
+
+Windows では `py -m venv C:\fuwafuwapdf` と `C:\fuwafuwapdf\Scripts\pip install fuwafuwapdf` で入れ、`binary` に `C:\fuwafuwapdf\Scripts\fuwafuwapdf.exe` と `fuwafuwapdf-image.exe` を指定します。
 
 `PDF::loadView()` も `setOption()` も、今のコードのまま動きます。
 
@@ -131,6 +135,7 @@ Rust 1.89 以上が要ります。帳票の見た目の比較は `rust/tests/rea
 
 ## 変更履歴
 
+- **0.4.0** 64 bit の Windows に対応し、見た目を Windows 用の wkhtmltopdf に合わせた。数ページの帳票は約 1 割速く、長い表のメモリは約 2 割減った
 - **0.3.0** 目次（`toc`）、複数の入力のしおり、`--cookie`・`--copies` などのオプションに対応。用紙より広い表は wkhtmltopdf と同じ割合で縮む。入力欄・箇条書き・斜体の見た目を合わせた。長い表のメモリを約 1 割減らした。Docker イメージを追加
 - **0.2.4** `--header-html`・`--footer-html` に対応。`position: fixed` を wkhtmltopdf と同じく 1 回だけ出すようにした。リンクの範囲を文字に合わせた。長い表の時間を半分にした
 - **0.2.3** `--fuwafuwapdf-modern` を追加。画像の罫線がにじまないようにした

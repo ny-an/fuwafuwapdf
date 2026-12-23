@@ -86,8 +86,21 @@ fn key(mut url: Url) -> Url {
 /// fuwafuwapdf: whether images are left out (`--no-images`).
 pub static NO_IMAGES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// fuwafuwapdf: the file a Windows path in a document names. `C:\a.png` and
+/// `C:/a.png` parse as URLs of the scheme `c`.
+pub(crate) fn drive_file(url: &Url) -> Option<Url> {
+    if !cfg!(windows) || url.scheme().len() != 1 {
+        return None;
+    }
+    let path = url.path().replace('\\', "/");
+    Url::parse(&format!("file:///{}:/{}", url.scheme(), path.trim_start_matches('/'))).ok()
+}
+
 impl NetworkProvider for Sandbox {
-    fn fetch_one_hop(&self, request: Request) -> std::result::Result<FetchOutcome, NetworkError> {
+    fn fetch_one_hop(&self, mut request: Request) -> std::result::Result<FetchOutcome, NetworkError> {
+        if let Some(file) = drive_file(&request.url) {
+            request.url = file;
+        }
         // fuwafuwapdf: `--no-images`.
         if NO_IMAGES.load(std::sync::atomic::Ordering::Relaxed)
             && matches!(request.kind, raikiri_traits::policy::ResourceKind::Image | raikiri_traits::policy::ResourceKind::Svg)
