@@ -839,7 +839,7 @@ pub(crate) struct IfcState {
 pub(crate) struct RetainedParagraphs {
     pub(crate) key: RetainedKey,
     /// Each root with its paragraph, in ascending index order.
-    pub(crate) roots: Vec<(usize, IfcRoot)>,
+    pub(crate) roots: Vec<(usize, Box<IfcRoot>)>,
 }
 
 /// What a set of retained paragraphs was built from. Document mutations drop

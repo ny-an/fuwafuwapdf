@@ -64,8 +64,8 @@ def main():
       'include Apache ECharts. fuwafuwapdf itself is MIT-licensed (LICENSE).\n\n'
       'Crates under MPL-2.0 (cssparser, cssparser-macros, dtoa-short, selectors) '
       'are used unmodified; their source code is available from crates.io at the '
-      'versions listed. The vendored fulgur-raikiri, raikiri-dom, raikiri-style and '
-      'shodo crates are modified; their modified source is in rust/vendor of '
+      'versions listed. The vendored fontique, fulgur-raikiri, raikiri-dom, '
+      'raikiri-style and shodo crates are modified; their modified source is in rust/vendor of '
       'https://github.com/ny-an/fuwafuwapdf.\n\n')
     w('## Apache ECharts\n\n')
     for name in ('NOTICE', 'LICENSE'):

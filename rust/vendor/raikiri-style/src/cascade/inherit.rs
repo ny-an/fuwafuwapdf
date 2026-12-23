@@ -56,6 +56,12 @@ use triomphe::Arc as PseudoValueArc;
 /// them without making a miss expensive.
 const SIBLING_SHARE_SLOTS: usize = 4;
 
+/// fuwafuwapdf: number of parents whose children each depth remembers. The
+/// cells of a table alternate between the columns' few styles, so the text
+/// in them changes its parent on every cell: with one parent a depth, the
+/// text of every cell got values of its own, 1.8 KB each.
+const SHARED_PARENTS: usize = 8;
+
 /// The default bound on the heap the sharing sources of every depth hold at
 /// once: each source's boxed input and its buffers' capacities, though not
 /// what its declarations own beyond their inline size. A node that would pass
@@ -95,10 +101,11 @@ struct SiblingShareCache {
 /// The inputs the walk holds besides the one it is resolving: the sharing
 /// sources of every depth, within a budget, and spares.
 struct InputStore {
-    /// Indexed by tree depth. The walk is depth-first, so while a parent's
-    /// children are being visited, deeper slots belong to their subtrees and
-    /// this depth's slot stays bound to that parent.
-    caches: Vec<SiblingShareCache>,
+    /// Indexed by tree depth, at most [`SHARED_PARENTS`] each, the one used
+    /// last first. The walk is depth-first, so while a parent's children are
+    /// being visited, deeper slots belong to their subtrees and this depth's
+    /// first cache stays bound to that parent.
+    caches: Vec<Vec<SiblingShareCache>>,
     /// The bytes the sources hold, counted by [`Self::cost`].
     held_bytes: usize,
     /// The most the sources may hold; see [`SHARE_RETENTION_BUDGET`].
@@ -142,24 +149,34 @@ impl InputStore {
         }
     }
 
-    /// The share cache of `depth`, bound to `parent`. A cache bound to another
-    /// parent gives its sources back first.
+    /// The share cache of `depth` bound to `parent`, moved to the front. The
+    /// cache used longest ago makes room for a new parent, giving its sources
+    /// back first.
     fn cache_for(&mut self, depth: usize, parent: StyleNodeId) -> &SiblingShareCache {
         if self.caches.len() <= depth {
-            self.caches
-                .resize_with(depth + 1, SiblingShareCache::default);
+            self.caches.resize_with(depth + 1, Vec::new);
         }
-        if self.caches[depth].parent != Some(parent) {
-            self.caches[depth].parent = Some(parent);
-            self.caches[depth].next = 0;
+        let caches = &mut self.caches[depth];
+        let found = caches.iter().position(|cache| cache.parent == Some(parent));
+        if let Some(found) = found {
+            caches[..=found].rotate_right(1);
+        } else {
+            let mut cache = if caches.len() < SHARED_PARENTS {
+                SiblingShareCache::default()
+            } else {
+                caches.pop().unwrap_or_default()
+            };
+            cache.parent = Some(parent);
+            cache.next = 0;
             for slot in 0..SIBLING_SHARE_SLOTS {
-                if let Some(source) = self.caches[depth].sources[slot].take() {
+                if let Some(source) = cache.sources[slot].take() {
                     self.held_bytes -= source.bytes;
                     self.give_back(source.input);
                 }
             }
+            self.caches[depth].insert(0, cache);
         }
-        &self.caches[depth]
+        &self.caches[depth][0]
     }
 
     /// Remembers `input`, which `id` was resolved from, in the share cache of
@@ -173,9 +190,9 @@ impl InputStore {
         id: StyleNodeId,
         input: Box<ElementInput>,
     ) {
-        debug_assert_eq!(self.caches[depth].parent, Some(share_parent));
+        debug_assert_eq!(self.caches[depth][0].parent, Some(share_parent));
         let bytes = Self::cost(&input);
-        let cache = &self.caches[depth];
+        let cache = &self.caches[depth][0];
         let evicted_bytes = cache.sources[cache.next]
             .as_ref()
             .map_or(0, |source| source.bytes);
@@ -184,7 +201,7 @@ impl InputStore {
             return;
         }
         self.held_bytes = self.held_bytes - evicted_bytes + bytes;
-        let cache = &mut self.caches[depth];
+        let cache = &mut self.caches[depth][0];
         let slot = cache.next;
         cache.next = (slot + 1) % SIBLING_SHARE_SLOTS;
         if let Some(evicted) = cache.sources[slot].replace(ShareSource { id, input, bytes }) {
@@ -223,6 +240,9 @@ pub(crate) struct WalkOptions<'a> {
     /// results. Tests turn it off for the reference the shared walk must
     /// reproduce exactly.
     pub(crate) sibling_sharing: bool,
+    /// Leave every element its initial values; see
+    /// [`crate::SKIP_ELEMENT_CASCADE`].
+    pub(crate) skip: bool,
     /// The root of a subtree whose elements' candidates the walk keeps, in
     /// [`WalkOutputs::retained_subtree`].
     pub(crate) retain_subtree: Option<StyleNodeId>,
@@ -250,6 +270,7 @@ impl Default for WalkOptions<'_> {
     fn default() -> Self {
         Self {
             sibling_sharing: true,
+            skip: false,
             retain_subtree: None,
             share_retention_budget: SHARE_RETENTION_BUDGET,
             stored_block_budget: STORED_BLOCK_BUDGET,
@@ -596,6 +617,10 @@ pub(crate) fn walk_from<D: StyleDom>(
     let node_count = dom.node_count();
     let mut budget = ResultBudget::new(&options.limits);
     let mut out = WalkOutputs::allocate(node_count, &mut budget)?;
+    if options.skip {
+        out.computed.resize(node_count, ComputedValues::initial());
+        return Ok(out);
+    }
     let mut stack = vec![WalkEntry {
         id,
         parent: None,

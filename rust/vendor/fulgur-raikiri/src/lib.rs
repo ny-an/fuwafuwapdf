@@ -332,8 +332,11 @@ fn with_layout<T>(
     let options = &renderer.options;
     with_resources(source, config, renderer, |resources, document_url| {
         let html = source.html()?;
-        let document = parse_html_with_resources(html.as_ref(), resources)
-            .map_err(|error| Error::Layout(error.to_string()))?;
+        // The layout below runs the cascade itself, in the page area.
+        raikiri_style::SKIP_ELEMENT_CASCADE.set(true);
+        let document = parse_html_with_resources(html.as_ref(), resources);
+        raikiri_style::SKIP_ELEMENT_CASCADE.set(false);
+        let document = document.map_err(|error| Error::Layout(error.to_string()))?;
         let registrations = if config.effective_bookmarks() {
             bookmarks::registrations()
         } else {

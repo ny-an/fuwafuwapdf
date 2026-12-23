@@ -78,6 +78,13 @@ pub static WK_CELL_MAX_WIDTH: std::sync::atomic::AtomicBool = std::sync::atomic:
 /// themselves are kept; nothing reads them then.
 pub static WK_IGNORE_VAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+thread_local! {
+    /// fuwafuwapdf: whether [`cascade_with_options`] leaves every element its
+    /// initial values. raikiri-html cascades a document once when it parses
+    /// it and again when it lays it out, and only the second is used here.
+    pub static SKIP_ELEMENT_CASCADE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// fuwafuwapdf: the smallest font size in px, as `f32` bits (`--minimum-font-size`).
 pub static WK_MIN_FONT_SIZE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
