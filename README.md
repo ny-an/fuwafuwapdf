@@ -137,6 +137,7 @@ Needs Rust 1.89 or later. `rust/tests/real/compare.sh` runs the comparison with 
 
 ## Changelog
 
+- **0.4.0** Added a wheel for 64-bit Windows, whose pages match wkhtmltopdf for Windows. Documents of a few pages take about 10% less time, and long tables about 20% less memory
 - **0.3.0** Added `toc`, bookmarks across several inputs, and options such as `--cookie` and `--copies`. Tables wider than the page shrink as in wkhtmltopdf. Form fields, lists and italics look the same too. Long tables take about 10% less memory. Added a Docker image
 - **0.2.4** Added `--header-html` and `--footer-html`. `position: fixed` appears once, as in wkhtmltopdf. Link areas fit their text. Long tables take half the time
 - **0.2.3** Added `--fuwafuwapdf-modern`. Borders in images are no longer blurred

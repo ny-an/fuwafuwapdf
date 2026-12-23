@@ -192,7 +192,7 @@
         <tr><th>グラフ入りレポート（明細 1000 行）の時間</th><td class="worse">1.07 秒</td><td>0.70 秒</td><td>2.24 秒</td></tr>
       </tbody>
     </table>
-    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。fuwafuwapdf は全ページを組んでから書き出すため、メモリはページ数に比例して増え、明細 1000 行（20 ページ）では wkhtmltopdf の倍、5000 行の表では 5 倍（約 370MB）を超えます。数ページの帳票では、メモリも時間も wkhtmltopdf と同じくらいか少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
+    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。fuwafuwapdf は全ページを組んでから書き出すため、メモリはページ数に比例して増え、明細 1000 行（20 ページ）では wkhtmltopdf の倍、5000 行の表では 5 倍（約 330MB）ほどです。数ページの帳票では、メモリも時間も wkhtmltopdf と同じくらいか少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
     <div class="chart"><div class="fuwafuwapdf-chart"><svg width="820" height="610" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" baseProfile="full" viewBox="0 0 820 610">
 <rect width="820" height="610" x="0" y="0" fill="none"></rect>
 <path d="M190.5 64L190.5 580" fill="none" pointer-events="visible" stroke="#dbdee4" class="zr0-cls-0"></path>
