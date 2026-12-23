@@ -130,7 +130,7 @@
     <div class="stats">
       <div><b>18.4倍</b><span>Chromium よりメモリが軽い<br>請求書 1 枚</span></div>
       <div><b>Flex・Grid</b><span>wkhtmltopdf では崩れる<br>今の CSS も使える</span></div>
-      <div><b>8/8</b><span>実務の帳票で、文字の 95% が<br>公式版 wkhtmltopdf から 1.5mm 以内</span></div>
+      <div><b>8/8</b><span>実務の帳票で、文字の 95% が<br>wkhtmltopdf から 1.5mm 以内</span></div>
       <div><b>1 行</b><span>config/snappy.php の書き換え<br>PHP の呼び出しはそのまま</span></div>
     </div>
   </div>
@@ -159,7 +159,7 @@
           <g class="good"><rect x="150" y="30" width="68" height="14" rx="2"/><rect x="150" y="50" width="32" height="22" rx="2"/><rect x="186" y="50" width="32" height="22" rx="2"/><rect x="150" y="78" width="68" height="20" rx="2"/></g>
           <path d="M110 60h20M110 68h20" class="arw"/></svg></div>
         <h3>今の帳票は同じ見た目のまま</h3>
-        <p>0.8 倍の縮小、画面用 CSS、古い HTML の属性まで公式版 0.12.6.1 に合わせています。今のテンプレートをそのまま使えます。</p>
+        <p>0.8 倍の縮小、画面用 CSS、古い HTML の属性まで wkhtmltopdf 0.12.6.1 に合わせています。今のテンプレートをそのまま使えます。</p>
       </a>
       <a class="card3" href="#image">
         <div class="fig" aria-hidden="true"><svg viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg">
@@ -429,14 +429,14 @@ fill:rgba(0,0,0,0);
 <tr><td>Chromium（Browsershot 相当）</td><td class="n">-</td><td class="n">568</td><td class="n">232</td><td class="n">1.61</td></tr>
       </tbody>
     </table>
-    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、fuwafuwapdf 0.2（Linux 用の実行ファイル）、公式版 wkhtmltopdf・wkhtmltoimage 0.12.6.1（patched Qt）、Chromium（Debian のパッケージ）と puppeteer-core 24、ECharts 6.1。初回を除いた 5 回の中央値です。メモリは、子プロセスを含む全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 にしました（グラフのあるページの時間にはこの 300ms が入っています）。「いちばん大きいプロセスの RSS」は共有メモリも数えるので、1 プロセスのツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage を指します。wkhtmltopdf と fuwafuwapdf は 0.8 倍に縮めるため、Chromium よりページ数が少なくなります。計測のスクリプトは <code>bench/</code> にあります。時間はマシンの混み具合で変わるので、目安として見てください。</p>
+    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、fuwafuwapdf 0.2（Linux 用の実行ファイル）、wkhtmltopdf・wkhtmltoimage 0.12.6.1（patched Qt）、Chromium（Debian のパッケージ）と puppeteer-core 24、ECharts 6.1。初回を除いた 5 回の中央値です。メモリは、子プロセスを含む全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 にしました（グラフのあるページの時間にはこの 300ms が入っています）。「いちばん大きいプロセスの RSS」は共有メモリも数えるので、1 プロセスのツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage を指します。wkhtmltopdf と fuwafuwapdf は 0.8 倍に縮めるため、Chromium よりページ数が少なくなります。計測のスクリプトは <code>bench/</code> にあります。時間はマシンの混み具合で変わるので、目安として見てください。</p>
   </div>
 </section>
 <section>
   <div class="wrap">
     <h2>なぜ作ったか</h2>
     <p>Laravel では、帳票の PDF を snappy 経由の <code>wkhtmltopdf</code> で作ることがよくあります。ただ、wkhtmltopdf は 2023 年に開発が終わり、中の WebKit も古いままです。代わりによく使われる Browsershot や Gotenberg は Chromium を動かすので、メモリを数百 MB 使います。</p>
-    <p>帳票で JavaScript が要るのは、たいていグラフだけです。そこで、グラフは実行ファイルの中で SVG にし、レイアウトはブラウザを使わない Rust 製のエンジン <a href="https://github.com/fulgur-rs/fulgur">Raikiri</a>（fulgur の新しいバックエンド）に任せました。そのうえで、今あるテンプレートを書き換えずに移れるよう、見た目を公式版 wkhtmltopdf に合わせています。</p>
+    <p>帳票で JavaScript が要るのは、たいていグラフだけです。そこで、グラフは実行ファイルの中で SVG にし、レイアウトはブラウザを使わない Rust 製のエンジン <a href="https://github.com/fulgur-rs/fulgur">Raikiri</a>（fulgur の新しいバックエンド）に任せました。そのうえで、今あるテンプレートを書き換えずに移れるよう、見た目をwkhtmltopdf に合わせています。</p>
   </div>
 </section>
 <section>
@@ -500,10 +500,10 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 <section>
   <div class="wrap">
     <h2 id="look">wkhtmltopdf と同じ見た目、その先の CSS</h2>
-    <p>実務でよく作る帳票を 10 種（請求書、長い納品書、古い HTML 属性の発注書、横向きの勤怠表、4 ページの契約書、ラベル、quirks モードの見積書、英文請求書など）用意し、公式版 wkhtmltopdf 0.12.6.1 と同じオプションで PDF にして、文字ごとの位置を突き合わせています（<code>rust/tests/real/</code>）。</p>
+    <p>実務でよく作る帳票を 10 種（請求書、長い納品書、古い HTML 属性の発注書、横向きの勤怠表、4 ページの契約書、ラベル、quirks モードの見積書、英文請求書など）用意し、wkhtmltopdf 0.12.6.1 と同じオプションで PDF にして、文字ごとの位置を突き合わせています（<code>rust/tests/real/</code>）。</p>
     <div class="kpis">
-      <div class="kpi"><small>比べられる帳票</small><b>8 / 8</b><small>ページ数が同じで、文字の 95% が公式版の位置から 1.5mm 以内</small></div>
-      <div class="kpi"><small>比べる対象から外した帳票</small><b>2</b><small>公式版のほうが Flexbox と JavaScript のグラフに対応しておらず崩れるもの</small></div>
+      <div class="kpi"><small>比べられる帳票</small><b>8 / 8</b><small>ページ数が同じで、文字の 95% が wkhtmltopdf の位置から 1.5mm 以内</small></div>
+      <div class="kpi"><small>比べる対象から外した帳票</small><b>2</b><small>wkhtmltopdf のほうが Flexbox と JavaScript のグラフに対応しておらず崩れるもの</small></div>
     </div>
     <p>合わせているのは、0.8 倍の縮小（smart shrinking）、画面用 CSS（<code>screen</code>）でのメディアクエリ、ページ上端の余白の切り詰め、行の高さの端数の切り捨て、表の列幅の決め方、<code>bgcolor</code>・<code>align</code>・<code>cellpadding</code> などの古い属性です。画像では、罫線を画素の境目にそろえる描き方まで wkhtmltoimage に合わせています。</p>
     <p>Flexbox・Grid・<code>:has()</code> などは、この見た目のまま足して使えます。新しく作る帳票を丸ごと今の CSS の仕様どおりに組みたいときは、<code>--fuwafuwapdf-modern</code> を付けるか、環境変数 <code>FUWAFUWAPDF_MODERN=1</code> を設定すると、こうした合わせ込みをやめます。</p>
@@ -531,7 +531,7 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
 <tr><td>グラフ（ECharts）</td><td class="c p">△</td><td class="c y">○</td><td class="c y">○</td><td class="note">JSON で書き、実行ファイルの中で SVG にする。関数は書けない</td></tr>
       </tbody>
     </table>
-    <p class="note">○ は期待どおり、△ は条件つき、× は効かない。wkhtmltopdf は公式版 0.12.6.1（patched Qt）です。</p>
+    <p class="note">○ は期待どおり、△ は条件つき、× は効かない。wkhtmltopdf は 0.12.6.1（patched Qt）です。</p>
   </div>
 </section>
 <section>
