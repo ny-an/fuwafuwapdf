@@ -36,7 +36,15 @@ pub struct RenderOptions<'a> {
     /// Device pixels per CSS pixel of an SVG drawn as pixels. One, unless set;
     /// a value that is not finite and greater than zero is ignored.
     pub svg_raster_scale: f32,
+    /// fuwafuwapdf: how many cells the long tables of a document have at least
+    /// for it to be laid out and drawn a window of their rows at a time, where
+    /// that gives the same pages: it takes less memory, but some more time
+    /// when the tables are not that long. `None` for never.
+    pub row_windows: Option<usize>,
 }
+
+/// fuwafuwapdf: [`RenderOptions::row_windows`], unless set.
+const ROW_WINDOWS_FROM: usize = 6000;
 
 impl Default for RenderOptions<'_> {
     fn default() -> Self {
@@ -45,6 +53,7 @@ impl Default for RenderOptions<'_> {
             system_fonts: true,
             svg_rendering: SvgRendering::default(),
             svg_raster_scale: 1.0,
+            row_windows: Some(ROW_WINDOWS_FROM),
         }
     }
 }
@@ -223,14 +232,39 @@ pub fn render_html_with_options(
 }
 
 fn render_source(source: Source<'_>, config: &Config, renderer: &Renderer<'_>) -> Result<Vec<u8>> {
-    with_layout(
+    with_layout_or(
         source,
         config,
         renderer,
         LayoutConfig::default(),
+        |document, resources, document_url| {
+            stream::render_in_row_windows(document, resources, document_url, config, renderer)
+        },
         |status, resources, collector, document_url| {
             draw(status, resources, config, collector, document_url)
         },
+    )
+}
+
+/// fuwafuwapdf: draw `html` as [`render_html_with_options`] does with
+/// [`RenderOptions::row_windows`], however few cells it has, or give `None`
+/// when it has to be laid out whole.
+#[doc(hidden)]
+pub fn render_html_in_row_windows(html: &str, config: &Config) -> Result<Option<Vec<u8>>> {
+    let renderer = Renderer::new(RenderOptions {
+        row_windows: Some(0),
+        ..Default::default()
+    })?;
+    with_layout_or(
+        Source::Html { html, base_dir: None },
+        config,
+        &renderer,
+        LayoutConfig::default(),
+        |document, resources, document_url| {
+            stream::render_in_row_windows(document, resources, document_url, config, &renderer)
+                .map(Some)
+        },
+        |_, _, _, _| Ok(None),
     )
 }
 
@@ -329,6 +363,28 @@ fn with_layout<T>(
         &url::Url,
     ) -> Result<T>,
 ) -> Result<T> {
+    with_layout_or(source, config, renderer, layout_config, |_, _, _| Ok(None), consume)
+}
+
+/// fuwafuwapdf: parse `source` and give the result of `render`, or else lay
+/// the document out whole and give that of `consume`.
+fn with_layout_or<T>(
+    source: Source<'_>,
+    config: &Config,
+    renderer: &Renderer<'_>,
+    layout_config: LayoutConfig,
+    render: impl FnOnce(
+        &raikiri_html::HtmlDocument,
+        &RenderResources<'_>,
+        &url::Url,
+    ) -> Result<Option<T>>,
+    consume: impl FnOnce(
+        LayoutStatus,
+        &RenderResources<'_>,
+        bookmarks::BookmarkCollector,
+        &url::Url,
+    ) -> Result<T>,
+) -> Result<T> {
     let options = &renderer.options;
     with_resources(source, config, renderer, |resources, document_url| {
         let html = source.html()?;
@@ -337,6 +393,10 @@ fn with_layout<T>(
         let document = parse_html_with_resources(html.as_ref(), resources);
         raikiri_style::SKIP_ELEMENT_CASCADE.set(false);
         let document = document.map_err(|error| Error::Layout(error.to_string()))?;
+        drop(html);
+        if let Some(rendered) = render(&document, resources, document_url)? {
+            return Ok(rendered);
+        }
         let registrations = if config.effective_bookmarks() {
             bookmarks::registrations()
         } else {

@@ -42,7 +42,7 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux || 'auto' }}
-          args: --release --out dist
+          args: --profile wheel --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.name }}

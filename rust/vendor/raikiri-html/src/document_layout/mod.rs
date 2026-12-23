@@ -1,0 +1,522 @@
+//! Owned layout results and borrowed per-page views for drawing consumers.
+
+mod dom_view;
+mod inline_svg;
+mod navigation;
+mod page;
+mod row_windows;
+mod running;
+mod streaming;
+
+pub use dom_view::DomView;
+pub use navigation::{Anchor, AnchorIndex, Link};
+pub use page::PlacedRunningElement;
+pub use row_windows::layout_in_row_windows;
+pub use page::{ImageContent, InlineSvg, Page, PageGeometry, PageMode, PlacedImage, RasterImage};
+pub use running::RunningElementLayout;
+#[cfg(feature = "streaming-diagnostics")]
+pub use streaming::StreamingDiagnostics;
+pub use streaming::{
+    PageCountRunningElement, PageSink, StreamPage, StreamStatus, StreamSummary, StreamingLayout,
+    TableTextCell, TableTextRows,
+};
+// cov:ignore: public type re-exports have no executable mapping; API integration tests verify them.
+pub use raikiri_dom::{
+    ClipKind, ColumnRule, DecorationKind, DecorationLine, DecorationStyle, DeferredGlyph,
+    DeferredSlot, DeferredValue, FontBlob, FontId, FontRef, FontVariation, Fragment, FragmentKind,
+    GeneratedBox, GeneratedImageId, GeneratedKind, Glyph, LineBox, MarginBox,
+    MarginBoxBackgroundImage, MarginBoxBorder, MarginBoxRunning, MarginBoxText, OverflowClip,
+    PaintEvent, PositionedGlyphRun, RepeatKind, RootBox, RunSource, Synthesis, Tag, TextLineId,
+    TextShadow,
+};
+
+use crate::render::{PipelineInputs, PipelineOutput, PipelineRun, run_pipeline};
+use crate::svg_rendering::SvgSettings;
+use crate::{ConsumerPropertyRegistration, HtmlDocument, RenderResources, SvgRendering};
+use raikiri_traits::{
+    ConsumerPropertyObserver, LayoutConfig, NodeId, PageDefaults, RenderError, RenderWarning,
+    WarningKind,
+};
+use rustc_hash::FxHashSet;
+
+/// Result of [`layout`].
+#[non_exhaustive]
+pub enum LayoutStatus {
+    /// Layout finished.
+    Completed(DocumentLayout),
+    /// The abort signal fired. No partial result is returned.
+    ///
+    /// When the signal fires while consumer property events are being
+    /// delivered, the driver still delivers the remaining events of the same
+    /// batch before returning. The consumer discards the per-call collection
+    /// in that case; one observer call is not a success confirmation.
+    Aborted,
+}
+
+/// Resources and observers for one [`layout`] call.
+pub struct LayoutOptions<'r, 'a> {
+    resources: Option<&'r RenderResources<'a>>,
+    consumer_properties: &'r [ConsumerPropertyRegistration],
+    property_observer: Option<&'r mut dyn ConsumerPropertyObserver>,
+    preload_background_images: bool,
+    max_running_layout_entries: usize,
+    svg: SvgSettings,
+    shared_fetches: Option<&'r crate::resources::SharedFetches>,
+    /// Whether `resources` already has a response byte budget of its own
+    /// for this layout, as a stream's resources have for all its layouts.
+    own_budget: bool,
+}
+
+impl Default for LayoutOptions<'_, '_> {
+    fn default() -> Self {
+        Self {
+            resources: None,
+            consumer_properties: &[],
+            property_observer: None,
+            preload_background_images: true,
+            max_running_layout_entries: 128,
+            svg: SvgSettings::default(),
+            shared_fetches: None,
+            own_budget: false,
+        }
+    }
+}
+
+impl<'r, 'a> LayoutOptions<'r, 'a> {
+    /// Options with default resources and no observers.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Keep the outcomes of `@font-face` fetches, and the count and failures
+    /// of CSS image requests, in `sources`, which outlive this layout,
+    /// instead of in the layout's own.
+    pub(crate) fn shared_fetches(mut self, sources: &'r crate::resources::SharedFetches) -> Self {
+        self.shared_fetches = Some(sources);
+        self
+    }
+
+    /// Count the response bytes of this layout against the budget of
+    /// `resources` instead of its document's, as the layouts of one stream do.
+    pub(crate) fn stream_resources(mut self, resources: &'r RenderResources<'a>) -> Self {
+        self.resources = Some(resources);
+        self.own_budget = true;
+        self
+    }
+
+    /// Share this resource configuration with the layout. The layout counts
+    /// its response bytes against the
+    /// [`max_aggregate_resource_bytes`](crate::ResourceLimits::max_aggregate_resource_bytes)
+    /// budget of its document, which the document's parse started on, and not
+    /// against what other documents on the same resources spent.
+    pub fn resources(mut self, resources: &'r RenderResources<'a>) -> Self {
+        self.resources = Some(resources);
+        self.own_budget = false;
+        self
+    }
+
+    /// Register consumer-owned properties and receive their resolved values
+    /// before [`layout`] returns.
+    ///
+    /// Events arrive in deterministic document order after the page count is
+    /// fixed. When the abort signal fires during delivery, the remaining events
+    /// of the same batch are still delivered and [`layout`] then reports an
+    /// aborted status with no partial result. Keep a per-call collection and
+    /// discard it unless the status is completed; one observer call is not a
+    /// success confirmation.
+    pub fn consumer_properties(
+        mut self,
+        registrations: &'r [ConsumerPropertyRegistration],
+        observer: &'r mut dyn ConsumerPropertyObserver,
+    ) -> Self {
+        self.consumer_properties = registrations;
+        self.property_observer = Some(observer);
+        self
+    }
+
+    /// Maximum cached running-element layouts across all nodes and widths in
+    /// one document layout. Defaults to 128; zero refuses every new entry.
+    /// A first width counts, so 129 different nodes can also exhaust the default.
+    /// Existing hits remain usable. New entries beyond the limit return
+    /// [`RenderError::LimitExceeded`]; in-progress constructions reserve entries.
+    /// A layout copies the element's subtree and ancestors, and one that
+    /// copies more than 4096 nodes counts as one entry for each started block
+    /// of 4096 nodes, up to the whole limit, so the limit also bounds the
+    /// copied nodes the cache keeps: about half a million at the default, or
+    /// one copy of a larger element. Owned margin-box layouts are
+    /// independent and do not consume this cache budget.
+    pub fn max_running_layout_entries(mut self, limit: usize) -> Self {
+        self.max_running_layout_entries = limit;
+        self
+    }
+
+    /// Whether to fetch and decode CSS background images during layout.
+    /// Defaults to `true`.
+    pub fn preload_background_images(mut self, enabled: bool) -> Self {
+        self.preload_background_images = enabled;
+        self
+    }
+
+    /// The rendering of an SVG picture whose element declares none with
+    /// `--raikiri-svg-rendering`. Defaults to [`SvgRendering::Vector`].
+    ///
+    /// Layout does not draw SVG, so this changes no fragment; a consumer
+    /// reads the choice for each picture from [`Page::svg_rendering`].
+    pub fn svg_rendering(mut self, rendering: SvgRendering) -> Self {
+        self.svg.rendering = rendering;
+        self
+    }
+
+    /// Device pixels per CSS pixel for an SVG drawn as pixels, which a
+    /// consumer reads from [`Page::svg_raster_scale`]. Defaults to `1`, so a
+    /// raster is as large as the picture is on the page. A scale that is not
+    /// finite and greater than zero is ignored.
+    ///
+    /// A vector rendering has no resolution, so this applies only to the
+    /// pictures whose rendering is [`SvgRendering::Raster`], and to those
+    /// that a vector scene cannot represent.
+    pub fn svg_raster_scale(mut self, scale: f32) -> Self {
+        self.svg = self.svg.with_raster_scale(scale);
+        self
+    }
+}
+
+/// Lay out `doc` into pages and keep the result for drawing.
+///
+/// The input document is borrowed and cloned internally, so it stays usable
+/// after an error or abort. Only print media is supported; a screen media
+/// context returns [`RenderError::Configuration`] before layout begins.
+///
+/// Consumer property events, when registered, are delivered after the page
+/// count is fixed and before this function returns, in deterministic document
+/// order. An abort that fires during delivery does not stop the current batch:
+/// remaining events are still delivered, then an aborted status is returned
+/// with no partial result. Discard the per-call collection unless the status
+/// is completed.
+///
+/// ```
+/// use raikiri_html::{
+///     LayoutOptions, LayoutStatus, PageDefaults, RenderResources, LayoutConfig,
+///     layout, parse_html_with_resources,
+/// };
+/// let document = parse_html_with_resources(
+///     "<p>Hello</p>".as_bytes(), &RenderResources::new(),
+/// )?;
+/// if let LayoutStatus::Completed(result) = layout(
+///     &document, PageDefaults::default(), LayoutConfig::default(), LayoutOptions::new(),
+/// )? {
+///     for page in result.pages() {
+///         for fragment in page.fragments() {
+///             let _border_box = fragment.rect();
+///         }
+///     }
+/// }
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn layout(
+    doc: &HtmlDocument,
+    defaults: PageDefaults,
+    config: LayoutConfig,
+    options: LayoutOptions<'_, '_>,
+) -> Result<LayoutStatus, RenderError> {
+    let status = layout_resumed(doc, defaults, config, options, None)?;
+    // Only a layout given a resume point can fail to resume.
+    Ok(status.expect("a layout without a resume point always runs"))
+}
+
+/// [`layout`], resuming at `resume` when given. Returns `None` when the
+/// layout cannot resume there.
+pub(crate) fn layout_resumed<'r>(
+    doc: &HtmlDocument,
+    defaults: PageDefaults,
+    config: LayoutConfig,
+    options: LayoutOptions<'r, '_>,
+    resume: Option<&'r crate::render::ResumePoint>,
+) -> Result<Option<LayoutStatus>, RenderError> {
+    if config.media_context.media_type() != crate::MediaType::Print {
+        return Err(RenderError::Configuration(
+            "Document layout requires print media".to_owned(),
+        ));
+    }
+    let LayoutOptions {
+        resources,
+        consumer_properties,
+        property_observer,
+        preload_background_images,
+        max_running_layout_entries,
+        svg,
+        shared_fetches,
+        own_budget,
+    } = options;
+    // A layout spends what is left of its document's response byte budget,
+    // whatever other documents on the same resources spent.
+    let operation;
+    let resources = match resources {
+        Some(resources) if !own_budget => {
+            operation = resources.sharing_budget(std::sync::Arc::clone(&doc.response_budget));
+            Some(&operation)
+        }
+        resources => resources,
+    };
+    let signal = config.signal.clone();
+    let run = run_pipeline(
+        doc,
+        defaults,
+        &config,
+        PipelineInputs {
+            resources,
+            consumer_properties,
+            // Coerced to the shorter borrow of `operation`.
+            property_observer: property_observer
+                .map(|observer| -> &mut dyn crate::ConsumerPropertyObserver { observer }),
+            preload_background_images,
+            resume,
+            shared_fetches,
+        },
+    )?;
+    let mut out = match run {
+        PipelineRun::Completed(out) => out,
+        PipelineRun::Aborted => return Ok(Some(LayoutStatus::Aborted)),
+        PipelineRun::NotResumed => return Ok(None),
+    };
+    out.svg = svg;
+    if signal.as_ref().is_some_and(|signal| signal.is_aborted()) {
+        return Ok(Some(LayoutStatus::Aborted));
+    }
+    let layout = completed_layout(out, max_running_layout_entries);
+    if signal.as_ref().is_some_and(|signal| signal.is_aborted()) {
+        return Ok(Some(LayoutStatus::Aborted)); // cov:ignore: needs the abort signal to fire while the running elements are indexed
+    }
+    Ok(Some(LayoutStatus::Completed(layout)))
+}
+
+/// The layout with the pages of `out`, with what its pages share.
+fn completed_layout(
+    mut out: Box<PipelineOutput>,
+    max_running_layout_entries: usize,
+) -> DocumentLayout {
+    // A paragraph or subtree is reported once, however many of the page
+    // layouts it appears in.
+    let layouts = std::iter::once((&out.document, &out.cascade)).chain(
+        out.continuations
+            .iter()
+            .map(|continuation| (&continuation.document, &continuation.cascade)),
+    );
+    let mut omitted = OncePerNode::default();
+    let mut approximated = OncePerNode::default();
+    for (document, cascade) in layouts {
+        omitted.extend(document.omitted_text_run_roots(cascade));
+        approximated.extend(document.paint_order_approximations(cascade));
+    }
+    out.warnings
+        .extend(omitted.entries.into_iter().map(|(node, reason)| {
+            RenderWarning::new(
+                WarningKind::TextRunsOmitted,
+                format!("text runs are not reported for this paragraph: {reason}"),
+            )
+            .node_id(Some(node))
+        }));
+    out.warnings
+        .extend(approximated.entries.into_iter().map(|(node, reason)| {
+            RenderWarning::new(
+                WarningKind::PaintOrderApproximated,
+                format!("paint order is approximated for this subtree: {reason}"),
+            )
+            .node_id(Some(node))
+        }));
+    let rendered = navigation::build_rendered(&out);
+    let anchors = navigation::build_anchors(DomView::new(&out.document), &out);
+    let running = build_running_index(&out);
+    // One set of SVG text faces and one raster work budget for the whole
+    // layout: its continuations and running elements share those of the
+    // pages around them.
+    let svg_shared = inline_svg::SharedSvg::default();
+    let running_layouts =
+        running::LayoutCache::new(&running, svg_shared.clone(), max_running_layout_entries);
+    let caches = (0..=out.continuations.len())
+        .map(|_| DocumentCaches::new(svg_shared.clone(), running.clone()))
+        .collect();
+    DocumentLayout {
+        out,
+        anchors,
+        rendered,
+        running,
+        running_layouts,
+        caches,
+    }
+}
+
+/// Reports about nodes, in the order first reported, with one report per
+/// node: the first one wins.
+#[derive(Default)]
+struct OncePerNode {
+    entries: Vec<(NodeId, &'static str)>,
+    /// The nodes of `entries`, for the question asked of every new entry.
+    /// Only [`Self::extend`] adds to either, so they stay the same set.
+    seen: FxHashSet<NodeId>,
+}
+
+impl OncePerNode {
+    /// Report the `entries` of a node that has no report yet.
+    fn extend(&mut self, entries: impl IntoIterator<Item = (NodeId, &'static str)>) {
+        for entry in entries {
+            if self.seen.insert(entry.0) {
+                self.entries.push(entry);
+            }
+        }
+    }
+}
+
+/// An owned, laid-out document.
+pub struct DocumentLayout {
+    out: Box<PipelineOutput>,
+    anchors: AnchorIndex,
+    rendered: std::collections::HashSet<raikiri_traits::NodeId>,
+    running: std::sync::Arc<raikiri_dom::RunningIndex>,
+    running_layouts: running::LayoutCache,
+    /// Caches shared by the pages of each laid-out document, in
+    /// [`crate::render::PipelineOutput::layout_slot_for_page`] order.
+    caches: Vec<DocumentCaches>,
+}
+
+/// What the pages of one laid-out document share.
+#[derive(Debug)]
+struct DocumentCaches {
+    /// Prepared inline SVG sources.
+    svg_sources: inline_svg::InlineSvgCache,
+    /// The values of page-margin `element()` and `string()` references.
+    margin_values: raikiri_dom::MarginBoxNamedValues,
+}
+
+impl DocumentCaches {
+    /// Empty caches whose SVG pictures take their faces and raster work from
+    /// `svg_shared` and whose named strings follow the pages of `running`.
+    fn new(
+        svg_shared: inline_svg::SharedSvg,
+        running: std::sync::Arc<raikiri_dom::RunningIndex>,
+    ) -> Self {
+        Self {
+            svg_sources: inline_svg::InlineSvgCache::new(svg_shared),
+            margin_values: raikiri_dom::MarginBoxNamedValues::with_page_index(running),
+        }
+    }
+}
+
+/// Index the running elements and named string assignments by the pages the
+/// rendered content around them is on.
+fn build_running_index(out: &PipelineOutput) -> std::sync::Arc<raikiri_dom::RunningIndex> {
+    std::sync::Arc::new(raikiri_dom::RunningIndex::build(
+        &out.document,
+        &out.cascade,
+        out.slices.iter().map(|slice| {
+            let (document, _) = out.layout_for_page(slice.page_index);
+            (document, slice.page_index)
+        }),
+    ))
+}
+
+impl DocumentLayout {
+    /// Number of pages.
+    pub fn page_count(&self) -> u32 {
+        u32::try_from(self.out.slices.len()).unwrap_or(u32::MAX)
+    }
+
+    /// Pages in order.
+    pub fn pages(&self) -> impl ExactSizeIterator<Item = Page<'_>> + '_ {
+        (0..self.out.slices.len()).map(move |i| self.page_at(i))
+    }
+
+    /// One page, or `None` when out of range.
+    pub fn page(&self, index: u32) -> Option<Page<'_>> {
+        let i = index as usize;
+        (i < self.out.slices.len()).then(|| self.page_at(i))
+    }
+
+    fn page_at(&self, i: usize) -> Page<'_> {
+        let page_index = self.out.slices[i].page_index;
+        let (document, cascade) = self.out.layout_for_page(page_index);
+        let caches = &self.caches[self.out.layout_slot_for_page(page_index)];
+        // A right page pairs with the left page before it; the first page,
+        // which has none, pairs with the one after it.
+        let paired_style = if self.out.slices[i].page_index % 2 == 1 {
+            None
+        } else if i > 0 {
+            self.out.page_styles.get(i - 1).map(|style| &**style)
+        } else {
+            self.out.page_styles.get(i + 1).map(|style| &**style)
+        };
+        Page {
+            window_node_ids: false,
+            document_index: page_index,
+            slice: &self.out.slices[i],
+            geometry: &self.out.geometries[i],
+            style: &self.out.page_styles[i],
+            document,
+            cascade,
+            page_count: self.page_count(),
+            page_count_deferred: false,
+            paired_style,
+            running: Some(self.running_source()),
+            svg_sources: &caches.svg_sources,
+            svg: self.out.svg,
+            margin_values: &caches.margin_values,
+        }
+    }
+
+    /// Lay running element `node` (`position: running(<name>)`) out at
+    /// `width` CSS px, the content width of the page margin box that shows
+    /// it (CSS GCPM 3 §1.2).
+    ///
+    /// Use [`Page::running_element`] to find the element a margin box shows
+    /// on a page. Returns `None` when `node` is not a running element.
+    ///
+    /// The layout of an element depends only on the element and the width,
+    /// so it is made once and kept: a margin box that shows the same element
+    /// on many pages gets the same layout back for each page.
+    ///
+    /// New entries may return [`RenderError::LimitExceeded`] according to
+    /// [`LayoutOptions::max_running_layout_entries`]. Existing references and
+    /// exact-width hits remain valid after the budget is exhausted.
+    pub fn layout_running_element(
+        &self,
+        node: raikiri_traits::NodeId,
+        width: f32,
+    ) -> Result<Option<&RunningElementLayout>, RenderError> {
+        self.running_source().layout(node, width)
+    }
+
+    fn running_source(&self) -> running::RunningSource<'_> {
+        running::RunningSource {
+            index: &self.running,
+            layouts: &self.running_layouts,
+            document: &self.out.document,
+            cascade: &self.out.cascade,
+            svg: self.out.svg,
+        }
+    }
+
+    /// In-document link destinations, at the positions where the built-in
+    /// painter draws them.
+    pub fn anchors(&self) -> &AnchorIndex {
+        &self.anchors
+    }
+
+    /// Whether `node` has at least one fragment on some page. `false` for an
+    /// out-of-range node.
+    pub fn is_rendered(&self, node: raikiri_traits::NodeId) -> bool {
+        self.rendered.contains(&node)
+    }
+
+    /// Parse-time and layout-time warnings.
+    pub fn warnings(&self) -> &[RenderWarning] {
+        &self.out.warnings
+    }
+
+    /// The effective document base URL.
+    pub fn base_url(&self) -> Option<&url::Url> {
+        self.out.base_url.as_ref()
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -122,6 +122,13 @@ pub(super) struct OutlineBuilder {
 }
 
 impl OutlineBuilder {
+    /// fuwafuwapdf: forget the positions on earlier pages, whose nodes may
+    /// have other numbers than those of the pages to come.
+    pub(super) fn forget_positions(&mut self) {
+        self.positions.clear();
+        self.boxes.clear();
+    }
+
     /// Record the positions of the visible fragments of `page`.
     pub(super) fn add_page(&mut self, page: &Page<'_>) {
         let dom = page.dom();
