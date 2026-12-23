@@ -173,13 +173,13 @@ fn goes_on_counting_across_windows() {
 fn works_inside_the_boxes_of_common_layouts() {
     let table = table(&rows(ROWS, |_| String::new()));
     let grid = "*{box-sizing:border-box}.row{margin:0 -15px}.row:after{content:'';display:table;clear:both}\
-                .col{position:relative;min-height:1px;padding:0 15px;float:left;width:100%}\
+                .col{position:relative;min-height:1px;padding:0 15px}\
                 .half{float:left;width:50%}";
     let columns = format!(
         "<div class=row><div class=half>Left</div><div class=half>Right</div></div>\
          <div class=row><div class=col>{table}</div></div><p>After</p>"
     );
-    check("a grid of floats", &page(grid, &columns));
+    check("a grid", &page(grid, &columns));
     let sheet = ".sheet{min-height:277mm;overflow:hidden;position:relative;padding:5mm;border:1px solid}\
                  .stamp{position:absolute;top:0;right:0}";
     let stamped = format!("<div class=sheet><div class=stamp>Copy</div>{table}<p>After</p></div>");
@@ -195,6 +195,10 @@ fn lays_out_whole_what_windows_could_change() {
         (
             "a table in a cell",
             page("", &format!("<table><tr><td>{table}</td></tr></table>")),
+        ),
+        (
+            "a table in a float",
+            page("", &format!("<div style='float:left;width:100%'>{table}</div>")),
         ),
         (
             "a box pulled up",

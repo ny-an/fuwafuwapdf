@@ -289,8 +289,9 @@ fn positioned_boxes_stay_near(
 
 /// `cascade` with the boxes around `table` that leave its rows where they are
 /// taken for plain blocks: those that are only positioned to place others from
-/// them, that clip what does not reach out of them, that float in their whole
-/// line, or, with `heights`, that are higher than their content at least.
+/// them, that clip what does not reach out of them, or, with `heights`, that
+/// are higher than their content at least. Not those that float: what comes
+/// after them is placed from the rows of all pages.
 fn with_plain_wrappers(
     dom: &Document,
     cascade: &CascadeResult,
@@ -309,9 +310,6 @@ fn with_plain_wrappers(
                 .all(unset)
         {
             computed.position = PositionValue::Static;
-        }
-        if matches!(computed.width, ComputedLengthPercentageOrAuto::Percent(width) if width >= 100.0) {
-            computed.float = FloatValue::None;
         }
         computed.overflow.x = OverflowValue::Visible;
         computed.overflow.y = OverflowValue::Visible;
