@@ -3081,6 +3081,9 @@ fn measure_ifc_root(
             )
         })
     };
+    // fuwafuwapdf: every cell of a table is measured before the first is laid
+    // out, so the tables of all of them would be held at once.
+    probe.paragraph.release_line_tables();
     let Some((min_content, max_content)) = intrinsics else {
         return IfcMeasurement::EMPTY; // cov:ignore: pre-existing defensive guard; paragraph assignment requires the document's inline engine.
     };

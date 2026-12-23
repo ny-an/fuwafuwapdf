@@ -72,7 +72,7 @@ impl Cursor {
         sat: &mut Saturation,
     ) -> LayoutUnit {
         count!(cx.width_unit_visits += 1);
-        let costs = data.width_index.as_ref().expect("finalized width index");
+        let costs = data.width_index.get(data);
         let indexed = LayoutUnit::from_raw((costs.advances[at + 1] - costs.advances[at]) as i32);
         let effects = costs.saturation(&(at..at + 1));
         let atomic = matches!(data.units[at].kind, UnitKind::Atomic { .. });
@@ -142,10 +142,10 @@ impl Cursor {
         leaf: Option<(usize, super::super::spacing_summary::Summary)>,
         sat: &mut Saturation,
     ) -> Natural {
-        let index = data.width_index.as_ref().expect("finalized width index");
+        let index = data.width_index.get(data);
         geometry(
             data,
-            index,
+            &index,
             self.start..end,
             |end| index.advances[end] + self.atoms.before(end),
             |end| self.tabs.before(end),

@@ -125,8 +125,8 @@ pub(crate) struct ParagraphData {
     pub(crate) block_struts: Vec<BlockStrut>,
     pub(crate) autospace_spaces: Vec<(f32, f32)>,
     pub(crate) unit_spacing: Vec<crate::line::spacing::UnitSpacing>,
-    /// Immutable selected-width tables, prepared during finalization.
-    pub(crate) width_index: Option<Arc<crate::line::range::Index>>,
+    /// Selected-width tables, there while the paragraph is broken into lines.
+    pub(crate) width_index: crate::line::range::WidthIndex,
     pub(crate) spacing_summaries: crate::line::spacing::Summaries,
     pub(crate) punctuation: Vec<crate::line::punctuation::Punctuation>,
     pub(crate) last_content_unit: Option<usize>,
@@ -416,6 +416,12 @@ impl fmt::Debug for Paragraph {
 }
 
 impl Paragraph {
+    /// fuwafuwapdf: give back what only breaking the paragraph into lines
+    /// reads, once its lines are laid out. A later layout prepares it again.
+    pub fn release_line_tables(&self) {
+        self.data.width_index.release();
+    }
+
     pub fn id(&self) -> u64 {
         self.data.id
     }

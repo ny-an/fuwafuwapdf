@@ -2,7 +2,7 @@
 
 The fuwafuwapdf binaries are built from the Rust crates listed below and include Apache ECharts. fuwafuwapdf itself is MIT-licensed (LICENSE).
 
-Crates under MPL-2.0 (cssparser, cssparser-macros, dtoa-short, selectors) are used unmodified; their source code is available from crates.io at the versions listed. The vendored fulgur-raikiri, raikiri-dom, raikiri-style and shodo crates are modified; their modified source is in rust/vendor of https://github.com/ny-an/fuwafuwapdf.
+Crates under MPL-2.0 (cssparser, cssparser-macros, dtoa-short, selectors) are used unmodified; their source code is available from crates.io at the versions listed. The vendored fontique, fulgur-raikiri, raikiri-dom, raikiri-style and shodo crates are modified; their modified source is in rust/vendor of https://github.com/ny-an/fuwafuwapdf.
 
 ## Apache ECharts
 

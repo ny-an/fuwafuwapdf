@@ -447,8 +447,9 @@ pub(crate) fn assign_ifc_roots(
     // One set of counters serves the whole pass: the document does not
     // change while its paragraphs are collected.
     let counters = GeneratedCounters::default();
-    let built = collect_candidates(doc, cascade, &state, &counters).and_then(|mut candidates| {
-        candidates.extend(collect_text_candidates(doc, cascade, &state)?);
+    let mut roots = Vec::new();
+    let built = collect_candidates(doc, cascade, &mut state, &counters, &mut roots).and_then(|()| {
+        let mut candidates = collect_text_candidates(doc, cascade, &state)?;
         for (index, cell) in doc.table_objects.cells.iter().enumerate() {
             let projected = project_anonymous_cell_builder(
                 doc,
@@ -466,14 +467,14 @@ pub(crate) fn assign_ifc_roots(
             });
         }
         candidates.sort_by_key(|candidate| candidate.idx);
-        build_all(&mut state, candidates)
+        let in_order = candidates.is_empty();
+        build_all(&mut state, candidates, &mut roots)?;
+        if !in_order {
+            roots.sort_by_key(|(idx, _)| *idx);
+        }
+        Ok(())
     });
-    let roots = built.map(|built| {
-        built
-            .into_iter()
-            .map(|(idx, projected)| (idx, IfcRoot::new(projected)))
-            .collect::<Vec<_>>()
-    });
+    let roots = built.map(|()| roots);
     if state.retain_paragraphs
         && let Ok(roots) = &roots
     {
@@ -544,12 +545,16 @@ fn text_outside_paragraphs(doc: &Document) -> Option<usize> {
 /// while the inside of its boxes is not taken and may hold roots of its own.
 /// So a paragraph that later fails to shape changes no other paragraph's
 /// eligibility.
+///
+/// fuwafuwapdf: shapes them too, [`BUILD_BATCH`] at a time, and appends them to
+/// `roots`: a builder is larger than the paragraph of a table cell.
 fn collect_candidates(
     doc: &Document,
     cascade: &CascadeResult,
-    state: &IfcState,
+    state: &mut IfcState,
     counters: &GeneratedCounters,
-) -> Result<Vec<Candidate>, LayoutError> {
+    roots: &mut Vec<(usize, Box<IfcRoot>)>,
+) -> Result<(), LayoutError> {
     let mut candidates = Vec::new();
     // Elements inside a `display: none` subtree generate no boxes, so their
     // paragraphs would be shaped for nothing.
@@ -610,9 +615,15 @@ fn collect_candidates(
         }
         taken[idx] = true;
         candidates.push(Candidate { idx, projected });
+        if candidates.len() == BUILD_BATCH {
+            build_all(state, std::mem::take(&mut candidates), roots)?;
+        }
     }
-    Ok(candidates)
+    build_all(state, candidates, roots)
 }
+
+/// The most builders [`collect_candidates`] holds at once.
+const BUILD_BATCH: usize = 512;
 
 /// Which nodes are descendants of an element with `display: none`.
 pub(crate) fn inside_hidden_subtrees(doc: &Document) -> Vec<bool> {
@@ -824,25 +835,26 @@ fn collect_text_candidates(
 fn build_all(
     state: &mut IfcState,
     candidates: Vec<Candidate>,
-) -> Result<Vec<(usize, ProjectedIfc)>, LayoutError> {
-    let built = |idx: usize, result: Result<ProjectedIfc, IfcError>| {
-        result
-            .map(|projected| (idx, projected))
-            .map_err(|error| build_error(idx, error))
+    roots: &mut Vec<(usize, Box<IfcRoot>)>,
+) -> Result<(), LayoutError> {
+    if candidates.is_empty() {
+        return Ok(());
+    }
+    let mut built = |idx: usize, result: Result<ProjectedIfc, IfcError>| {
+        let projected = result.map_err(|error| build_error(idx, error))?;
+        roots.push((idx, Box::new(IfcRoot::new(projected))));
+        Ok(())
     };
     if !state.parallel_build || candidates.len() < state.parallel_threshold {
         state.last_build = Some(IfcBuildMode::Sequential);
-        return candidates
-            .into_iter()
-            .map(|candidate| {
-                built(
-                    candidate.idx,
-                    candidate
-                        .projected
-                        .build(&mut state.layout_cx, &state.fonts),
-                )
-            })
-            .collect();
+        return candidates.into_iter().try_for_each(|candidate| {
+            built(
+                candidate.idx,
+                candidate
+                    .projected
+                    .build(&mut state.layout_cx, &state.fonts),
+            )
+        });
     }
     state.last_build = Some(IfcBuildMode::Parallel);
     let fonts = &state.fonts;
@@ -850,17 +862,19 @@ fn build_all(
     // order whichever thread met it first.
     candidates
         .into_par_iter()
+        // fuwafuwapdf: a context compiles the shaping plans of its fonts,
+        // which takes as long as shaping several cells.
+        .with_min_len(32)
         .map_init(LayoutContext::new, |cx, candidate| {
             (candidate.idx, candidate.projected.build(cx, fonts))
         })
         .collect::<Vec<_>>()
         .into_iter()
-        .map(|(idx, result)| built(idx, result))
-        .collect()
+        .try_for_each(|(idx, result)| built(idx, result))
 }
 
 /// Store each shaped paragraph on its root and mark the root's subtree.
-fn write_roots(doc: &mut Document, cascade: &CascadeResult, built: Vec<(usize, IfcRoot)>) {
+fn write_roots(doc: &mut Document, cascade: &CascadeResult, built: Vec<(usize, Box<IfcRoot>)>) {
     if let Some(crate::layout::table::WindowColumns::Measure(measurements)) = &doc.window_columns
         && let Some(store) = measurements.glyph_store.as_deref()
     {
@@ -908,7 +922,7 @@ fn write_roots(doc: &mut Document, cascade: &CascadeResult, built: Vec<(usize, I
         let root = doc.table_layout_node_mut(idx);
         root.flags.insert(NodeFlags::IS_IFC_ROOT);
         let run_tail = paragraph.run_tail.clone();
-        root.ifc = Some(Box::new(paragraph));
+        root.ifc = Some(paragraph);
         // The rest of an anonymous item's run of text is not a child of the
         // root: the paragraph owns it all the same.
         for tail in run_tail {

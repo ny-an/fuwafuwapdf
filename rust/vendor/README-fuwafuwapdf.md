@@ -141,6 +141,27 @@ Changes that no switch controls:
 - `fulgur-raikiri` `src/lib.rs` `Renderer::render_html_measured`: also gives
   the height of the body, for the margin a `--header-html` page needs.
 
+- Speed and memory, with the same result:
+  - `raikiri-style` `cascade/inherit.rs` `SHARED_PARENTS`: each depth keeps the
+    children of the last eight parents, not of one, to share computed values
+    with, so the text of a table with a few kinds of columns shares them.
+  - `raikiri-style` `SKIP_ELEMENT_CASCADE`, set by `fulgur-raikiri`
+    (`src/lib.rs` `with_layout`) while a document is parsed: raikiri-html
+    cascades it then and again when it is laid out, and only the second is
+    used.
+  - `raikiri-dom` `layout/ifc/assign.rs` `BUILD_BATCH`: paragraphs are built
+    512 at a time, not all their builders before the first is shaped.
+  - `shodo` `line/range.rs` `WidthIndex`, `Paragraph::release_line_tables`,
+    called by `raikiri-dom` (`layout/dispatch.rs`, `layout/ifc/boxes.rs`): the
+    tables for breaking a paragraph into lines are there only meanwhile.
+  - `shodo` `mapping.rs` `text_to_dom`: a paragraph of a few parts is looked
+    through without an index.
+
+`fontique/` is fontique 0.11.1 from crates.io (Apache-2.0 OR MIT), without its
+examples, with this change: with fontconfig, the fonts of a generic family are
+looked up when a document first asks for that family, not those of all eight
+at the start (`backend/fontconfig.rs` `generic`, `collection/mod.rs`).
+
 `../assets/echarts/echarts.min.js` is ECharts 6.1.0 (Apache-2.0, with its
 `LICENSE` and `NOTICE` beside it), unchanged. It is built into the binary and
 run in QuickJS (rquickjs) to draw `<script type="application/x-echarts">`

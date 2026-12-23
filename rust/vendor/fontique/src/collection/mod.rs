@@ -357,7 +357,7 @@ impl Inner {
             system: self
                 .system
                 .as_ref()
-                .map(|sys| sys.generic_families.get(family).iter().copied()),
+                .map(|sys| sys.generic_families(family).iter().copied()),
         }
     }
 
@@ -649,14 +649,32 @@ struct System {
     #[cfg(feature = "system")]
     fonts: Arc<Mutex<SystemFonts>>,
     family_names: Arc<FamilyNameMap>,
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
     generic_families: Arc<GenericFamilyMap>,
+    /// fuwafuwapdf: with fontconfig, each found when first asked for.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    generic_families: Arc<[std::sync::OnceLock<Vec<FamilyId>>; GenericFamily::MAX_VALUE as usize + 1]>,
 }
 
 impl System {
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    fn generic_families(&self, family: GenericFamily) -> &[FamilyId] {
+        self.generic_families.get(family)
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    fn generic_families(&self, family: GenericFamily) -> &[FamilyId] {
+        self.generic_families[family as usize]
+            .get_or_init(|| self.fonts.lock().unwrap().generic(family))
+    }
+
     fn new() -> Self {
         let fonts = SystemFonts::new();
         let family_names = fonts.name_map.clone();
+        #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let generic_families = fonts.generic_families.clone();
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        let generic_families = Arc::default();
         #[cfg(feature = "system")]
         let fonts = Arc::new(Mutex::new(fonts));
         Self {

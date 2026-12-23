@@ -436,15 +436,37 @@ impl TabPrefix {
     }
 }
 
-/// Prepare immutable tables once, after final units and spacing are known.
-/// Caller dimensions are excluded. Unit saturation stays in the tables and
-/// replays only for queried units, without entering the build warning sink.
-pub(crate) fn prepare(data: &mut ParagraphData, cx: &mut LayoutContext) {
-    data.width_index = Some(std::sync::Arc::new(build_index(data, cx)));
+/// The [`Index`] of a paragraph: immutable tables of its final units and
+/// spacing. Caller dimensions are excluded. Unit saturation stays in the tables
+/// and replays only for queried units, without entering the build warning sink.
+///
+/// fuwafuwapdf: they are prepared when a line is first broken, not with the
+/// paragraph, and given back afterwards.
+#[derive(Debug, Default)]
+pub(crate) struct WidthIndex(std::sync::RwLock<Option<std::sync::Arc<Index>>>);
+
+impl WidthIndex {
+    /// The index of `data`, whose field this is, prepared if it is not
+    /// there: it follows from the units and the spacing alone.
+    fn get(&self, data: &ParagraphData) -> std::sync::Arc<Index> {
+        let kept = self.0.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(index) = &*kept {
+            return std::sync::Arc::clone(index);
+        }
+        drop(kept);
+        let index = std::sync::Arc::new(build_index(data, &mut LayoutContext::default()));
+        *self.0.write().unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Some(std::sync::Arc::clone(&index));
+        index
+    }
+
+    pub(crate) fn release(&self) {
+        *self.0.write().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
 }
 
 fn build(data: &ParagraphData, atomics: &AtomicSizes, cx: &mut LayoutContext) -> Costs {
-    let index = std::sync::Arc::clone(data.width_index.as_ref().expect("finalized width index"));
+    let index = data.width_index.get(data);
     let mut atomic_advances = cursor::Prefix::default();
     let mut bad_atomics = Vec::new();
     let mut saturated = Vec::new();
