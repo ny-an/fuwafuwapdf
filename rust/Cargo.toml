@@ -50,3 +50,4 @@ fulgur-raikiri = { path = "vendor/fulgur-raikiri" }
 shodo = { path = "vendor/shodo" }
 raikiri-dom = { path = "vendor/raikiri-dom" }
 raikiri-style = { path = "vendor/raikiri-style" }
+fontique = { path = "vendor/fontique" }

@@ -145,6 +145,9 @@ struct RangeIndex {
 // grouping scratch and logical BTreeMap entries. Charging entries per unit
 // conservatively covers both repeated and distinct source nodes. Query
 // construction stays lazy and infallible after producer admission.
+/// The most units [`OffsetMapping::text_to_dom`] looks through one by one.
+const LINEAR_UNITS: usize = 16;
+
 const INDEX_RANGE_BYTES: u64 = INDEXED_RANGE_BYTES + RANGE_END_BYTES;
 const UNIT_BYTES: u64 = std::mem::size_of::<MappingUnit>() as u64
     + SOURCE_RECORD_BYTES
@@ -670,6 +673,15 @@ impl OffsetMapping {
 
     /// Caller offset of a processed-text offset.
     pub fn text_to_dom(&self, offset: u32, affinity: Affinity) -> Option<TextOrigin> {
+        // fuwafuwapdf: a paragraph of a few units, such as a table cell, is
+        // looked through as it is rather than keep an index as large as its
+        // text.
+        if self.units.len() <= LINEAR_UNITS
+            && self.index.get().is_none()
+            && self.generated.iter().all(|(range, _)| range.is_empty())
+        {
+            return self.text_to_dom_linear(offset, affinity);
+        }
         let index = self.index();
         let generated = |i: usize| TextOrigin::Generated {
             node: self.generated[i].1,
@@ -706,6 +718,43 @@ impl OffsetMapping {
         match affinity {
             Affinity::Upstream => upstream.or(downstream),
             Affinity::Downstream => downstream.or(upstream),
+        }
+    }
+
+    /// [`Self::text_to_dom`] without the index, for a mapping without
+    /// generated text.
+    fn text_to_dom_linear(&self, offset: u32, affinity: Affinity) -> Option<TextOrigin> {
+        let mapped = |u: &&MappingUnit| u.kind != MappingKind::Collapsed;
+        let downstream = || {
+            let u = self
+                .units
+                .iter()
+                .filter(mapped)
+                .find(|u| u.text.start <= offset && offset < u.text.end)?;
+            let dom = match u.kind {
+                MappingKind::Identity => u.dom.start.saturating_add(offset - u.text.start),
+                _ => u.dom.start,
+            };
+            Some(TextOrigin::Dom {
+                node: u.node,
+                offset: dom,
+            })
+        };
+        let upstream = || {
+            let u = self
+                .units
+                .iter()
+                .rev()
+                .filter(mapped)
+                .find(|u| u.text.end == offset)?;
+            Some(TextOrigin::Dom {
+                node: u.node,
+                offset: u.dom.end,
+            })
+        };
+        match affinity {
+            Affinity::Upstream => upstream().or_else(downstream),
+            Affinity::Downstream => downstream().or_else(upstream),
         }
     }
 }

@@ -827,6 +827,7 @@ pub fn cascade_with_options<D: StyleDom>(
             viewport: options.viewport,
             border_width_device_scale: options.border_width_device_scale,
             normal_line_height: measurer,
+            skip: crate::SKIP_ELEMENT_CASCADE.get(),
             ..WalkOptions::default()
         },
     )?;

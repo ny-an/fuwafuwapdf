@@ -824,6 +824,9 @@ fn run_boxes(
             &geometry,
             session_edges,
         );
+        // fuwafuwapdf: what breaking lines read is as large as the text it
+        // is for, and few paragraphs are laid out again.
+        root.line_paragraph.release_line_tables();
     }
     outcome.lines
 }
