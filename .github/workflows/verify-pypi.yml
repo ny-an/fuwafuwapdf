@@ -1,0 +1,32 @@
+name: verify-pypi
+on:
+  push:
+    branches: [claude/perf-improvements-iqnqbl]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022, ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fontconfig fonts-ipaexfont
+      - run: python -m pip install --no-cache-dir --only-binary=fuwafuwapdf fuwafuwapdf==0.4.1 pypdfium2 pillow
+      - run: fuwafuwapdf --version
+      - run: python rust/tests/smoke.py
+        env:
+          SMOKE_PAGES: ${{ runner.os == 'Linux' && '1' || '0' }}
+      - run: python .github/verify/long.py
+  alpine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm -v "$PWD:/w" alpine:3.21 sh -ec 'apk add -q python3 fontconfig font-noto-cjk; python3 -m venv /v; /v/bin/pip install -q --no-cache-dir --only-binary=fuwafuwapdf fuwafuwapdf==0.4.1 pypdfium2 pillow; /v/bin/fuwafuwapdf --version; export PATH=/v/bin:$PATH; SMOKE_PAGES=0 python /w/rust/tests/smoke.py; cd /tmp; python /w/.github/verify/long.py'
