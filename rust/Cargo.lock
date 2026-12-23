@@ -2007,8 +2007,6 @@ dependencies = [
 [[package]]
 name = "raikiri-html"
 version = "0.0.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aafc6705847de410f73f56f34d1becf5678a6ada66003c84617e657de468abd3"
 dependencies = [
  "cssparser",
  "data-url",

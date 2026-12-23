@@ -55,3 +55,4 @@ shodo = { path = "vendor/shodo" }
 raikiri-dom = { path = "vendor/raikiri-dom" }
 raikiri-style = { path = "vendor/raikiri-style" }
 fontique = { path = "vendor/fontique" }
+raikiri-html = { path = "vendor/raikiri-html" }
