@@ -34,7 +34,9 @@ sudo apt install fontconfig fonts-dejavu   # Alpine: apk add fontconfig font-dej
 
 For Japanese, Chinese or Korean text, add `fonts-noto-cjk` (Alpine: `font-noto-cjk`).
 
-Runs on Linux (x86_64 and arm64, glibc and musl) and macOS (Intel and Apple silicon). On Windows, pip installs 0.1.9, the last Python version.
+Runs on Linux (x86_64 and arm64, glibc and musl), macOS (Intel and Apple silicon) and Windows (x86_64).
+
+On Windows there is nothing else to install. Text without a font of its own comes out in Times New Roman and MS UI Gothic, as in wkhtmltopdf for Windows.
 
 ### Docker
 
@@ -75,6 +77,8 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
     'env'     => [],
 ],
 ```
+
+On Windows, `py -m venv C:\fuwafuwapdf` and `C:\fuwafuwapdf\Scripts\pip install fuwafuwapdf` put the commands at `C:\fuwafuwapdf\Scripts\fuwafuwapdf.exe` and `fuwafuwapdf-image.exe`.
 
 `PDF::loadView()`, `setOption()` and the rest of your code stay as they are.
 

@@ -490,6 +490,10 @@ pub static WK_IMAGE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::Ato
 /// fuwafuwapdf: slant a synthetic italic by 0.3, as Qt (wkhtmltopdf) does,
 /// not by the angle that the font matching gives.
 pub static WK_SLANT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// fuwafuwapdf: make a synthetic bold as GDI does on Windows, by widening the
+/// glyphs to the left only: the strokes across stay thin.
+pub static WK_GDI_BOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// fuwafuwapdf: cut the content of a page at the sides of the page area, as
 /// wkhtmltopdf does, and measure it for [`CONTENT_WIDTH`].
 pub static WK_PAGE_AREA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

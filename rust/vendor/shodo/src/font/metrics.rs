@@ -161,11 +161,31 @@ impl FontCollection {
         #[cfg(test)]
         super::record_metric_font_ref_open();
         let font = FontRef::from_index(data.data.as_ref(), data.index).ok()?;
-        Some(self.rounded(size, self.overridden(
-            id,
-            size,
-            horizontal_metrics_from_font(&font, size, coords),
-        )))
+        Some(self.pixel_metrics(id, &font, size, coords))
+    }
+
+    /// The metrics of `font` with its overrides, in whole pixels when
+    /// `FontOptions::whole_pixel_metrics` asks for it.
+    fn pixel_metrics(
+        &self,
+        id: FontId,
+        font: &FontRef<'_>,
+        size: f32,
+        coords: &[NormalizedCoord],
+    ) -> FontMetrics {
+        let mut metrics = horizontal_metrics_from_font(font, size, coords);
+        // fuwafuwapdf: on Windows, as GDI measures the font at a whole size.
+        let pixel = crate::wk_pixel_scale();
+        if self.layer.whole_pixel_metrics
+            && size * pixel >= 1.0
+            && crate::windows::FONTS.get().is_some()
+            && self.metric_overrides(id).is_none_or(|own| own.iter().all(Option::is_none))
+            && let Some(measured) = crate::windows::text_metrics(font, (size * pixel).round())
+        {
+            [metrics.ascent, metrics.descent, metrics.line_gap] = measured.map(|v| v / pixel);
+            return metrics;
+        }
+        self.rounded(size, self.overridden(id, size, metrics))
     }
 
     /// `metrics` with the face's `ascent-override`, `descent-override` and
@@ -243,13 +263,7 @@ impl FontCollection {
         let horizontal = if id.layer == self.root().layer.id && id.index == 0 {
             Some(self.rounded(size, stub_metrics(size)))
         } else {
-            font.as_ref().map(|font| {
-                self.rounded(size, self.overridden(
-                    id,
-                    size,
-                    horizontal_metrics_from_font(font, size, coords),
-                ))
-            })
+            font.as_ref().map(|font| self.pixel_metrics(id, font, size, coords))
         };
         let vertical = font
             .as_ref()

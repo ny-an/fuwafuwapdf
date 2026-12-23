@@ -2,13 +2,15 @@
 
     python3 rust/tests/smoke.py
 
-Needs pypdfium2 and the commands on PATH, plus fontconfig and a Japanese
-font (e.g. fonts-ipaexfont). Renders the real-world cases of tests/real
+Needs pypdfium2 and the commands on PATH, plus, on Linux, fontconfig and a
+Japanese font (e.g. fonts-ipaexfont). Renders the real-world cases of tests/real
 and checks the page counts the official wkhtmltopdf 0.12.6.1 gives, then a
-screenshot and the local-file rules. Exits non-zero on the first failure.
+screenshot, the local-file rules, pipes, Japanese file names and, on Windows,
+its paths and fonts. Exits non-zero on the first failure.
 """
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -31,6 +33,11 @@ def run(*args):
     if r.returncode != 0 or 'panicked' in r.stderr:
         sys.exit(f'FAIL {shlex.join(args)}\n{r.stderr}')
     return r
+
+
+def is_red(page):
+    rgb = page.render(scale=0.5).to_pil().convert('RGB').tobytes()
+    return any(rgb[i] > 200 and rgb[i + 1] < 50 for i in range(0, len(rgb), 3))
 
 
 def main():
@@ -75,12 +82,62 @@ def main():
     def red(*flags):
         pdf = os.path.join(out, 'img.pdf')
         run('fuwafuwapdf', '-q', *flags, html, pdf)
-        bitmap = pypdfium2.PdfDocument(pdf)[0].render(scale=0.5).to_pil().convert('RGB')
-        rgb = bitmap.tobytes()
-        return any(rgb[i] > 200 and rgb[i + 1] < 50 for i in range(0, len(rgb), 3))
+        return is_red(pypdfium2.PdfDocument(pdf)[0])
     if red() or not red('--enable-local-file-access') or not red('--allow', out):
         sys.exit('FAIL local-file rules')
     print('ok   local-file rules')
+
+    # Japanese names, and the same page through pipes.
+    folder = os.path.join(out, '帳票 フォルダ')
+    os.mkdir(folder)
+    shutil.copy(img, os.path.join(folder, '印 影.svg'))
+    page = os.path.join(folder, '請求書.html')
+    with open(page, 'w', encoding='utf-8') as f:
+        f.write('<html><head><meta charset="utf-8"></head><body><p>請求書 ①〜③、㈱</p>'
+                '<img src="印 影.svg"></body></html>')
+    pdf = os.path.join(folder, '請求書.pdf')
+    run('fuwafuwapdf', '-q', '--enable-local-file-access', '--footer-center', '控え [page]', page, pdf)
+    with open(page, 'rb') as f:
+        piped = subprocess.run(['fuwafuwapdf', '-q', '--enable-local-file-access', '--footer-center', '控え [page]', '-', '-'],
+                               stdin=f, capture_output=True, cwd=folder).stdout
+    for name, source in ((page, pdf), ('stdin and stdout', piped)):
+        doc = pypdfium2.PdfDocument(source)
+        text = ''.join(doc[0].get_textpage().get_text_range().split())
+        if not all(part in text for part in ('請求書', '①', '③', '㈱', '控え1')) or not is_red(doc[0]):
+            sys.exit(f'FAIL {ascii(name)}: {ascii(text)}')
+    print('ok   Japanese names, pipes')
+
+    if os.name == 'nt':
+        windows(out, img)
+
+
+def windows(out, img):
+    # Paths as they are written on Windows.
+    html, pdf = os.path.join(out, 'win.html'), os.path.join(out, 'win.pdf')
+    for src in (img, img.replace('\\', '/'), 'file:///' + img, 'file:///' + img.replace('\\', '/')):
+        with open(html, 'w') as f:
+            f.write(f'<html><body><img src="{src}"></body></html>')
+        run('fuwafuwapdf', '-q', '--enable-local-file-access', html, pdf)
+        if not is_red(pypdfium2.PdfDocument(pdf)[0]):
+            sys.exit(f'FAIL image {src}')
+        run('fuwafuwapdf', '-q', html, pdf)
+        if is_red(pypdfium2.PdfDocument(pdf)[0]):
+            sys.exit(f'FAIL image {src} without --enable-local-file-access')
+    print('ok   Windows paths')
+
+    # The fonts wkhtmltopdf 0.12.6 has for the same names there.
+    for css, wanted in (('', {'TimesNewRomanPSMT', 'MS-UIGothic'}), ('font-family:sans-serif', {'ArialMT', 'MS-UIGothic'}),
+                        ('font-family:monospace', {'CourierNewPSMT', 'MS-UIGothic'}), ('font-family:Helvetica', {'ArialMT', 'MS-UIGothic'}),
+                        ("font-family:'Yu Gothic Medium'", {'YuGothic-Medium'}), ("font-family:'游ゴシック Medium'", {'YuGothic-Medium'}),
+                        ("font-family:'ＭＳ Ｐゴシック'", {'MS-PGothic'})):
+        with open(html, 'w', encoding='utf-8') as f:
+            f.write(f'<html><head><meta charset="utf-8"></head><body style="{css}">ABC 日本語 ①〜</body></html>')
+        run('fuwafuwapdf', '-q', html, pdf)
+        with open(pdf, 'rb') as f:
+            used = {name.decode() for name in re.findall(rb'/FontName\s*/[A-Z]{6}\+([\w-]+)', f.read())}
+        if used != wanted:
+            sys.exit(f'FAIL {ascii(css)}: {used}, not {wanted}')
+    print('ok   Windows fonts')
 
 
 if __name__ == '__main__':

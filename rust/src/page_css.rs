@@ -212,9 +212,9 @@ impl Now {
     pub fn read() -> Self {
         let now = chrono::Local::now();
         Self {
-            date: now.format("%x").to_string(),
+            date: crate::windows::date().unwrap_or_else(|| now.format("%x").to_string()),
             isodate: now.format("%Y-%m-%d").to_string(),
-            time: now.format("%X").to_string(),
+            time: crate::windows::time().unwrap_or_else(|| now.format("%X").to_string()),
         }
     }
 }

@@ -15,7 +15,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUST = os.path.dirname(HERE)
 TARGETS = ['x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu',
-           'x86_64-apple-darwin', 'aarch64-apple-darwin']
+           'x86_64-apple-darwin', 'aarch64-apple-darwin',
+           'x86_64-pc-windows-msvc']
 
 
 def packages():
@@ -28,10 +29,12 @@ def packages():
         by_id = {p['id']: p for p in meta['packages']}
         nodes = {n['id']: n for n in meta['resolve']['nodes']}
         stack = [meta['resolve']['root']]
+        here = set()  # a crate's own dependencies differ between targets
         while stack:
             pid = stack.pop()
-            if pid in seen:
+            if pid in here:
                 continue
+            here.add(pid)
             seen[pid] = by_id[pid]
             for dep in nodes[pid]['deps']:
                 if any(k['kind'] in (None, 'build') for k in dep['dep_kinds']):

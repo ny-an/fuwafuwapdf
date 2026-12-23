@@ -32,7 +32,9 @@ Linux では fontconfig とフォントを入れておきます。
 sudo apt install fontconfig fonts-ipaexfont   # Alpine なら apk add fontconfig font-noto-cjk
 ```
 
-対応：Linux（x86_64・arm64、glibc・musl）、macOS（Intel・Apple シリコン）。Windows では Python 版の 0.1.9 が入ります。
+対応：Linux（x86_64・arm64、glibc・musl）、macOS（Intel・Apple シリコン）、Windows（x86_64）。
+
+Windows で追加に入れるものはありません。フォントの指定がない文字は、Windows 用の wkhtmltopdf と同じく Times New Roman と MS UI Gothic で出ます。
 
 ### Docker
 
@@ -73,6 +75,8 @@ sudo /opt/fuwafuwapdf/bin/pip install fuwafuwapdf
     'env'     => [],
 ],
 ```
+
+Windows では `py -m venv C:\fuwafuwapdf` と `C:\fuwafuwapdf\Scripts\pip install fuwafuwapdf` で入れ、`binary` に `C:\fuwafuwapdf\Scripts\fuwafuwapdf.exe` と `fuwafuwapdf-image.exe` を指定します。
 
 `PDF::loadView()` も `setOption()` も、今のコードのまま動きます。
 

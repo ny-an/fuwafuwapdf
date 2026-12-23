@@ -835,6 +835,7 @@ dependencies = [
  "regex-lite",
  "rquickjs",
  "shodo",
+ "windows-sys 0.61.2",
  "yeslogic-fontconfig-sys",
 ]
 

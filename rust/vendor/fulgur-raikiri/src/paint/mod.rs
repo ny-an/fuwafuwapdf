@@ -1588,7 +1588,8 @@ fn paint_glyph_run(surface: &mut Surface<'_>, run: &PositionedGlyphRun<'_>, font
     // fuwafuwapdf: synthetic bold for a face without a bold weight (IPAex
     // Gothic and most Japanese fonts), stroking the outlines in the text
     // colour as browsers do. Raikiri reports it but did not draw it.
-    let embolden = run.synthesis.embolden;
+    let gdi_bold = run.synthesis.embolden && crate::WK_GDI_BOLD.load(std::sync::atomic::Ordering::Relaxed);
+    let embolden = run.synthesis.embolden && !gdi_bold;
     if embolden {
         let f = fill(run.color);
         surface.set_stroke(Some(krilla::paint::Stroke {
@@ -1605,6 +1606,17 @@ fn paint_glyph_run(surface: &mut Surface<'_>, run: &PositionedGlyphRun<'_>, font
     });
     if let Some(slant) = slant {
         surface.push_transform(&Transform::from_row(1.0, 0.0, -slant, 1.0, slant * run.origin.1, 0.0));
+    }
+    if gdi_bold {
+        // Outlines, so that the text is there once.
+        surface.draw_glyphs(
+            krilla::geom::Point::from_xy(run.origin.0 - size / 26.0, run.origin.1),
+            &glyphs,
+            font.clone(),
+            run.text,
+            size,
+            true,
+        );
     }
     surface.draw_glyphs(
         krilla::geom::Point::from_xy(run.origin.0, run.origin.1),

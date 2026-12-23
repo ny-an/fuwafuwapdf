@@ -38,6 +38,10 @@ fontique = { version = "0.11.1", default-features = false, features = ["fontconf
 # Only to tell whether it loaded.
 yeslogic-fontconfig-sys = { version = "6.0.2", features = ["dlopen"] }
 
+# The user's date format and code page.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Foundation", "Win32_System_SystemInformation"] }
+
 [profile.release]
 lto = "thin"
 codegen-units = 4

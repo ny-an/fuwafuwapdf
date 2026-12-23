@@ -56,6 +56,13 @@ impl GlyphWindow<'_, '_> {
             cff_without_vorg,
             cff_origin_deltas,
         } = self;
+        // fuwafuwapdf: in whole pixels on Windows, as GDI spaces glyphs.
+        let whole = !upright && crate::windows::FONTS.get().is_some_and(|fonts| fonts.whole_advances);
+        let embolden = run_instance.embolden;
+        let advance_px = |position: &harfrust::GlyphPosition| {
+            let advance = if upright { -position.y_advance } else { position.x_advance } as f32 * scale;
+            if whole { crate::windows::whole_advance(advance, font_size, embolden) } else { advance }
+        };
         let output_cluster = |index: usize| shaped.glyph_infos()[index].cluster.max(leading_end);
         // A glyph-free prefix still owns text, grapheme limits and break
         // opportunities (including a standalone discretionary hyphen).
@@ -134,16 +141,7 @@ impl GlyphWindow<'_, '_> {
             let mut part_advance = 0i64;
             for at in begin..end {
                 let position = &shaped.glyph_positions()[glyph_index(at)];
-                let advance = LayoutUnit::from_f32_round(
-                    if upright {
-                        -position.y_advance
-                    } else {
-                        position.x_advance
-                    } as f32
-                        * scale,
-                    sat,
-                )
-                .raw() as i64;
+                let advance = LayoutUnit::from_f32_round(advance_px(position), sat).raw() as i64;
                 if at > part_start && (part_advance + advance).abs() > i64::from(RUN_PEN_LIMIT) {
                     parts.push((part_start..at, part_advance));
                     part_start = at;
@@ -176,15 +174,7 @@ impl GlyphWindow<'_, '_> {
                     let index = glyph_index(at);
                     let info = &shaped.glyph_infos()[index];
                     let pos = &shaped.glyph_positions()[index];
-                    let advance = LayoutUnit::from_f32_round(
-                        if upright {
-                            -pos.y_advance
-                        } else {
-                            pos.x_advance
-                        } as f32
-                            * scale,
-                        sat,
-                    );
+                    let advance = LayoutUnit::from_f32_round(advance_px(pos), sat);
                     store.flags.push(
                         u8::from(info.unsafe_to_break()) | (u8::from(info.unsafe_to_concat()) << 1),
                     );

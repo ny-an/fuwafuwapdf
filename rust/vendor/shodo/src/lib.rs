@@ -185,6 +185,8 @@ pub use paragraph::{
 };
 pub use shape::orientation::GlyphOrientation;
 
+pub mod windows;
+
 /// fuwafuwapdf: keep a segment break between two wide characters as a space,
 /// as WebKit does (CSS Text 3 removes it).
 pub static WK_KEEP_WIDE_BREAK: std::sync::atomic::AtomicBool =

@@ -9,6 +9,7 @@ pub mod outline;
 pub mod page_css;
 pub mod scale;
 pub mod toc;
+pub mod windows;
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -138,6 +139,7 @@ pub fn set_wk_compat(modern: bool, pdf: bool) -> bool {
     // characters kept as a space.
     shodo::WK_INTEGER_LINE_HEIGHT.store(on, Relaxed);
     shodo::WK_KEEP_WIDE_BREAK.store(on, Relaxed);
+    windows::use_fonts(on);
     on
 }
 
@@ -246,6 +248,12 @@ pub fn default_font_css(opts: &options::Opts) -> String {
     match font {
         Some(f) if !f.trim().is_empty() && !f.contains(['{', '}', ';', '<']) => {
             format!("html{{font-family:{f}}}@page{{font-family:{f}}}")
+        }
+        // Text without a font of its own is in Times New Roman on Windows,
+        // and headers and footers are in Arial. A paragraph may leave one
+        // line alone on a page (as everywhere in wkhtmltopdf).
+        _ if cfg!(windows) && WK_COMPAT.load(std::sync::atomic::Ordering::Relaxed) => {
+            ":where(html){font-family:serif;orphans:1;widows:1}@page{font-family:sans-serif}".into()
         }
         _ => String::new(),
     }
