@@ -2,7 +2,7 @@
 
 [日本語](https://github.com/ny-an/fuwafuwapdf/blob/main/README.ja.md) · [Website](https://ny-an.github.io/fuwafuwapdf/en.html)
 
-**Replaces wkhtmltopdf as is, with 18x less memory than Chromium. A command that turns HTML into PDF and images.**
+**Replaces wkhtmltopdf as is, with 19x less memory than Chromium. A command that turns HTML into PDF and images.**
 
 Swap the `binary` and your current documents come out looking the same. On top of that, you can use the Flexbox and Grid that wkhtmltopdf breaks.
 
@@ -12,7 +12,7 @@ Swap the `binary` and your current documents come out looking the same. On top o
 | Flexbox, Grid | ✗ | ✓ |
 | CSS variables, `calc()`, `:has()`, `transform` | ✗ | ✓ |
 | PNG, JPG, BMP output | ✓ | ✓ |
-| Memory for a one-page invoice (Chromium: 519 MB) | 38 MB | **28 MB** |
+| Memory for a one-page invoice (Chromium: 531 MB) | 40 MB | **27 MB** |
 | Development | Ended in 2023 | Active |
 | Runs JavaScript | ✓ | ✗ (charts work through [ECharts](#charts-echarts)) |
 | `--header-html`, `--footer-html` | ✓ | ✓ |
