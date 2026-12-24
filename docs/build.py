@@ -82,25 +82,25 @@ def table():
             cls = ' class="me"' if t == 'fuwafuwapdf' else ''
             name = 'wkhtmltoimage' if t == 'wkhtmltopdf' and c.startswith('PNG') else LABEL[t]
             rows.append(f'<tr{cls}>{first}<td>{name}</td><td class="n">{r["pages"]}</td>'
-                        f'<td class="n">{r["peak_pss_mb"]:.0f}</td><td class="n">{r["peak_single_mb"]:.0f}</td>'
+                        f'<td class="n">{r["peak_mb"]:.0f}</td><td class="n">{r["peak_single_mb"]:.0f}</td>'
                         f'<td class="n">{r["seconds"]:.2f}</td></tr>')
     return '\n'.join(rows)
 
 
 page = (Path(__file__).parent / ('template-en.html' if EN else 'template.html')).read_text()
-page = page.replace('{{MEM_CHART}}', bar_chart('peak_pss_mb', 'Peak memory (total PSS of all processes)' if EN else 'ピークメモリ（全プロセスの合計 PSS）', 'MB', cap=100))
+page = page.replace('{{MEM_CHART}}', bar_chart('peak_mb', 'Peak memory' if EN else 'ピークメモリ', 'MB', cap=100))
 page = page.replace('{{TIME_CHART}}', bar_chart('seconds', 'Time', 's') if EN else bar_chart('seconds', '処理時間', '秒'))
 page = page.replace('{{TABLE}}', table())
 def mb(case, tool):
-    return f"{get[(case, tool)]['peak_pss_mb']:.0f}MB"
+    return f"{get[(case, tool)]['peak_mb']:.0f}MB"
 
 
 for key, case in (('INVOICE', 'invoice 1p (IPAex font)'), ('REPORT', 'report 100 rows + 4 charts')):
     page = page.replace('{{KPI_%s}}' % key, mb(case, 'fuwafuwapdf'))
     page = page.replace('{{KPI_%s_WK}}' % key, mb(case, 'wkhtmltopdf'))
-    top = get[(case, 'chromium (puppeteer)')]['peak_pss_mb']
+    top = get[(case, 'chromium (puppeteer)')]['peak_mb']
     for suffix, tool in (('', 'fuwafuwapdf'), ('_WK', 'wkhtmltopdf')):
-        page = page.replace('{{KPI_%s%s_PCT}}' % (key, suffix), f"{get[(case, tool)]['peak_pss_mb'] / top * 100:.1f}")
+        page = page.replace('{{KPI_%s%s_PCT}}' % (key, suffix), f"{get[(case, tool)]['peak_mb'] / top * 100:.1f}")
     page = page.replace('{{KPI_%s_CR}}' % key, mb(case, 'chromium (puppeteer)'))
 # Grid / Flexbox comparison with Chromium (bench/layout), before/after patches.
 layout = json.load(open(Path(__file__).resolve().parent.parent / 'bench' / 'layout-scores.json'))
@@ -115,10 +115,10 @@ CKEY = {'inv': 'invoice 1p (IPAex font)', 'noto': 'invoice 1p (Noto Sans CJK fon
         'r300': 'report 300 rows + 4 charts', 'r1000': 'report 1000 rows + 4 charts'}
 TKEY = {'fw': 'fuwafuwapdf', 'wk': 'wkhtmltopdf', 'cr': 'chromium (puppeteer)'}
 def _v(m):
-    v = get[(CKEY[m[1]], TKEY[m[2]])]['peak_pss_mb' if m[3] == 'mb' else 'seconds']
+    v = get[(CKEY[m[1]], TKEY[m[2]])]['peak_mb' if m[3] == 'mb' else 'seconds']
     return f'{v:.0f}' if m[3] == 'mb' else f'{v:.2f}'
 page = re.sub(r'\{\{V:(\w+):(\w+):(\w+)\}\}', _v, page)
-page = re.sub(r'\{\{X:(\w+):(\w+):(\w+)\}\}', lambda m: f"{get[(CKEY[m[1]], TKEY[m[2]])]['peak_pss_mb'] / get[(CKEY[m[1]], TKEY[m[3]])]['peak_pss_mb']:.1f}", page)
+page = re.sub(r'\{\{X:(\w+):(\w+):(\w+)\}\}', lambda m: f"{get[(CKEY[m[1]], TKEY[m[2]])]['peak_mb'] / get[(CKEY[m[1]], TKEY[m[3]])]['peak_mb']:.1f}", page)
 
 # Repository link: filled in once the repository is public.
 import os  # noqa: E402

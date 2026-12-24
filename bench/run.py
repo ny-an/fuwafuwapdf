@@ -91,6 +91,7 @@ for label, src, js in cases:
                 samples.append(m)
         row = {'case': label, 'tool': tool, 'pages': pages(out),
                'seconds': statistics.median(s['seconds'] for s in samples),
+               'peak_mb': statistics.median(s['peak_mb'] for s in samples),
                'peak_tree_mb': statistics.median(s['peak_tree_rss_mb'] for s in samples),
                'peak_single_mb': statistics.median(s['peak_single_rss_mb'] for s in samples),
                'peak_pss_mb': statistics.median(s['peak_tree_pss_mb'] or 0 for s in samples)}
@@ -119,6 +120,7 @@ for label, src, js in [cases[0], cases[2]]:
                 samples.append(m)
         row = {'case': 'PNG: ' + label, 'tool': tool, 'pages': '-',
                'seconds': statistics.median(s['seconds'] for s in samples),
+               'peak_mb': statistics.median(s['peak_mb'] for s in samples),
                'peak_tree_mb': statistics.median(s['peak_tree_rss_mb'] for s in samples),
                'peak_single_mb': statistics.median(s['peak_single_rss_mb'] for s in samples),
                'peak_pss_mb': statistics.median(s['peak_tree_pss_mb'] or 0 for s in samples)}
@@ -128,7 +130,7 @@ for label, src, js in [cases[0], cases[2]]:
 
 with open(f'{OUT}/results.json', 'w') as f:
     json.dump(results, f, ensure_ascii=False, indent=1)
-print('\n| case | tool | pages | time (s) | peak PSS, all processes (MB) | peak RSS, all processes (MB) | largest process RSS (MB) |')
-print('|---|---|---|---|---|---|---|')
+print('\n| case | tool | pages | time (s) | peak memory (MB) | peak PSS, all processes (MB) | peak RSS, all processes (MB) | largest process RSS (MB) |')
+print('|---|---|---|---|---|---|---|---|')
 for r in results:
-    print(f"| {r['case']} | {r['tool']} | {r['pages']} | {r['seconds']:.2f} | {r['peak_pss_mb']:.0f} | {r['peak_tree_mb']:.0f} | {r['peak_single_mb']:.0f} |")
+    print(f"| {r['case']} | {r['tool']} | {r['pages']} | {r['seconds']:.2f} | {r['peak_mb']:.0f} | {r['peak_pss_mb']:.0f} | {r['peak_tree_mb']:.0f} | {r['peak_single_mb']:.0f} |")

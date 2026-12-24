@@ -126,7 +126,7 @@
 <body>
 <header>
   <div class="wrap">
-    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.2</span><a class="lang" href="index.html">日本語</a></p>
+    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.4</span><a class="lang" href="index.html">日本語</a></p>
     <h1><em>{{V:inv:fw:mb}} MB</em> instead of {{V:inv:cr:mb}} MB</h1>
     <p class="lead">Peak memory to render a one-page invoice, compared with headless Chromium. fuwafuwapdf replaces wkhtmltopdf in Laravel snappy as is: your current documents keep their look, and you can also use the Flexbox and Grid that wkhtmltopdf breaks.</p>
     <p class="cta"><a class="main" href="#laravel">Set it up in snappy</a><a href="#perf">See the benchmarks</a><a href="{{REPO_URL}}">GitHub</a></p>
@@ -190,21 +190,21 @@
         <tr><th>Memory, invoice with Noto Sans CJK</th><td>{{V:noto:fw:mb}} MB</td><td>{{V:noto:wk:mb}} MB</td><td>{{V:noto:cr:mb}} MB</td></tr>
         <tr><th>Memory, report with charts (100 rows)</th><td>{{V:r100:fw:mb}} MB</td><td>{{V:r100:wk:mb}} MB</td><td>{{V:r100:cr:mb}} MB</td></tr>
         <tr><th>Memory, report with charts (1000 rows)</th><td class="worse">{{V:r1000:fw:mb}} MB</td><td>{{V:r1000:wk:mb}} MB</td><td>{{V:r1000:cr:mb}} MB</td></tr>
-        <tr><th>Time, one-page invoice</th><td class="worse">{{V:inv:fw:s}} s</td><td>{{V:inv:wk:s}} s</td><td>{{V:inv:cr:s}} s</td></tr>
+        <tr><th>Time, one-page invoice</th><td>{{V:inv:fw:s}} s</td><td>{{V:inv:wk:s}} s</td><td>{{V:inv:cr:s}} s</td></tr>
         <tr><th>Time, report with charts (100 rows)</th><td>{{V:r100:fw:s}} s</td><td>{{V:r100:wk:s}} s</td><td>{{V:r100:cr:s}} s</td></tr>
         <tr><th>Time, report with charts (1000 rows)</th><td class="worse">{{V:r1000:fw:s}} s</td><td>{{V:r1000:wk:s}} s</td><td>{{V:r1000:cr:s}} s</td></tr>
       </tbody>
     </table>
-    <p class="note">Red marks where fuwafuwapdf loses to wkhtmltopdf. At 1000 rows (20 pages) it used more than twice the memory of wkhtmltopdf. Since 0.4.1 long tables are laid out and written a part at a time, so a table of 5000 rows takes about 115 MB instead of 330 MB, a little under twice what wkhtmltopdf does. For documents of a few pages it needs about the same memory and time as wkhtmltopdf, or less. Against Chromium it uses a fraction of the memory on every document, down to less than a tenth.</p>
+    <p class="note">Red marks where fuwafuwapdf loses to wkhtmltopdf. At 1000 rows (20 pages) it takes about 1.1 times the memory and 1.3 times the time of wkhtmltopdf. The gap grows with the number of rows: a table of 5000 rows takes 99 MB and 2.4 s, against 69 MB and 1.0 s, about 1.4 times the memory and a little over twice the time. For documents of up to 3 pages it needs less memory and time than wkhtmltopdf. Against Chromium it uses a fraction of the memory on every document, down to less than a tenth.</p>
     <div class="chart">{{MEM_CHART}}</div>
     <div class="chart">{{TIME_CHART}}</div>
     <table>
-      <thead><tr><th>Document</th><th>Tool</th><th>Pages</th><th>Peak memory,<br>total PSS (MB)</th><th>Largest process<br>RSS (MB)</th><th>Time (s)</th></tr></thead>
+      <thead><tr><th>Document</th><th>Tool</th><th>Pages</th><th>Peak memory<br>(MB)</th><th>Largest process<br>RSS (MB)</th><th>Time (s)</th></tr></thead>
       <tbody>
 {{TABLE}}
       </tbody>
     </table>
-    <p class="note">Setup: Docker (Debian 12 / arm64 on Apple Silicon), fuwafuwapdf 0.2 (Linux binary), wkhtmltopdf and wkhtmltoimage 0.12.6.1 (patched Qt), Chromium (Debian package) with puppeteer-core 24, ECharts 6.1. Median of 5 runs after one warm-up. Memory is the highest total PSS (shared memory split between processes) of all processes, children included, sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts and 0 on the others (that 300 ms is included in its times). "Largest process RSS" counts shared memory, so for one-process tools it is slightly above the total PSS. In the charts, "wkhtmltopdf" means wkhtmltoimage on the image rows. wkhtmltopdf and fuwafuwapdf shrink pages to 0.8, so they produce fewer pages than Chromium. The scripts are in <code>bench/</code>. Times depend on machine load; treat them as a rough guide.</p>
+    <p class="note">Setup: Docker (Debian 12 / arm64 on Apple Silicon), fuwafuwapdf 0.4.1 (Linux binary), wkhtmltopdf and wkhtmltoimage 0.12.6.1 (patched Qt), Chromium (Debian package) with puppeteer-core 24, ECharts 6.1. Median of 5 runs after one warm-up. Memory is the peak RSS recorded by the OS for fuwafuwapdf and wkhtmltopdf, which run as one process, and for Chromium, which runs as several, the highest total PSS (shared memory split between processes), sampled every 10 ms. wkhtmltopdf waits 300 ms for JavaScript on pages with charts and 0 on the others (that 300 ms is included in its times). In the charts, "wkhtmltopdf" means wkhtmltoimage on the image rows. wkhtmltopdf and fuwafuwapdf shrink pages to 0.8, so they produce fewer pages than Chromium. The scripts are in <code>bench/</code>. Times depend on machine load; treat them as a rough guide.</p>
   </div>
 </section>
 <section>

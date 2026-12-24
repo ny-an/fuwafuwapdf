@@ -123,7 +123,7 @@
 <body>
 <header>
   <div class="wrap">
-    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.2</span><a class="lang" href="en.html">English</a></p>
+    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="fpA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e8175d"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#fpA)"/><g transform="translate(3 1) scale(1.02)"><path d="M18 48C15 40 16 33 20 28L27 31L24 24C31 14 41 9 53 8C54 18 50 27 44 33L39 32L41 38C35 44 27 47 18 48Z" fill="#fff"/><path d="M19.5 46.5Q31 33 52 9.5" fill="none" stroke="#f04a5f" stroke-width="2" stroke-linecap="round"/><path d="M19.5 46.5L11 56" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></g><path d="M7 42h8M5 48h7M10 36h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></svg>fuwafuwapdf<span>v0.4</span><a class="lang" href="en.html">English</a></p>
     <h1>コードそのまま<br>Chromeなし<br>PDF化がふわふわに</h1>
     <p class="lead">wkhtmltopdf をそのまま置き換えて、Chromium より {{X:inv:cr:fw}} 倍軽い。今の帳票は同じ見た目のまま、wkhtmltopdf では崩れる Flexbox や Grid も使えます。</p>
     <p class="cta"><a class="main" href="#laravel">snappy に組み込む手順を見る</a><a href="#perf">性能を見る</a><a href="{{REPO_URL}}">GitHub</a></p>
@@ -187,21 +187,21 @@
         <tr><th>Noto Sans CJK での請求書のメモリ</th><td>{{V:noto:fw:mb}} MB</td><td>{{V:noto:wk:mb}} MB</td><td>{{V:noto:cr:mb}} MB</td></tr>
         <tr><th>グラフ入りレポート（明細 100 行）のメモリ</th><td>{{V:r100:fw:mb}} MB</td><td>{{V:r100:wk:mb}} MB</td><td>{{V:r100:cr:mb}} MB</td></tr>
         <tr><th>グラフ入りレポート（明細 1000 行）のメモリ</th><td class="worse">{{V:r1000:fw:mb}} MB</td><td>{{V:r1000:wk:mb}} MB</td><td>{{V:r1000:cr:mb}} MB</td></tr>
-        <tr><th>請求書 1 枚の時間</th><td class="worse">{{V:inv:fw:s}} 秒</td><td>{{V:inv:wk:s}} 秒</td><td>{{V:inv:cr:s}} 秒</td></tr>
+        <tr><th>請求書 1 枚の時間</th><td>{{V:inv:fw:s}} 秒</td><td>{{V:inv:wk:s}} 秒</td><td>{{V:inv:cr:s}} 秒</td></tr>
         <tr><th>グラフ入りレポート（明細 100 行）の時間</th><td>{{V:r100:fw:s}} 秒</td><td>{{V:r100:wk:s}} 秒</td><td>{{V:r100:cr:s}} 秒</td></tr>
         <tr><th>グラフ入りレポート（明細 1000 行）の時間</th><td class="worse">{{V:r1000:fw:s}} 秒</td><td>{{V:r1000:wk:s}} 秒</td><td>{{V:r1000:cr:s}} 秒</td></tr>
       </tbody>
     </table>
-    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。明細 1000 行（20 ページ）では wkhtmltopdf の倍のメモリを使っています。0.4.1 からは長い表を区切って組み、できたページから書き出すので、5000 行の表は約 330MB から約 115MB に減り、wkhtmltopdf の 2 倍弱です。数ページの帳票では、メモリも時間も wkhtmltopdf と同じくらいか少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
+    <p class="note">赤字は fuwafuwapdf が wkhtmltopdf に負けているところです。明細 1000 行（20 ページ）では、wkhtmltopdf の約 1.1 倍のメモリと約 1.3 倍の時間がかかります。行数が増えるほど差は広がり、5000 行の表では 99MB・2.4 秒と、wkhtmltopdf（69MB・1.0 秒）の約 1.4 倍のメモリと 2 倍強の時間です。3 ページまでの帳票では、メモリも時間も wkhtmltopdf より少なく済みます。Chromium と比べると、どの帳票でもメモリは数分の 1 から 1/10 以下です。</p>
     <div class="chart">{{MEM_CHART}}</div>
     <div class="chart">{{TIME_CHART}}</div>
     <table>
-      <thead><tr><th>帳票</th><th>ツール</th><th>ページ</th><th>ピークメモリ<br>合計 PSS（MB）</th><th>いちばん大きい<br>プロセスの RSS（MB）</th><th>時間（秒）</th></tr></thead>
+      <thead><tr><th>帳票</th><th>ツール</th><th>ページ</th><th>ピークメモリ<br>（MB）</th><th>いちばん大きい<br>プロセスの RSS（MB）</th><th>時間（秒）</th></tr></thead>
       <tbody>
 {{TABLE}}
       </tbody>
     </table>
-    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、fuwafuwapdf 0.2（Linux 用の実行ファイル）、wkhtmltopdf・wkhtmltoimage 0.12.6.1（patched Qt）、Chromium（Debian のパッケージ）と puppeteer-core 24、ECharts 6.1。初回を除いた 5 回の中央値です。メモリは、子プロセスを含む全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 にしました（グラフのあるページの時間にはこの 300ms が入っています）。「いちばん大きいプロセスの RSS」は共有メモリも数えるので、1 プロセスのツールでは合計 PSS より少し大きく出ます。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage を指します。wkhtmltopdf と fuwafuwapdf は 0.8 倍に縮めるため、Chromium よりページ数が少なくなります。計測のスクリプトは <code>bench/</code> にあります。時間はマシンの混み具合で変わるので、目安として見てください。</p>
+    <p class="note">計測条件：Docker（Apple Silicon 上の Debian 12 / arm64）、fuwafuwapdf 0.4.1（Linux 用の実行ファイル）、wkhtmltopdf・wkhtmltoimage 0.12.6.1（patched Qt）、Chromium（Debian のパッケージ）と puppeteer-core 24、ECharts 6.1。初回を除いた 5 回の中央値です。メモリは、1 プロセスで動く fuwafuwapdf と wkhtmltopdf は OS が記録した RSS の最大値、複数のプロセスで動く Chromium は全プロセスの PSS（共有メモリを分け合って数える値）の合計を 10ms ごとに測った最大値です。wkhtmltopdf の JavaScript の待ち時間は、グラフのあるページで 300ms、ないページで 0 にしました（グラフのあるページの時間にはこの 300ms が入っています）。グラフの凡例の「wkhtmltopdf」は、画像の行では wkhtmltoimage を指します。wkhtmltopdf と fuwafuwapdf は 0.8 倍に縮めるため、Chromium よりページ数が少なくなります。計測のスクリプトは <code>bench/</code> にあります。時間はマシンの混み具合で変わるので、目安として見てください。</p>
   </div>
 </section>
 <section>

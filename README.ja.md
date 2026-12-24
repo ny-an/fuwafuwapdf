@@ -2,7 +2,7 @@
 
 [English](README.md) · [説明ページ](https://ny-an.github.io/fuwafuwapdf/)
 
-**wkhtmltopdf をそのまま置き換えて、Chromium より 18 倍軽い。HTML → PDF・画像の変換コマンド。**
+**wkhtmltopdf をそのまま置き換えて、Chromium より 19 倍軽い。HTML → PDF・画像の変換コマンド。**
 
 今の帳票は `binary` を差し替えるだけで同じ見た目のまま出ます。そのうえで、wkhtmltopdf では崩れる Flexbox や Grid が使えます。
 
@@ -12,7 +12,7 @@
 | Flexbox・Grid | × | ○ |
 | CSS 変数・`calc()`・`:has()`・`transform` | × | ○ |
 | PNG・JPG・BMP に変換 | ○ | ○ |
-| 請求書 1 枚のメモリ（Chromium は 519MB） | 38MB | **28MB** |
+| 請求書 1 枚のメモリ（Chromium は 531MB） | 40MB | **27MB** |
 | 開発 | 2023 年に終了 | 継続中 |
 | JavaScript の実行 | ○ | ×（グラフは [ECharts](#グラフecharts) で描けます） |
 | `--header-html`・`--footer-html` | ○ | ○ |
